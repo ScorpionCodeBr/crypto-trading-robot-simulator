@@ -123,6 +123,36 @@ de melhoria em ordem de prioridade. O usuário é avisado na hora.
 5. **Nunca apagar o erro:** a tese antiga fica registrada como
    refutada, com data e motivo.
 
+## 4. Versão Binance — só quando o simulador der certo
+
+Decisão do dono (2026-12-06): o robô real vai operar na Binance,
+não em DEX, pelo menos no começo. Motivo: taxa baixa, sem gas por
+trade, liquidez profunda, short nativo nos futuros, API estável.
+DEX fica como segunda frente futura (ex.: perpétuos na Hyperliquid),
+não como substituta.
+
+Condição para começar: o simulador provar que ganha no papel, de
+forma consistente, por semanas, ganhando de buy-and-hold e DCA.
+Enquanto isso não acontecer, nada aqui sai do papel.
+
+Roteiro, na ordem:
+
+1. **Conta e chave:** conta na Binance + KYC; gerar chave de API
+   só para operar (Spot & Margin / Futuros), com saque DESLIGADO
+   e whitelist de IP do servidor.
+2. **Testnet primeiro:** semanas operando na testnet da Binance,
+   com dinheiro falso, provando que ordens, stops e shorts funcionam.
+3. **Adaptar o código:** trocar a fonte de preços (CoinGecko →
+   Binance) e a execução (fingir → mandar ordem de verdade, com
+   `ccxt` ou `python-binance`). As regras de compra, venda, short
+   e stop continuam as mesmas.
+4. **Rodar 24/7 na nuvem:** servidor, não PC; limites duros de
+   perda por dia e por trade; kill switch que vende tudo e volta
+   para USDC.
+5. **Começar pequeno:** só depois da testnet, com valor pequeno
+   que o dono aceita perder; aumentar só se continuar ganhando
+   por meses.
+
 ## Resumo em uma frase
 
 Expandir só depois de provar que 5 moedas funcionam; virar real
