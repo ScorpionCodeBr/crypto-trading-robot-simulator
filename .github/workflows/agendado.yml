@@ -13,6 +13,10 @@ on:
 
 permissions:
   contents: write
+  actions: write
+  concurrency:
+    group: agente-unico
+    cancel-in-progress: false
 
 jobs:
   agente:
@@ -47,3 +51,10 @@ jobs:
           name: relatorios-simulador
           path: results/
           retention-days: 30
+      - name: Agendar próximo ciclo (auto-disparo)
+              if: always()
+              env:
+              GH_TOKEN: ${{ github.token }}
+        run: |
+        sleep 900
+        gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Próximo ciclo agendado"
