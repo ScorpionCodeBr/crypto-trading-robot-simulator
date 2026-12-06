@@ -1,1 +1,116 @@
-IiIiQ2FydGVpcmEgZmljdMOtY2lhIChwYXBlciB0cmFkaW5nKS4KClPDsyBtZXhlIGNvbSBuw7ptZXJvcyBlbSBtZW3Ds3JpYS4gTsOjbyBjb25lY3RhIGVtIGNvcnJldG9yYSwgREVYIG91IGNhcnRlaXJhLgoiIiIKZnJvbSBfX2Z1dHVyZV9fIGltcG9ydCBhbm5vdGF0aW9ucwoKZnJvbSBkYXRhY2xhc3NlcyBpbXBvcnQgZGF0YWNsYXNzLCBmaWVsZAoKZnJvbSAuY29uZmlnIGltcG9ydCBDb25maWcKCgpAZGF0YWNsYXNzCmNsYXNzIFRyYWRlOgogICAgbW9lZGE6IHN0cgogICAgdGlwbzogc3RyICAjICJjb21wcmEiIG91ICJ2ZW5kYSIKICAgIHByZWNvOiBmbG9hdAogICAgdmFsb3JfdXNkOiBmbG9hdAogICAgbW90aXZvOiBzdHIKCgpAZGF0YWNsYXNzCmNsYXNzIENhcnRlaXJhOgogICAgY29uZmlnOiBDb25maWcKICAgIGNhaXhhX3VzZDogZmxvYXQgPSAwLjAKICAgIHBvc2ljb2VzOiBkaWN0W3N0ciwgZGljdF0gPSBmaWVsZChkZWZhdWx0X2ZhY3Rvcnk9ZGljdCkgICMgbW9lZGEgLT4ge3F0ZCwgcHJlY29fbWVkaW99CiAgICB0cmFkZXM6IGxpc3RbVHJhZGVdID0gZmllbGQoZGVmYXVsdF9mYWN0b3J5PWxpc3QpCgogICAgZGVmIF9fcG9zdF9pbml0X18oc2VsZik6CiAgICAgICAgaWYgc2VsZi5jYWl4YV91c2QgPT0gMDoKICAgICAgICAgICAgc2VsZi5jYWl4YV91c2QgPSBzZWxmLmNvbmZpZy5jYXBpdGFsX2luaWNpYWwKCiAgICBkZWYgdmFsb3JfdG90YWwoc2VsZiwgcHJlY29zX2F0dWFpczogZGljdFtzdHIsIGZsb2F0XSkgLT4gZmxvYXQ6CiAgICAgICAgdG90YWwgPSBzZWxmLmNhaXhhX3VzZAogICAgICAgIGZvciBtb2VkYSwgcG9zIGluIHNlbGYucG9zaWNvZXMuaXRlbXMoKToKICAgICAgICAgICAgdG90YWwgKz0gcG9zWyJxdGQiXSAqIHByZWNvc19hdHVhaXMuZ2V0KG1vZWRhLCBwb3NbInByZWNvX21lZGlvIl0pCiAgICAgICAgcmV0dXJuIHJvdW5kKHRvdGFsLCAyKQoKICAgIGRlZiBjb21wcmFyKHNlbGYsIG1vZWRhOiBzdHIsIHByZWNvOiBmbG9hdCwgc2NvcmU6IGZsb2F0KSAtPiBib29sOgogICAgICAgIGlmIHNjb3JlIDwgc2VsZi5jb25maWcuc2NvcmVfbWluaW1vOgogICAgICAgICAgICByZXR1cm4gRmFsc2UKICAgICAgICBpZiBsZW4oc2VsZi5wb3NpY29lcykgPj0gc2VsZi5jb25maWcubWF4X21vZWRhcyBhbmQgbW9lZGEgbm90IGluIHNlbGYucG9zaWNvZXM6CiAgICAgICAgICAgIHJldHVybiBGYWxzZQogICAgICAgIHZhbG9yID0gc2VsZi5jb25maWcuY2FwaXRhbF9pbmljaWFsICogc2VsZi5jb25maWcubWF4X3Bvcl9tb2VkYV9wY3QKICAgICAgICB2YWxvciA9IG1pbih2YWxvciwgc2VsZi5jYWl4YV91c2QpCiAgICAgICAgaWYgdmFsb3IgPD0gMDoKICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgdGF4YSA9IHZhbG9yICogKHNlbGYuY29uZmlnLnRheGFfc3BvdF9wY3QgKyBzZWxmLmNvbmZpZy5zbGlwcGFnZV9wY3QpCiAgICAgICAgcXRkID0gKHZhbG9yIC0gdGF4YSkgLyBwcmVjbwogICAgICAgIHNlbGYuY2FpeGFfdXNkIC09IHZhbG9yCiAgICAgICAgcG9zID0gc2VsZi5wb3NpY29lcy5nZXQobW9lZGEsIHsicXRkIjogMC4wLCAicHJlY29fbWVkaW8iOiBwcmVjb30pCiAgICAgICAgcG9zWyJxdGQiXSArPSBxdGQKICAgICAgICBzZWxmLnBvc2ljb2VzW21vZWRhXSA9IHBvcwogICAgICAgIHNlbGYudHJhZGVzLmFwcGVuZChUcmFkZShtb2VkYSwgImNvbXByYSIsIHByZWNvLCByb3VuZCh2YWxvciwgMiksIGYic2NvcmUge3Njb3JlfSIpKQogICAgICAgIHJldHVybiBUcnVlCgogICAgZGVmIHZlcmlmaWNhcl9zdG9wKHNlbGYsIHByZWNvc19hdHVhaXM6IGRpY3Rbc3RyLCBmbG9hdF0pIC0+IE5vbmU6CiAgICAgICAgZm9yIG1vZWRhIGluIGxpc3Qoc2VsZi5wb3NpY29lcyk6CiAgICAgICAgICAgIHBvcyA9IHNlbGYucG9zaWNvZXNbbW9lZGFdCiAgICAgICAgICAgIHByZWNvID0gcHJlY29zX2F0dWFpcy5nZXQobW9lZGEpCiAgICAgICAgICAgIGlmIHByZWNvIGlzIE5vbmU6CiAgICAgICAgICAgICAgICBjb250aW51ZQogICAgICAgICAgICB2YXJpYWNhbyA9IChwcmVjbyAtIHBvc1sicHJlY29fbWVkaW8iXSkgLyBwb3NbInByZWNvX21lZGlvIl0KICAgICAgICAgICAgaWYgcG9zWyJxdGQiXSA8IDA6CiAgICAgICAgICAgICAgICAjIFNob3J0OiBwZXJkZSBzZSBvIHByZcOnbyBTT0JFLiBTdG9wIGEgKzEwJS4KICAgICAgICAgICAgICAgIGlmIHZhcmlhY2FvID49IHNlbGYuY29uZmlnLnN0b3Bfc2hvcnRfcGN0OgogICAgICAgICAgICAgICAgICAgIHRheGFfZnV0ID0gc2VsZi5jb25maWcudGF4YV9mdXR1cmVzX3BjdCArIHNlbGYuY29uZmlnLnNsaXBwYWdlX3BjdAogICAgICAgICAgICAgICAgICAgIGN1c3RvX3JlY29tcHJhID0gLXBvc1sicXRkIl0gKiBwcmVjbyAqICgxICsgdGF4YV9mdXQpCiAgICAgICAgICAgICAgICAgICAgc2VsZi5jYWl4YV91c2QgLT0gY3VzdG9fcmVjb21wcmEKICAgICAgICAgICAgICAgICAgICBzZWxmLnRyYWRlcy5hcHBlbmQoCiAgICAgICAgICAgICAgICAgICAgICAgIFRyYWRlKG1vZWRhLCAidmVuZGEiLCBwcmVjbywgcm91bmQoY3VzdG9fcmVjb21wcmEsIDIpLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICBmInN0b3Agc2hvcnQge3ZhcmlhY2FvOi4xJX0iKQogICAgICAgICAgICAgICAgICAgICkKICAgICAgICAgICAgICAgICAgICBkZWwgc2VsZi5wb3NpY29lc1ttb2VkYV0KICAgICAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgICAgIGlmIHZhcmlhY2FvIDw9IC1zZWxmLmNvbmZpZy5zdG9wX2xvc3NfcGN0OgogICAgICAgICAgICAgICAgdGF4YV9zcG90ID0gc2VsZi5jb25maWcudGF4YV9zcG90X3BjdCArIHNlbGYuY29uZmlnLnNsaXBwYWdlX3BjdAogICAgICAgICAgICAgICAgdmFsb3IgPSBwb3NbInF0ZCJdICogcHJlY28gKiAoMSAtIHRheGFfc3BvdCkKICAgICAgICAgICAgICAgIHNlbGYuY2FpeGFfdXNkICs9IHZhbG9yCiAgICAgICAgICAgICAgICBzZWxmLnRyYWRlcy5hcHBlbmQoCiAgICAgICAgICAgICAgICAgICAgVHJhZGUobW9lZGEsICJ2ZW5kYSIsIHByZWNvLCByb3VuZCh2YWxvciwgMiksIGYic3RvcCB7dmFyaWFjYW86LjElfSIpCiAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICBkZWwgc2VsZi5wb3NpY29lc1ttb2VkYV0KCiAgICBkZWYgYWJyaXJfc2hvcnQoc2VsZiwgbW9lZGE6IHN0ciwgcHJlY286IGZsb2F0LCBzY29yZTogZmxvYXQpIC0+IGJvb2w6CiAgICAgICAgIiIiQWJyZSB1bSBzaG9ydCBzZW0gYWxhdmFuY2FnZW06IHZlbmRlIGVtcHJlc3RhZG8sIGdhbmhhIHNlIGNhaXIuCgogICAgICAgIEEgcG9zacOnw6NvIGZpY2EgY29tIHF0ZCBuZWdhdGl2YS4gTyBjYWl4YSByZWNlYmUgbyB2YWxvciBkYSB2ZW5kYQogICAgICAgIG1lbm9zIGFzIHRheGFzOyBwYXJhIGZlY2hhciwgw6kgcHJlY2lzbyByZWNvbXByYXIgKG8gYWdlbnRlIGZhegogICAgICAgIGlzc28gcXVhbmRvIG8gc2NvcmUgdm9sdGEgYSBzdWJpciBvdSBvIHN0b3AgZGlzcGFyYSkuCiAgICAgICAgIiIiCiAgICAgICAgaWYgbW9lZGEgbm90IGluIHNlbGYuY29uZmlnLnNob3J0X21vZWRhcyBvciBzY29yZSA+IHNlbGYuY29uZmlnLnNjb3JlX21heGltb19zaG9ydDoKICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgaWYgbW9lZGEgaW4gc2VsZi5wb3NpY29lczoKICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgdmFsb3IgPSBzZWxmLmNvbmZpZy5jYXBpdGFsX2luaWNpYWwgKiBzZWxmLmNvbmZpZy5zaG9ydF9wY3QKICAgICAgICAjIFRheGFzIGRhIEJpbmFuY2UgKGZ1dHVyb3MpOiB0YWtlciAwLDA1JSArIHNsaXBwYWdlIDAsMDUlID0gMCwxMCUuCiAgICAgICAgY3VzdG8gPSB2YWxvciAqIChzZWxmLmNvbmZpZy50YXhhX2Z1dHVyZXNfcGN0ICsgc2VsZi5jb25maWcuc2xpcHBhZ2VfcGN0KQogICAgICAgIGlmIHZhbG9yIDw9IGN1c3RvOgogICAgICAgICAgICByZXR1cm4gRmFsc2UKICAgICAgICBxdGQgPSAtKHZhbG9yIC0gY3VzdG8pIC8gcHJlY28KICAgICAgICBzZWxmLmNhaXhhX3VzZCArPSB2YWxvciAtIGN1c3RvCiAgICAgICAgc2VsZi5wb3NpY29lc1ttb2VkYV0gPSB7InF0ZCI6IHJvdW5kKHF0ZCwgNiksICJwcmVjb19tZWRpbyI6IHByZWNvLCAidGlwbyI6ICJzaG9ydCJ9CiAgICAgICAgc2VsZi50cmFkZXMuYXBwZW5kKFRyYWRlKG1vZWRhLCAic2hvcnQiLCBwcmVjbywgcm91bmQodmFsb3IsIDIpLCBmInNjb3JlIHtzY29yZX0iKSkKICAgICAgICByZXR1cm4gVHJ1ZQoKICAgIGRlZiBmZWNoYXJfc2hvcnQoc2VsZiwgbW9lZGE6IHN0ciwgcHJlY286IGZsb2F0KSAtPiBmbG9hdDoKICAgICAgICAiIiJGZWNoYSB1bSBzaG9ydCByZWNvbXByYW5kby4gRGV2b2x2ZSBvIGx1Y3JvL3ByZWp1w616byBlbSBVUyQuIiIiCiAgICAgICAgcG9zID0gc2VsZi5wb3NpY29lcy5nZXQobW9lZGEpCiAgICAgICAgaWYgbm90IHBvcyBvciBwb3NbInF0ZCJdID49IDA6CiAgICAgICAgICAgIHJldHVybiAwLjAKICAgICAgICB0YXhhX2Z1dCA9IHNlbGYuY29uZmlnLnRheGFfZnV0dXJlc19wY3QgKyBzZWxmLmNvbmZpZy5zbGlwcGFnZV9wY3QKICAgICAgICBjdXN0b19yZWNvbXByYSA9IC1wb3NbInF0ZCJdICogcHJlY28gKiAoMSArIHRheGFfZnV0KQogICAgICAgIHNlbGYuY2FpeGFfdXNkIC09IGN1c3RvX3JlY29tcHJhCiAgICAgICAgc2VsZi50cmFkZXMuYXBwZW5kKFRyYWRlKG1vZWRhLCAidmVuZGEiLCBwcmVjbywgcm91bmQoY3VzdG9fcmVjb21wcmEsIDIpLCAiZmVjaGFtZW50byBzaG9ydCIpKQogICAgICAgIGRlbCBzZWxmLnBvc2ljb2VzW21vZWRhXQogICAgICAgIHJldHVybiByb3VuZCgtcG9zWyJxdGQiXSAqIChwb3NbInByZWNvX21lZGlvIl0gLSBwcmVjbyksIDIpCg==
+"""Carteira fictícia (paper trading).
+
+Só mexe com números em memória. Não conecta em corretora, DEX ou carteira.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .config import Config
+
+
+@dataclass
+class Trade:
+    moeda: str
+    tipo: str  # "compra" ou "venda"
+    preco: float
+    valor_usd: float
+    motivo: str
+
+
+@dataclass
+class Carteira:
+    config: Config
+    caixa_usd: float = 0.0
+    posicoes: dict[str, dict] = field(default_factory=dict)  # moeda -> {qtd, preco_medio}
+    trades: list[Trade] = field(default_factory=list)
+
+    def __post_init__(self):
+        if self.caixa_usd == 0:
+            self.caixa_usd = self.config.capital_inicial
+
+    def valor_total(self, precos_atuais: dict[str, float]) -> float:
+        total = self.caixa_usd
+        for moeda, pos in self.posicoes.items():
+            total += pos["qtd"] * precos_atuais.get(moeda, pos["preco_medio"])
+        return round(total, 2)
+
+    def comprar(self, moeda: str, preco: float, score: float) -> bool:
+        if score < self.config.score_minimo:
+            return False
+        if len(self.posicoes) >= self.config.max_moedas and moeda not in self.posicoes:
+            return False
+        valor = self.config.capital_inicial * self.config.max_por_moeda_pct
+        valor = min(valor, self.caixa_usd)
+        if valor <= 0:
+            return False
+        taxa = valor * (self.config.taxa_spot_pct + self.config.slippage_pct)
+        qtd = (valor - taxa) / preco
+        self.caixa_usd -= valor
+        pos = self.posicoes.get(moeda, {"qtd": 0.0, "preco_medio": preco})
+        pos["qtd"] += qtd
+        self.posicoes[moeda] = pos
+        self.trades.append(Trade(moeda, "compra", preco, round(valor, 2), f"score {score}"))
+        return True
+
+    def verificar_stop(self, precos_atuais: dict[str, float]) -> None:
+        for moeda in list(self.posicoes):
+            pos = self.posicoes[moeda]
+            preco = precos_atuais.get(moeda)
+            if preco is None:
+                continue
+            variacao = (preco - pos["preco_medio"]) / pos["preco_medio"]
+            if pos["qtd"] < 0:
+                # Short: perde se o preço SOBE. Stop a +10%.
+                if variacao >= self.config.stop_short_pct:
+                    taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
+                    custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
+                    self.caixa_usd -= custo_recompra
+                    self.trades.append(
+                        Trade(moeda, "venda", preco, round(custo_recompra, 2),
+                              f"stop short {variacao:.1%}")
+                    )
+                    del self.posicoes[moeda]
+                continue
+            if variacao <= -self.config.stop_loss_pct:
+                taxa_spot = self.config.taxa_spot_pct + self.config.slippage_pct
+                valor = pos["qtd"] * preco * (1 - taxa_spot)
+                self.caixa_usd += valor
+                self.trades.append(
+                    Trade(moeda, "venda", preco, round(valor, 2), f"stop {variacao:.1%}")
+                )
+                del self.posicoes[moeda]
+
+    def abrir_short(self, moeda: str, preco: float, score: float) -> bool:
+        """Abre um short sem alavancagem: vende emprestado, ganha se cair.
+
+        A posição fica com qtd negativa. O caixa recebe o valor da venda
+        menos as taxas; para fechar, é preciso recomprar (o agente faz
+        isso quando o score volta a subir ou o stop dispara).
+        """
+        if moeda not in self.config.short_moedas or score > self.config.score_maximo_short:
+            return False
+        if moeda in self.posicoes:
+            return False
+        valor = self.config.capital_inicial * self.config.short_pct
+        # Taxas da Binance (futuros): taker 0,05% + slippage 0,05% = 0,10%.
+        custo = valor * (self.config.taxa_futures_pct + self.config.slippage_pct)
+        if valor <= custo:
+            return False
+        qtd = -(valor - custo) / preco
+        self.caixa_usd += valor - custo
+        self.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco, "tipo": "short"}
+        self.trades.append(Trade(moeda, "short", preco, round(valor, 2), f"score {score}"))
+        return True
+
+    def fechar_short(self, moeda: str, preco: float) -> float:
+        """Fecha um short recomprando. Devolve o lucro/prejuízo em US$."""
+        pos = self.posicoes.get(moeda)
+        if not pos or pos["qtd"] >= 0:
+            return 0.0
+        taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
+        custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
+        self.caixa_usd -= custo_recompra
+        self.trades.append(Trade(moeda, "venda", preco, round(custo_recompra, 2), "fechamento short"))
+        del self.posicoes[moeda]
+        return round(-pos["qtd"] * (pos["preco_medio"] - preco), 2)
