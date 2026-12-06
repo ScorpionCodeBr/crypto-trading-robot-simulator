@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from simulador.agente import (
     carregar_estado, registrar_evolucao, registrar_historico, rodar_ciclo, salvar_estado,
 )
+from simulador.autoavaliacao import gerar_autoavaliacao
 from simulador.antigolpe import avaliar_risco
 from simulador.backtest import rodar_backtest, rodar_walk_forward
 from simulador.config import Config
@@ -162,6 +163,16 @@ def _cmd_ciclo(args) -> None:
           f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
           f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
           f"Posições: {list(carteira.posicoes)}")
+    # Autoavaliação: o agente escreve um relatório para si mesmo,
+    # com acertos e erros da tese até aqui. Vai para state/, que o
+    # workflow commita de volta no repositório.
+    auto = gerar_autoavaliacao(historico_path, _Path("state/evolucao.csv"))
+    print(f"Autoavaliação atualizada: {auto}")
+
+
+def _cmd_autoavaliacao(args) -> None:
+    caminho = gerar_autoavaliacao(args.historico, args.evolucao, args.saida)
+    print(f"Autoavaliação gerada: {caminho}")
 
 
 def _cmd_relatorio(args) -> None:
@@ -183,7 +194,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao"}
     # Compatibilidade: sem subcomando, usa a CLI antiga.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
@@ -230,6 +241,12 @@ def main() -> None:
     p.add_argument("--estado", default="state/estado.json")
     p.add_argument("--historico", default="state/historico.csv")
     p.set_defaults(func=_cmd_ciclo)
+
+    p = sub.add_parser("autoavaliacao", help="relatório do agente para si mesmo (tese, acertos e erros)")
+    p.add_argument("--historico", default="state/historico.csv")
+    p.add_argument("--evolucao", default="state/evolucao.csv")
+    p.add_argument("--saida", default="state/autoavaliacao.md")
+    p.set_defaults(func=_cmd_autoavaliacao)
 
     p = sub.add_parser("relatorio-financeiro", help="relatório financeiro do histórico")
     p.add_argument("--historico", default="state/historico.csv")
