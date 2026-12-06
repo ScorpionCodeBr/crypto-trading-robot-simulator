@@ -10,7 +10,7 @@ class Config:
     # Capital fictício, em dólares
     capital_inicial: float = 10_000.0
     # Máximo por moeda, para não concentrar tudo numa aposta só
-    max_por_moeda_pct: float = 0.10  # 10%
+    max_por_moeda_pct: float = 0.16  # 16% — 5 moedas x 16% = até 80% investido
     # Só compra moedas com score >= este valor
     score_minimo: float = 60.0
     # Vende se cair este % desde a compra (stop de simulação)
@@ -23,9 +23,12 @@ class Config:
     # O caixa NÃO é pontuado nem comprado/vendido como as outras:
     # ele é a reserva. Vendas voltam para ela.
     stablecoin: str = "usdc"
-    # Reserva mínima em stablecoin: nunca investir mais que o resto.
-    # Com 50%, no máximo metade do capital fica em moedas voláteis.
-    reserva_minima_stablecoin_pct: float = 0.50  # 50%
+    # Reserva mínima em stablecoin: o caixa (USDC) nunca cai abaixo
+    # disso. Com 20%, até 80% pode trabalhar; US$ 2.000 ficam sempre
+    # guardados para comprar na baixa ou segurar uma queda. O caixa
+    # NÃO fica parado para sempre: quando uma moeda é vendida, o
+    # dinheiro volta para USDC e pode ser usado na próxima compra.
+    reserva_minima_stablecoin_pct: float = 0.20  # 20%
     # Filtros anti-golpe (ver antigolpe.py — passar neles não é garantia)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0
