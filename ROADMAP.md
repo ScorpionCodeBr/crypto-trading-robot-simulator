@@ -32,7 +32,7 @@
 - [ ] Short testado em ciclo real (abrir e fechar com lucro ou stop)
 - [ ] Taxa de falha do ciclo por limite de API abaixo de 5%
 
-## Fase 1 — Beta do simulador (dias 1 a 4)
+## Fase 1 — Beta do simulador (24 horas — até 07/12/2026, 06:22)
 
 **Objetivo:** provar que a tese se paga no papel.
 
@@ -43,11 +43,11 @@
 - [ ] Painel simples com evolução do capital e trades
 - [ ] Comparação automática com buy-and-hold e DCA
 
-**Critério para avançar:** 4 dias operando sozinho, ganhando de
+**Critério para avançar:** 24 horas operando sozinho, ganhando de
 buy-and-hold e DCA no mesmo período, com drawdown máximo abaixo
 de 20%. Se perder, a tese é refeita antes de avançar.
 
-## Fase 2 — Simulador v1.0 (dias 5 a 10)
+## Fase 2 — Simulador v1.0 (a partir de 48 horas — 08/12/2026, 06:22 — até o dia 10)
 
 **Objetivo:** simulador confiável para qualquer pessoa testar.
 
