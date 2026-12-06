@@ -85,6 +85,47 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
     return series
 
 
+def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
+    """Busca a funding rate atual (por período de 8h) dos futuros da Binance.
+
+    Fonte: endpoint público /fapi/v1/premiumIndex (sem login, sem chave),
+    que devolve `lastFundingRate` — a taxa do último período de 8h.
+    Taxa positiva: quem está comprado (long) paga a quem está vendido
+    (short) — ou seja, short RECEBE. Taxa negativa: short PAGA.
+
+    Limitação real: a Binance bloqueia esse endpoint por região. Se o
+    servidor onde o agente roda não conseguir alcançar a Binance
+    (como acontece nesta máquina), devolve {} e o ciclo registra
+    "funding não apurado" no histórico — nunca inventa uma taxa e
+    nunca falha o ciclo por causa disso.
+    """
+    import requests
+
+    hosts = ["fapi.binance.com", "api1.binance.com", "api2.binance.com",
+             "api3.binance.com"]
+    rates: dict[str, float] = {}
+    for moeda in moedas:
+        simbolo = SIMBOLOS_BINANCE.get(moeda)
+        if not simbolo:
+            continue
+        for host in hosts:
+            try:
+                resp = requests.get(
+                    f"https://{host}/fapi/v1/premiumIndex",
+                    params={"symbol": simbolo}, timeout=10)
+                if resp.status_code != 200:
+                    continue
+                dados = resp.json()
+                if "lastFundingRate" in dados:
+                    rates[moeda] = float(dados["lastFundingRate"])
+                    break
+            except Exception:
+                continue
+        if moeda not in rates:
+            print(f"Aviso: funding rate de {moeda} indisponível neste ciclo.")
+    return rates
+
+
 def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
     """Busca preços reais via CoinGecko. Requer internet e o pacote `requests`.
 

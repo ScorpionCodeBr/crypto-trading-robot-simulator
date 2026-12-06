@@ -51,6 +51,44 @@ GAS_USD = 0.0             # sem gás na Binance
 GANHO_MINIMO_PCT = 0.02   # ganho esperado mínimo: 2% (tem que cobrir as taxas)
 
 
+def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
+                    horas: float = 0.25) -> list[dict]:
+    """Aplica o funding dos shorts abertos neste ciclo.
+
+    Funding é a taxa periódica dos futuros da Binance, cobrada a cada
+    8h sobre o valor da posição: funding = valor × rate × (horas / 8).
+    Rate positiva: o short RECEBE (long paga short) — o caixa aumenta.
+    Rate negativa: o short PAGA — o caixa diminui.
+    Um short pode ficar aberto por tempo indeterminado, e o funding
+    também: ele é cobrado/recebido para sempre, a cada 8h, enquanto
+    a posição existir. Por isso ele entra no caixa a cada ciclo, em
+    vez de só no fechamento. `horas` é o tempo desde o ciclo anterior
+    (0,25h = 15 min, o intervalo do agente).
+    Devolve uma decisão por short (acao="funding") para o histórico.
+    """
+    decisoes: list[dict] = []
+    for moeda, pos in carteira.posicoes.items():
+        if pos.get("qtd", 0) >= 0:
+            continue
+        rate = rates.get(moeda)
+        preco = precos.get(moeda)
+        if rate is None or preco is None:
+            continue
+        valor_posicao = abs(pos["qtd"]) * preco
+        funding = round(valor_posicao * rate * (horas / 8.0), 4)
+        carteira.caixa_usd += funding
+        carteira.funding_acumulado_usd = round(
+            carteira.funding_acumulado_usd + funding, 4)
+        sentido = "recebido" if funding >= 0 else "pago"
+        decisoes.append({
+            "quando": "", "moeda": moeda, "acao": "funding",
+            "preco": preco, "score": 0.0,
+            "motivo": (f"funding de short {sentido}: rate {rate:.4%} por 8h, "
+                       f"US$ {funding:+.4f} em {horas}h"),
+            "taxas_usd": 0.0, "valor_usd": funding})
+    return decisoes
+
+
 def custo_total_trade(valor_usd: float, tipo: str = "long") -> float:
     """Custo total de um trade, com as taxas da Binance: taxa + slippage.
 
@@ -72,13 +110,15 @@ def carregar_estado(caminho: Path) -> dict:
     return json.loads(caminho.read_text(encoding="utf-8"))
 
 
-def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int) -> None:
+def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
+                   trades_total: int | None = None) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     estado = {
         "caixa_usd": round(carteira.caixa_usd, 2),
         "posicoes": carteira.posicoes,
         "ciclos": ciclos,
-        "trades": len(carteira.trades),
+        "trades": trades_total if trades_total is not None else len(carteira.trades),
+        "funding_acumulado_usd": round(carteira.funding_acumulado_usd, 4),
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
     }
     caminho.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -86,7 +126,8 @@ def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int) -> None:
 
 def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
                        precos: dict, capital_inicial: float,
-                       taxas_acumuladas: float) -> dict:
+                       taxas_acumuladas: float,
+                       trades_total: int | None = None) -> dict:
     """Snapshot econômico de cada ciclo: caixa, valor total, retorno e taxas.
 
     É este arquivo (`state/evolucao.csv`) que permite analisar perdas e
@@ -100,9 +141,29 @@ def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
         "valor_total_usd": valor_total,
         "retorno_pct": retorno_pct,
         "posicoes": ";".join(sorted(carteira.posicoes)),
-        "trades_total": len(carteira.trades),
+        "trades_total": trades_total if trades_total is not None else len(carteira.trades),
         "taxas_acumuladas_usd": round(taxas_acumuladas, 2),
+        "funding_acumulado_usd": round(carteira.funding_acumulado_usd, 4),
     }
+    # Migração de esquema: o evolucao.csv antigo não tem a coluna
+    # funding_acumulado_usd. Se ela falta no cabeçalho, reescreve o
+    # arquivo com a coluna nova (0.0 nas linhas antigas) antes de
+    # acrescentar a linha atual — sem apagar o histórico.
+    if caminho.exists():
+        linhas_antigas = caminho.read_text(encoding="utf-8").splitlines()
+        if linhas_antigas and "funding_acumulado_usd" not in linhas_antigas[0]:
+            import csv as _csv
+            with caminho.open(encoding="utf-8", newline="") as _f:
+                leitor = _csv.DictReader(_f)
+                registros = list(leitor)
+                campos_antigos = leitor.fieldnames or []
+            campos_novos = campos_antigos + ["funding_acumulado_usd"]
+            with caminho.open("w", encoding="utf-8", newline="") as _f:
+                escritor = _csv.DictWriter(_f, fieldnames=campos_novos)
+                escritor.writeheader()
+                for _r in registros:
+                    _r["funding_acumulado_usd"] = 0.0
+                    escritor.writerow(_r)
     registrar_historico(caminho, linha)
     return linha
 
@@ -118,12 +179,22 @@ def registrar_historico(caminho: Path, linha: dict) -> None:
 
 
 def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
-                agora: str | None = None) -> list[dict]:
-    """Um ciclo do agente: decide compras/vendas e devolve as decisões."""
+                agora: str | None = None,
+                funding_rates: dict | None = None) -> list[dict]:
+    """Um ciclo do agente: decide compras/vendas e devolve as decisões.
+
+    `funding_rates`: {moeda: rate por 8h} da Binance (ou None para
+    pular o funding neste ciclo). O funding é aplicado aos shorts
+    abertos antes das decisões de compra/venda.
+    """
     agora = agora or datetime.now(timezone.utc).isoformat()
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     carteira.verificar_stop(precos)
     decisoes: list[dict] = []
+    if funding_rates:
+        for _d in aplicar_funding(carteira, precos, funding_rates):
+            _d["quando"] = agora
+            decisoes.append(_d)
 
     for serie in series:
         score = pontuar(serie)

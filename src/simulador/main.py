@@ -149,12 +149,40 @@ def _cmd_ciclo(args) -> None:
     if estado.get("caixa_usd") is not None:
         carteira.caixa_usd = estado["caixa_usd"]
         carteira.posicoes = estado.get("posicoes", {})
-    decisoes = rodar_ciclo(series, carteira, config)
+        carteira.funding_acumulado_usd = estado.get("funding_acumulado_usd", 0.0)
+    # Funding dos shorts abertos: taxa real da Binance (quando a região
+    # do servidor alcança a API de futuros). Short pode ficar aberto por
+    # tempo indeterminado — e o funding também é cobrado para sempre.
+    # Se a Binance não responder, nada é cobrado e o ciclo registra
+    # "funding não apurado" no histórico, em vez de inventar uma taxa.
+    from simulador.data import buscar_funding_rates as _buscar_funding
+    shorts_abertos = [m for m, p in carteira.posicoes.items()
+                      if p.get("qtd", 0) < 0]
+    funding_rates = _buscar_funding(shorts_abertos) if shorts_abertos else {}
+    decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates)
+    if shorts_abertos and not funding_rates:
+        _agora = decisoes[0]["quando"] if decisoes else ""
+        for _m in shorts_abertos:
+            decisoes.append({"quando": _agora, "moeda": _m, "acao": "funding",
+                             "preco": 0.0, "score": 0.0,
+                             "motivo": "funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado",
+                             "taxas_usd": 0.0, "valor_usd": 0.0})
     for d in decisoes:
         print(f"{d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
               f"preço US$ {d['preco']} | taxas US$ {d['taxas_usd']} | {d['motivo']}")
         registrar_historico(historico_path, d)
-    salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1)
+    # Trades acumulados (não só do ciclo): conta as decisões de
+    # compra/venda/short de todo o histórico, para o estado e a
+    # evolução mostrarem o total real, não só o do ciclo atual.
+    trades_total = len(carteira.trades)
+    if historico_path.exists():
+        import csv as _csv2
+        with historico_path.open(encoding="utf-8") as _f:
+            trades_total = sum(
+                1 for _linha in _csv2.DictReader(_f)
+                if _linha.get("acao") in ("compra", "venda", "short"))
+    salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1,
+                  trades_total=trades_total)
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     # Histórico econômico: taxas acumuladas = soma das taxas de todas as
     # decisões registradas em state/historico.csv até agora.
@@ -169,10 +197,12 @@ def _cmd_ciclo(args) -> None:
                     pass
     evolucao = registrar_evolucao(
         _Path("state/evolucao.csv"), decisoes[0]["quando"] if decisoes else "",
-        carteira, precos, config.capital_inicial, taxas_acumuladas)
+        carteira, precos, config.capital_inicial, taxas_acumuladas,
+        trades_total=trades_total)
     print(f"\nCaixa em stablecoin ({config.stablecoin.upper()}) fictício: US$ {carteira.caixa_usd:,.2f} | "
           f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
           f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
+          f"Funding acumulado: US$ {carteira.funding_acumulado_usd:+.4f} | "
           f"Posições: {list(carteira.posicoes)}")
     # Autoavaliação: o agente escreve um relatório para si mesmo,
     # com acertos e erros da tese até aqui. Vai para state/, que o

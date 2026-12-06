@@ -24,6 +24,12 @@ class Carteira:
     caixa_usd: float = 0.0
     posicoes: dict[str, dict] = field(default_factory=dict)  # moeda -> {qtd, preco_medio}
     trades: list[Trade] = field(default_factory=list)
+    # Funding acumulado dos shorts (pode ser negativo = recebido).
+    # Funding é a taxa periódica dos futuros: a cada 8h, quem está
+    # comprado paga a quem está vendido (taxa positiva) ou o inverso.
+    # Um short aberto por tempo indeterminado paga/recebe funding
+    # para sempre — por isso ele entra no caixa a cada ciclo.
+    funding_acumulado_usd: float = 0.0
 
     def __post_init__(self):
         if self.caixa_usd == 0:
