@@ -20,6 +20,17 @@ no stop se cair 15%.
 Só entra na carteira quem tem score >= 60, no máximo 10% do capital
 por moeda e no máximo 5 moedas. Reavaliação a cada 7 dias no backtest.
 
+## Short — aposta na queda (só bitcoin e ethereum)
+
+Quando o score de bitcoin ou ethereum cai para 50 ou menos E o
+momentum de 7 dias é menor que −5%, o agente abre um short sem
+alavancagem, com 8% do capital. Ele ganha se o preço cair e perde
+se subir. Fecha o short se o score voltar para 50 ou mais, ou no
+stop de +10% (se o preço subir 10% desde a entrada). Sem
+alavancagem, a perda máxima de um short é limitada ao valor
+investido — mas ainda pode perder tudo o que foi posto naquela
+posição, por isso o valor é menor que o do long (8% vs 16%).
+
 ## A 6ª moeda: stablecoin (USDC)
 
 A carteira tem 6 ativos: as 5 moedas voláteis + USDC, a stablecoin
