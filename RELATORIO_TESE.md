@@ -121,3 +121,51 @@ Toda vez que um trade fechar no prejuízo, eu anoto em
 `state/autoavaliacao.md` qual hipótese falhou. Toda vez que eu mudar
 uma regra, eu anoto aqui o que mudou, por quê e o que eu espero que
 melhore. Nunca apago um erro da lista — eu corrijo a tese.
+
+## Comparação de teses — backtest de 90 dias reais (06/12/2026)
+
+Preços reais da Binance, últimos 90 dias (~07/set–06/dez/2026), decisão
+diária, taxas Binance (long 0,15%, short 0,10%), US$ 10.000 iniciais.
+O mercado despencou ~40% na janela — período de crash, não neutro.
+
+| Variante | Retorno | Drawdown máx. | Sharpe | Win rate | Trades |
+|---|---|---|---|---|---|
+| Tese atual (controle) | +3,92% | 8,45% | 0,79 | 50,0% (7/14) | 14 |
+| + filtro de regime (SMA50) | +3,92% | 8,45% | 0,79 | 50,0% | 14 |
+| + guarda de movimento esticado | +3,92% | 8,45% | 0,79 | 50,0% | 14 |
+| + take-profit 10% (metade) | +2,68% | 6,96% | 0,65 | 66,7% (16/24) | 24 |
+| Reversão à média | −9,58% | 16,77% | −1,51 | 0,0% (0/4) | 4 |
+| Buy-and-hold (6 moedas) | −40,63% | 50,65% | −3,35 | — | 0 |
+
+Walk-forward 70/30: controle −3,53% no treino, +7,08% no teste
+(sem overfitting aparente, mas o resultado depende do trecho final
+da queda). Take-profit: −3,04% / +6,63%. Reversão: 0 trades no
+treino, −9,58% no teste.
+
+Conclusões: (1) a tese atual foi a melhor nesta janela, mas com só
+14 trades e Sharpe 0,79 — não é validação; (2) filtro de regime e
+guarda de esticado foram INERTES (0 bloqueios acionáveis — o score
+já embute tendência), descartados como sleeves; (3) take-profit é o
+único trade-off real (menos retorno, menos drawdown, mais acerto);
+(4) reversão à média foi refutada nesta janela.
+
+CORREÇÃO: o backtest de −48% citado antes usava outro motor (só
+long, score ≥60, semanal) e outro período — NÃO é comparável com
+estes números e não deve ser citado como resultado da tese atual.
+
+## Teses paralelas ao vivo — sleeves (06/12/2026)
+
+Decisão do dono (06/12): rodar 3 teses ao mesmo tempo, no mesmo ciclo
+e nos mesmos preços, cada uma com sua carteira virtual de US$ 10.000
+e seus arquivos em `state/sleeves/<nome>/` (estado, histórico,
+evolução). O controle segue em `state/` como sempre.
+
+- `controle`: a tese atual (score ≥75 compra, <50 vende, short BTC/ETH/BNB/SOL).
+- `take_profit`: igual ao controle + realiza o ganho com +10% (long)
+  ou −10% no preço (short), fechando a posição inteira.
+- `reversao`: compra quando score ≤35 (sobrevendido), vende quando
+  score ≥65, nunca abre short. Refutada no backtest, mas testada ao
+  vivo para confirmar ou refutar de vez.
+
+A comparação ao vivo decide: se um sleeve provar ser melhor por um
+período relevante, a tese muda para ele — e a troca é registrada aqui.
