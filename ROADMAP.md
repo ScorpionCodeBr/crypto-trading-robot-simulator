@@ -63,23 +63,36 @@ o dono decide com os números na mão: se o retorno for positivo e
 melhor que buy-and-hold e DCA, lança a Fase 3. Se for negativo,
 a Fase 3 começa só na testnet e com valor mínimo.
 
-## Fase 3 — Robô real na Binance (dia 11)
+## Fase 3 — Robô real na Binance (logo depois, SE o simulador for bem-sucedido)
 
 **Objetivo:** operar com dinheiro de verdade, começando pequeno.
 Detalhes em `PLANO_FUTURO.md` (seção 4) e `PLANO_SEGURANCA.md`.
 
-- [ ] Conta Binance + KYC, chave só para operar, saque desligado
-- [ ] Testnet da Binance validada antes do primeiro real
-- [ ] Trocar execução fictícia por ordens reais (ccxt/python-binance),
-      mantendo as mesmas regras de compra, venda, short e stop
-- [ ] Servidor na nuvem, limites duros de perda por dia, kill switch
-- [ ] Começar com valor pequeno que o dono aceita perder
+Se o simulador for bem-sucedido no checkpoint do dia 10 (retorno
+positivo, melhor que buy-and-hold e DCA, com boa probabilidade de
+acerto), a Fase 3 começa na sequência, sem esperar: conta Binance +
+KYC, chave só para operar, saque desligado, testnet validada,
+troca da execução fictícia por ordens reais (ccxt/python-binance)
+mantendo as mesmas regras, servidor na nuvem, limites duros de
+perda por dia, kill switch, começando com valor pequeno que o
+dono aceita perder.
 
 **Critério para aumentar o valor:** continuar ganhando no real,
 com o mesmo comportamento do simulado. Se perder 3 dias seguidos,
 volta para a testnet e a tese é refeita.
 
-## Fase 4 — Expansão (a partir do dia 12)
+## Se o simulador for malsucedido — continuar testando
+
+Se no checkpoint o simulador estiver perdendo, NÃO há lançamento
+real. O trabalho volta para o simulador e continua em testes até
+ele estar pronto: refazer a tese, testar outras estratégias no
+backtest (reversão à média, grid), ajustar parâmetros, e só sair
+desse ciclo quando gerar ganhos no papel com muito boa
+probabilidade de acerto — retorno positivo e consistente, melhor
+que buy-and-hold e DCA, em mais de um período de teste. Aí sim,
+na sequência, começa a Fase 3.
+
+## Fase 4 — Expansão (logo depois da Fase 3, se ela for bem-sucedida)
 
 - [ ] 25 moedas, com filtros de liquidez mais duros e 4% por moeda
 - [ ] Versão para DEX de perpétuos (ex.: Hyperliquid) como segunda frente
