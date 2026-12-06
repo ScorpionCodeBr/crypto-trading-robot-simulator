@@ -1,0 +1,29 @@
+{
+  "caixa_usd": 2000.0,
+  "posicoes": {
+    "bitcoin": {
+      "qtd": 0.0342,
+      "preco_medio": 46712.85
+    },
+    "ethereum": {
+      "qtd": 1.098959,
+      "preco_medio": 1453.74
+    },
+    "solana": {
+      "qtd": 25.746978,
+      "preco_medio": 62.05
+    },
+    "cardano": {
+      "qtd": 12317.65613,
+      "preco_medio": 0.1297
+    },
+    "chainlink": {
+      "qtd": 210.654008,
+      "preco_medio": 7.584
+    }
+  },
+  "ciclos": 1,
+  "trades": 5,
+  "funding_acumulado_usd": 0.0,
+  "atualizado_em": "2026-12-06T19:54:32.240090+00:00"
+}
