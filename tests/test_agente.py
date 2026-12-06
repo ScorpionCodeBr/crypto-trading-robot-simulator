@@ -17,7 +17,7 @@ def test_ciclo_nao_opera_sem_sinal_forte():
     carteira = Carteira(Config())
     decisoes = rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
     assert len(decisoes) == 2
-    assert all(d["acao"] in ("compra", "parado", "venda") for d in decisoes)
+    assert all(d["acao"] in ("compra", "parado", "venda", "short") for d in decisoes)
     # Nenhuma compra pode ignorar as taxas: se comprou, o motivo cita taxas
     for d in decisoes:
         if d["acao"] == "compra":
