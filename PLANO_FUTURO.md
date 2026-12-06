@@ -98,6 +98,14 @@ A análise é em dias, não em meses.
 | **A cada 5 dias (análise profunda)** | Comparar com buy-and-hold e DCA no mesmo período. A tese ainda ganha deles? Se não, por quê? |
 | **A cada 7 dias** | Revisão da tese inteira em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
 
+### Emergência — caixa zerado antes dos dias agendados
+
+Se o caixa em USDC zerar antes dos 3, 5 ou 7 dias agendados, NÃO
+esperar a data marcada. O monitoramento (a cada 6 horas) aplica
+de imediato o relatório final da tese: razões da perda com
+números, qual hipótese falhou e por quê, e propostas automáticas
+de melhoria em ordem de prioridade. O usuário é avisado na hora.
+
 ### Se houver perda irreversível — o que fazer
 
 1. **Parar de comprar imediatamente.** Tudo o que ainda está
