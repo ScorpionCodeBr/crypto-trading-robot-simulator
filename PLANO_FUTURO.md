@@ -96,7 +96,7 @@ A análise é em dias, não em meses.
 | **Todo dia (automático)** | Drawdown e retorno do dia. Se drawdown > 10% em 1 dia, pausar novas compras e avisar. |
 | **A cada 3 dias** | Win rate, taxas pagas vs. ganho, quantos trades fecharam no stop. A tese ainda está se pagando? |
 | **A cada 5 dias (análise profunda)** | Comparar com buy-and-hold e DCA no mesmo período. A tese ainda ganha deles? Se não, por quê? |
-| **A cada 15 dias** | Revisão da tese em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
+| **A cada 7 dias** | Revisão da tese inteira em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
 
 ### Se houver perda irreversível — o que fazer
 
