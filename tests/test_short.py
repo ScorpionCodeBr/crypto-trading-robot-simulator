@@ -14,7 +14,8 @@ def test_short_abre_so_para_bitcoin_e_ethereum():
     carteira = Carteira(Config())
     assert carteira.abrir_short("bitcoin", 100.0, 30.0) is True
     assert carteira.abrir_short("binancecoin", 100.0, 30.0) is True
-    assert carteira.abrir_short("solana", 100.0, 30.0) is False
+    assert carteira.abrir_short("solana", 100.0, 30.0) is True
+    assert carteira.abrir_short("cardano", 100.0, 30.0) is False
     assert carteira.abrir_short("ethereum", 100.0, 60.0) is False  # score alto demais
 
 
