@@ -40,3 +40,19 @@ def test_ciclo_com_score_alto_e_momentum_compra():
 
 def test_ganho_minimo_e_maior_que_zero():
     assert GANHO_MINIMO_PCT > 0
+
+
+def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():
+    # Mesmo com todas as moedas em alta, o agente guarda 20% em USDC
+    # — mas pode investir até 80%, então o caixa não fica parado.
+    from simulador.data import SeriePrecos
+    precos = [100.0 + i * 2.0 for i in range(40)]
+    series = [SeriePrecos(moeda=m, precos=precos) for m in
+              ["bitcoin", "ethereum", "solana", "cardano", "chainlink"]]
+    carteira = Carteira(Config())
+    rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
+    total = carteira.valor_total({m: precos[-1] for m in
+                                  ["bitcoin", "ethereum", "solana", "cardano", "chainlink"]})
+    assert carteira.caixa_usd >= total * 0.20 - 1.0  # margem de arredondamento
+    assert carteira.caixa_usd < total * 0.50  # investiu mais que 50%: o caixa gira
+    assert Config().stablecoin == "usdc"
