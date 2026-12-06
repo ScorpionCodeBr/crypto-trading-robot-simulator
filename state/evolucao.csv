@@ -1,5 +1,6 @@
-quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumuladas_usd
-2026-12-06T10:47:18.188455+00:00,13166.4,9999.98,-0.0,binancecoin;bitcoin;ethereum;solana,4,33.6
-2026-12-06T11:18:04.586233+00:00,13166.4,9984.38,-0.16,binancecoin;bitcoin;ethereum;solana,0,33.6
-2026-12-06T11:33:36.067290+00:00,13166.4,9989.22,-0.11,binancecoin;bitcoin;ethereum;solana,0,33.6
-2026-12-06T11:49:07.960078+00:00,13166.4,9984.35,-0.16,binancecoin;bitcoin;ethereum;solana,0,33.6
+quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumuladas_usd,funding_acumulado_usd
+2026-12-06T10:47:18.188455+00:00,13166.4,9999.98,-0.0,binancecoin;bitcoin;ethereum;solana,4,33.6,0.0
+2026-12-06T11:18:04.586233+00:00,13166.4,9984.38,-0.16,binancecoin;bitcoin;ethereum;solana,0,33.6,0.0
+2026-12-06T11:33:36.067290+00:00,13166.4,9989.22,-0.11,binancecoin;bitcoin;ethereum;solana,0,33.6,0.0
+2026-12-06T11:49:07.960078+00:00,13166.4,9984.35,-0.16,binancecoin;bitcoin;ethereum;solana,0,33.6,0.0
+2026-12-06T12:04:45.153495+00:00,13166.4,9996.06,-0.04,binancecoin;bitcoin;ethereum;solana,4,33.6,0.0
