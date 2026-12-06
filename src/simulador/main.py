@@ -1,0 +1,173 @@
+"""CLI do simulador — paper trading, sem dinheiro real.
+
+Uso antigo (continua funcionando):
+    python3 -m simulador.main --demo
+    python3 -m simulador.main --coins bitcoin,ethereum,solana --days 90
+
+Subcomandos:
+    python3 -m simulador.main score --demo
+    python3 -m simulador.main backtest --demo --walk-forward
+    python3 -m simulador.main dex --busca SOL
+    python3 -m simulador.main dex --token <endereco>
+    python3 -m simulador.main relatorio --demo
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+# Permite rodar como `python3 -m simulador.main` a partir de src/
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from simulador.antigolpe import avaliar_risco
+from simulador.backtest import rodar_backtest, rodar_walk_forward
+from simulador.config import Config
+from simulador.data import buscar_precos_coingecko, gerar_dados_sinteticos
+from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
+from simulador.relatorio import gerar_relatorio
+from simulador.scoring import pontuar
+
+MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink"
+
+
+def _carregar_series(coins: str, days: int, demo: bool):
+    moedas = [c.strip() for c in coins.split(",") if c.strip()]
+    if demo:
+        print("Modo DEMO — dados sintéticos, sem internet, sem dinheiro real.\n")
+        return gerar_dados_sinteticos(moedas, dias=days), moedas
+    print("Buscando preços na CoinGecko (API pública, sem chave)...\n")
+    return buscar_precos_coingecko(moedas, dias=days), moedas
+
+
+def _mostrar_scores(series) -> list[dict]:
+    scores = [pontuar(s) for s in series]
+    print("=== Scores (último dia) ===")
+    for s in scores:
+        print(s)
+    return scores
+
+
+def _mostrar_backtest(resultado: dict) -> None:
+    print("\n=== Backtest (dinheiro fictício) ===")
+    print(f"Capital inicial: US$ {resultado['capital_inicial']:,.2f}")
+    print(f"Valor final:     US$ {resultado['valor_final']:,.2f}")
+    print(f"Retorno:         {resultado['retorno_pct']}%")
+    print(f"Drawdown máximo: {resultado['drawdown_max_pct']}%")
+    print(f"Sharpe:          {resultado.get('sharpe')}")
+    print(f"Sortino:         {resultado.get('sortino')}")
+    win = resultado.get('win_rate_pct')
+    print(f"Win rate:        {f'{win}%' if win is not None else '— (nenhum trade fechado)'}")
+    cagr = resultado.get('cagr_pct')
+    print(f"CAGR:            {f'{cagr}%' if cagr is not None else '— (período menor que 1 ano)'}")
+    print(f"Trades:          {resultado['num_trades']}")
+    print(f"Posições finais: {resultado['posicoes_finais']}")
+
+
+def _cmd_score(args) -> None:
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    _mostrar_scores(series)
+
+
+def _cmd_backtest(args) -> None:
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    resultado = rodar_backtest(series, Config())
+    _mostrar_backtest(resultado)
+    if args.walk_forward:
+        wf = rodar_walk_forward(series, Config())
+        print("\n=== Walk-forward (70% treino / 30% teste) ===")
+        print(f"Treino: {wf['treino']['retorno_pct']}% | Teste: {wf['teste']['retorno_pct']}%")
+        print(f"Aviso de overfitting: {'SIM' if wf['aviso_overfitting'] else 'não detectado'}")
+
+
+def _cmd_dex(args) -> None:
+    if args.token:
+        pares = buscar_pares_por_token(args.token, limite=args.limite)
+    elif args.busca:
+        pares = buscar_pares_por_busca(args.busca, limite=args.limite)
+    else:
+        print("Use --busca <texto> ou --token <endereco>.")
+        return
+    if not pares:
+        print("Nenhum par encontrado (ou rede indisponível).")
+        return
+    for par in pares:
+        risco = avaliar_risco(par.como_dicionario())
+        print(f"\n{par.par} — {par.chain} / {par.dex}")
+        print(f"  Preço: US$ {par.preco_usd} | Liquidez: US$ {par.liquidez_usd:,.0f} "
+              f"| Volume 24h: US$ {par.volume_24h:,.0f}")
+        print(f"  Market cap: US$ {par.market_cap:,.0f} | Idade do par: {par.idade_par_dias} dias")
+        print(f"  Anti-golpe: aprovado={risco['aprovado']} | risco={risco['risco']}")
+        for motivo in risco["motivos_reprovacao"]:
+            print(f"    - REPROVADO: {motivo}")
+        for alerta in risco["alertas"]:
+            print(f"    - Alerta: {alerta}")
+        print(f"    {risco['aviso']}")
+
+
+def _cmd_relatorio(args) -> None:
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    scores = [pontuar(s) for s in series]
+    resultado = rodar_backtest(series, Config())
+    wf = rodar_walk_forward(series, Config()) if args.walk_forward else None
+    caminho = gerar_relatorio(scores, resultado, wf, caminho=args.saida)
+    print(f"Relatório gerado: {caminho}")
+    _mostrar_backtest(resultado)
+
+
+def _legado(args) -> None:
+    """Comportamento da v0.1: scores + backtest, sem subcomando."""
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    _mostrar_scores(series)
+    _mostrar_backtest(rodar_backtest(series, Config()))
+    print("\n⚠️ Simulação. Não é previsão nem recomendação de investimento.")
+
+
+def main() -> None:
+    subcomandos = {"score", "backtest", "dex", "relatorio"}
+    # Compatibilidade: sem subcomando, usa a CLI antiga.
+    if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
+        parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
+        parser.add_argument("--coins", default=MOEDAS_PADRAO)
+        parser.add_argument("--days", type=int, default=90)
+        parser.add_argument("--demo", action="store_true", help="usa dados sintéticos")
+        _legado(parser.parse_args())
+        return
+
+    parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
+    sub = parser.add_subparsers(dest="comando", required=True)
+
+    p = sub.add_parser("score", help="mostra o score das moedas")
+    p.add_argument("--coins", default=MOEDAS_PADRAO)
+    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--demo", action="store_true")
+    p.set_defaults(func=_cmd_score)
+
+    p = sub.add_parser("backtest", help="roda o backtest")
+    p.add_argument("--coins", default=MOEDAS_PADRAO)
+    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--walk-forward", action="store_true", help="divide em treino/teste")
+    p.set_defaults(func=_cmd_backtest)
+
+    p = sub.add_parser("dex", help="busca pares em DEX via DexScreener")
+    p.add_argument("--busca", default="")
+    p.add_argument("--token", default="")
+    p.add_argument("--limite", type=int, default=5)
+    p.set_defaults(func=_cmd_dex)
+
+    p = sub.add_parser("relatorio", help="gera results/relatorio.html")
+    p.add_argument("--coins", default=MOEDAS_PADRAO)
+    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--walk-forward", action="store_true")
+    p.add_argument("--saida", default="results/relatorio.html")
+    p.set_defaults(func=_cmd_relatorio)
+
+    args = parser.parse_args()
+    args.func(args)
+    print("\n⚠️ Simulação. Não é previsão nem recomendação de investimento.")
+
+
+if __name__ == "__main__":
+    main()
