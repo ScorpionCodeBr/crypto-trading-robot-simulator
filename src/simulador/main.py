@@ -158,7 +158,7 @@ def _cmd_ciclo(args) -> None:
     evolucao = registrar_evolucao(
         _Path("state/evolucao.csv"), decisoes[0]["quando"] if decisoes else "",
         carteira, precos, config.capital_inicial, taxas_acumuladas)
-    print(f"\nCaixa fictício: US$ {carteira.caixa_usd:,.2f} | "
+    print(f"\nCaixa em stablecoin ({config.stablecoin.upper()}) fictício: US$ {carteira.caixa_usd:,.2f} | "
           f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
           f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
           f"Posições: {list(carteira.posicoes)}")

@@ -19,6 +19,13 @@ class Config:
     taxa_trade_pct: float = 0.001  # 0,1%
     # Quantas moedas, no máximo, na carteira
     max_moedas: int = 5
+    # 6ª moeda: a stablecoin em dólar (USDC), que é o caixa.
+    # O caixa NÃO é pontuado nem comprado/vendido como as outras:
+    # ele é a reserva. Vendas voltam para ela.
+    stablecoin: str = "usdc"
+    # Reserva mínima em stablecoin: nunca investir mais que o resto.
+    # Com 50%, no máximo metade do capital fica em moedas voláteis.
+    reserva_minima_stablecoin_pct: float = 0.50  # 50%
     # Filtros anti-golpe (ver antigolpe.py — passar neles não é garantia)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0

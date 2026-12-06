@@ -136,6 +136,16 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             continue
 
         if moeda not in carteira.posicoes and score["score"] >= SCORE_COMPRA:
+            # Reserva em stablecoin: nunca deixar o caixa (USDC) abaixo
+            # da reserva mínima do valor total da carteira.
+            valor_total_atual = carteira.valor_total(precos)
+            caixa_minimo = valor_total_atual * config.reserva_minima_stablecoin_pct
+            if carteira.caixa_usd - valor_trade < caixa_minimo:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"compra pausada para preservar a reserva em stablecoin ({config.stablecoin.upper()}): caixa ficaria abaixo de {config.reserva_minima_stablecoin_pct:.0%} do total",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
             if ganho_esp < GANHO_MINIMO_PCT:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
