@@ -1,11 +1,22 @@
-# Roadmap — do simulador alfa ao robô real
+# Roadmap — do simulador alfa ao robô real (acelerado)
 
 > Estado em 06/12/2026: **alfa, ~75% como simulador, ~30% como
 > estratégia que ganha dinheiro.** O backtest real de 90 dias perdeu
 > 48%, e o agente fez só 1 ciclo real até agora. Nada aqui é promessa
-> de lucro. Cada fase só começa quando a anterior provar o que promete.
+> de lucro.
+>
+> **Prazo decidido pelo dono em 06/12/2026: tudo pronto em no máximo
+> 10 dias, versão real (Fase 3) no dia 11, Fase 4 logo depois.**
+>
+> ⚠️ **Aviso honesto, que fica registrado:** prazo não muda número.
+> Se no dia 10 a estratégia ainda estiver perdendo no papel, lançar
+> com dinheiro real no dia 11 é esperado que perca dinheiro de
+> verdade. Por isso o dia 10 tem um checkpoint go/no-go (abaixo):
+> se os números estiverem ruins, a Fase 3 começa na testnet e com
+> valor mínimo, e só aumenta quando provar que ganha. O dono decide
+> no dia 10, com os números na mão.
 
-## Fase 0 — Alfa (agora) — 75% do simulador pronto
+## Fase 0 — Alfa (agora, dia 0) — 75% do simulador pronto
 
 **O que já existe:**
 - Score das moedas (tendência, momentum, volume, volatilidade, estabilidade)
@@ -21,7 +32,7 @@
 - [ ] Short testado em ciclo real (abrir e fechar com lucro ou stop)
 - [ ] Taxa de falha do ciclo por limite de API abaixo de 5%
 
-## Fase 1 — Beta do simulador
+## Fase 1 — Beta do simulador (dias 1 a 4)
 
 **Objetivo:** provar que a tese se paga no papel.
 
@@ -30,13 +41,13 @@
 - [ ] Rebalanceamento: voltar cada moeda ao seu teto (16% long, 8% short)
 - [ ] Alertas de compra, venda, short e stop
 - [ ] Painel simples com evolução do capital e trades
-- [ ] Comparação automática com buy-and-hold e DCA a cada 5 dias
+- [ ] Comparação automática com buy-and-hold e DCA
 
-**Critério para avançar:** 30 dias seguidos operando sozinho,
-ganhando de buy-and-hold e DCA no mesmo período, com drawdown
-máximo abaixo de 20%.
+**Critério para avançar:** 4 dias operando sozinho, ganhando de
+buy-and-hold e DCA no mesmo período, com drawdown máximo abaixo
+de 20%. Se perder, a tese é refeita antes de avançar.
 
-## Fase 2 — Simulador v1.0
+## Fase 2 — Simulador v1.0 (dias 5 a 10)
 
 **Objetivo:** simulador confiável para qualquer pessoa testar.
 
@@ -47,25 +58,28 @@ máximo abaixo de 20%.
 - [ ] Notícias como freio secundário (pausar compras em notícia grave)
 - [ ] Relatório final de 7 dias virando rotina, com tese atualizada
 
-**Critério para avançar:** 60 dias de operação simulada com retorno
-positivo e ajustado ao risco melhor que buy-and-hold e DCA.
+**Checkpoint go/no-go — dia 10:** com 10 dias de operação simulada,
+o dono decide com os números na mão: se o retorno for positivo e
+melhor que buy-and-hold e DCA, lança a Fase 3. Se for negativo,
+a Fase 3 começa só na testnet e com valor mínimo.
 
-## Fase 3 — Robô real na Binance (só se a Fase 2 provar)
+## Fase 3 — Robô real na Binance (dia 11)
 
 **Objetivo:** operar com dinheiro de verdade, começando pequeno.
 Detalhes em `PLANO_FUTURO.md` (seção 4) e `PLANO_SEGURANCA.md`.
 
 - [ ] Conta Binance + KYC, chave só para operar, saque desligado
-- [ ] Semanas na testnet da Binance, com dinheiro falso
+- [ ] Testnet da Binance validada antes do primeiro real
 - [ ] Trocar execução fictícia por ordens reais (ccxt/python-binance),
       mantendo as mesmas regras de compra, venda, short e stop
 - [ ] Servidor na nuvem, limites duros de perda por dia, kill switch
 - [ ] Começar com valor pequeno que o dono aceita perder
 
-**Critério para aumentar o valor:** 3 meses ganhando no real,
-com o mesmo comportamento do simulado.
+**Critério para aumentar o valor:** continuar ganhando no real,
+com o mesmo comportamento do simulado. Se perder 3 dias seguidos,
+volta para a testnet e a tese é refeita.
 
-## Fase 4 — Expansão (só se a Fase 3 provar)
+## Fase 4 — Expansão (a partir do dia 12)
 
 - [ ] 25 moedas, com filtros de liquidez mais duros e 4% por moeda
 - [ ] Versão para DEX de perpétuos (ex.: Hyperliquid) como segunda frente
