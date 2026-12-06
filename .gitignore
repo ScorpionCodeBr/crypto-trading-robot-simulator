@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# NUNCA commitar segredos — o simulador não precisa deles
+.env
+*.env
+*.key
+*.pem
+secrets*.json
+credentials*.json
+wallet*.json
+*seed*.txt
+*mnemonic*.txt
+
+# Dados e resultados locais
+data/
+*.csv
+!examples/*.csv
+results/
