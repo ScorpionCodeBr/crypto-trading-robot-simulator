@@ -20,6 +20,18 @@ no stop se cair 15%.
 Só entra na carteira quem tem score >= 60, no máximo 10% do capital
 por moeda e no máximo 5 moedas. Reavaliação a cada 7 dias no backtest.
 
+## A 6ª moeda: stablecoin (USDC)
+
+A carteira tem 6 ativos: as 5 moedas voláteis + USDC, a stablecoin
+em dólar, que é o caixa. O USDC não é pontuado nem comprado como as
+outras — ele é a reserva. A regra do agente 24/7 é: nunca deixar o
+caixa em USDC abaixo de 20% do valor total da carteira (US$ 2.000 de
+US$ 10.000), e no máximo 16% por moeda — ou seja, até 80% investido.
+Vendas voltam para USDC. Compras são pausadas se ameaçarem essa
+reserva. O caixa gira: dinheiro de venda volta para USDC e pode ser
+usado na próxima compra, então não fica parado para sempre — fica
+esperando o próximo sinal forte ou uma queda para comprar barato.
+
 ## Limites — leia antes de acreditar no backtest
 
 - **O score não prevê o futuro.** Ele ordena o passado.
