@@ -59,11 +59,54 @@ class Carteira:
             preco = precos_atuais.get(moeda)
             if preco is None:
                 continue
-            queda = (preco - pos["preco_medio"]) / pos["preco_medio"]
-            if queda <= -self.config.stop_loss_pct:
+            variacao = (preco - pos["preco_medio"]) / pos["preco_medio"]
+            if pos["qtd"] < 0:
+                # Short: perde se o preço SOBE. Stop a +10%.
+                if variacao >= self.config.stop_short_pct:
+                    custo_recompra = -pos["qtd"] * preco * (1 + self.config.taxa_trade_pct)
+                    self.caixa_usd -= custo_recompra
+                    self.trades.append(
+                        Trade(moeda, "venda", preco, round(custo_recompra, 2),
+                              f"stop short {variacao:.1%}")
+                    )
+                    del self.posicoes[moeda]
+                continue
+            if variacao <= -self.config.stop_loss_pct:
                 valor = pos["qtd"] * preco * (1 - self.config.taxa_trade_pct)
                 self.caixa_usd += valor
                 self.trades.append(
-                    Trade(moeda, "venda", preco, round(valor, 2), f"stop {queda:.1%}")
+                    Trade(moeda, "venda", preco, round(valor, 2), f"stop {variacao:.1%}")
                 )
                 del self.posicoes[moeda]
+
+    def abrir_short(self, moeda: str, preco: float, score: float) -> bool:
+        """Abre um short sem alavancagem: vende emprestado, ganha se cair.
+
+        A posição fica com qtd negativa. O caixa recebe o valor da venda
+        menos as taxas; para fechar, é preciso recomprar (o agente faz
+        isso quando o score volta a subir ou o stop dispara).
+        """
+        if moeda not in self.config.short_moedas or score > self.config.score_maximo_short:
+            return False
+        if moeda in self.posicoes:
+            return False
+        valor = self.config.capital_inicial * self.config.short_pct
+        custo = valor * (0.003 + 0.005) + 2.00  # mesmas taxas do agente
+        if valor <= custo:
+            return False
+        qtd = -(valor - custo) / preco
+        self.caixa_usd += valor - custo
+        self.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco, "tipo": "short"}
+        self.trades.append(Trade(moeda, "short", preco, round(valor, 2), f"score {score}"))
+        return True
+
+    def fechar_short(self, moeda: str, preco: float) -> float:
+        """Fecha um short recomprando. Devolve o lucro/prejuízo em US$."""
+        pos = self.posicoes.get(moeda)
+        if not pos or pos["qtd"] >= 0:
+            return 0.0
+        custo_recompra = -pos["qtd"] * preco * (1 + self.config.taxa_trade_pct)
+        self.caixa_usd -= custo_recompra
+        self.trades.append(Trade(moeda, "venda", preco, round(custo_recompra, 2), "fechamento short"))
+        del self.posicoes[moeda]
+        return round(-pos["qtd"] * (pos["preco_medio"] - preco), 2)
