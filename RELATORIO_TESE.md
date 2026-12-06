@@ -36,10 +36,18 @@ só entre com score alto e saia rápido quando a tese quebrar.
    `custo_total_trade(1000, "short") == 1.0`.
    Atenção: os 4 shorts abertos no ciclo 2 (2026-12-06 07:47) ainda
    pagaram o modelo antigo (US$ 8,40 cada, US$ 33,60 no total) — isso é
-   fato histórico e não foi reescrito. O que falta modelar: a taxa de
-   funding do short em futuros (paga a cada 8h, varia com o mercado);
-   o plano é buscar a funding rate na API pública da Binance a cada
-   ciclo e somar ao custo do short.
+   fato histórico e não foi reescrito. Desde 2026-12-06, o funding do
+   short em futuros TAMBÉM é modelado: a cada ciclo o agente busca a
+   funding rate real na API pública da Binance (`premiumIndex`,
+   `lastFundingRate`, sem chave) e soma ao caixa — rate positiva: o
+   short recebe; negativa: o short paga. Um short pode ficar aberto
+   por tempo indeterminado, e o funding é cobrado para sempre, a cada
+   8h. Limitação conhecida: a Binance bloqueia esse endpoint por
+   região; quando o servidor não alcança a API, o ciclo registra
+   "funding não apurado" no histórico e não cobra nada, em vez de
+   inventar uma taxa. Também corrigido: `trades_total` no estado e
+   na evolução agora é o acumulado de todo o histórico, não só do
+   ciclo (antes mostrava 0 nos ciclos sem trade novo).
 3. **O agente sabe ficar parado.** Nos primeiros ciclos reais, todos os
    scores ficaram entre 67 e 73, abaixo de 75 — ele não comprou por
    comprar. Ficar parado também é uma decisão, e fica registrada.
