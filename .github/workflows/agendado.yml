@@ -39,9 +39,11 @@ jobs:
           git push
       - name: Guardar relatório
         run: PYTHONPATH=src python -m simulador.main relatorio --walk-forward || true
-      - name: Upload do relatório
+      - name: Relatório financeiro do histórico
+        run: PYTHONPATH=src python -m simulador.main relatorio-financeiro || true
+      - name: Upload dos relatórios
         uses: actions/upload-artifact@v4
         with:
-          name: relatorio-simulador
-          path: results/relatorio.html
+          name: relatorios-simulador
+          path: results/
           retention-days: 30
