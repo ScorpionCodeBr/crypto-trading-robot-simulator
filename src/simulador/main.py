@@ -132,43 +132,31 @@ def _cmd_relatorio_financeiro(args) -> None:
           f"Taxas totais: US$ {r['taxas_totais_usd']:,.2f}")
 
 
-def _cmd_ciclo(args) -> None:
-    """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado."""
-    from pathlib import Path as _Path
-    series, _ = _carregar_series(args.coins, args.days, args.demo)
-    if not series:
-        # CoinGecko limitou todas as moedas: não é erro do agente,
-        # é só esperar o próximo ciclo. Sai sem falhar o workflow.
-        print("Sem preços neste ciclo (limite da CoinGecko). Nada foi operado; tentando de novo no próximo ciclo.")
-        return
-    estado_path = _Path(args.estado)
-    historico_path = _Path(args.historico)
+def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
+                    variante: str, funding_rates: dict, agora: str) -> dict:
+    """Roda um ciclo de UMA tese (controle ou sleeve) e persiste seu estado.
+
+    Cada tese tem sua própria carteira virtual e seus próprios arquivos
+    de estado/histórico/evolução — as teses nunca se misturam.
+    """
     estado = carregar_estado(estado_path)
-    config = Config()
     carteira = Carteira(config)
     if estado.get("caixa_usd") is not None:
         carteira.caixa_usd = estado["caixa_usd"]
         carteira.posicoes = estado.get("posicoes", {})
         carteira.funding_acumulado_usd = estado.get("funding_acumulado_usd", 0.0)
-    # Funding dos shorts abertos: taxa real da Binance (quando a região
-    # do servidor alcança a API de futuros). Short pode ficar aberto por
-    # tempo indeterminado — e o funding também é cobrado para sempre.
-    # Se a Binance não responder, nada é cobrado e o ciclo registra
-    # "funding não apurado" no histórico, em vez de inventar uma taxa.
-    from simulador.data import buscar_funding_rates as _buscar_funding
     shorts_abertos = [m for m, p in carteira.posicoes.items()
                       if p.get("qtd", 0) < 0]
-    funding_rates = _buscar_funding(shorts_abertos) if shorts_abertos else {}
-    decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates)
+    decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates,
+                           variante=variante, agora=agora)
     if shorts_abertos and not funding_rates:
-        _agora = decisoes[0]["quando"] if decisoes else ""
         for _m in shorts_abertos:
-            decisoes.append({"quando": _agora, "moeda": _m, "acao": "funding",
+            decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",
                              "preco": 0.0, "score": 0.0,
                              "motivo": "funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado",
                              "taxas_usd": 0.0, "valor_usd": 0.0})
     for d in decisoes:
-        print(f"{d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
+        print(f"[{variante}] {d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
               f"preço US$ {d['preco']} | taxas US$ {d['taxas_usd']} | {d['motivo']}")
         registrar_historico(historico_path, d)
     # Trades acumulados (não só do ciclo): conta as decisões de
@@ -185,7 +173,7 @@ def _cmd_ciclo(args) -> None:
                   trades_total=trades_total)
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     # Histórico econômico: taxas acumuladas = soma das taxas de todas as
-    # decisões registradas em state/historico.csv até agora.
+    # decisões registradas no histórico até agora.
     import csv as _csv
     taxas_acumuladas = 0.0
     if historico_path.exists():
@@ -196,18 +184,55 @@ def _cmd_ciclo(args) -> None:
                 except ValueError:
                     pass
     evolucao = registrar_evolucao(
-        _Path("state/evolucao.csv"), decisoes[0]["quando"] if decisoes else "",
+        evolucao_path, agora,
         carteira, precos, config.capital_inicial, taxas_acumuladas,
         trades_total=trades_total)
-    print(f"\nCaixa em stablecoin ({config.stablecoin.upper()}) fictício: US$ {carteira.caixa_usd:,.2f} | "
+    print(f"[{variante}] Caixa em stablecoin ({config.stablecoin.upper()}) fictício: US$ {carteira.caixa_usd:,.2f} | "
           f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
           f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
           f"Funding acumulado: US$ {carteira.funding_acumulado_usd:+.4f} | "
           f"Posições: {list(carteira.posicoes)}")
+    return evolucao
+
+
+def _cmd_ciclo(args) -> None:
+    """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado.
+
+    Roda a tese controle (a atual, que já roda) e, no mesmo ciclo e nos
+    mesmos preços, os sleeves definidos em SLEEVES — cada um com sua
+    carteira virtual de US$ 10.000 e seus arquivos em state/sleeves/<nome>/.
+    """
+    from datetime import datetime, timezone as _tz
+    from pathlib import Path as _Path
+    from simulador.agente import SLEEVES
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    if not series:
+        # CoinGecko limitou todas as moedas: não é erro do agente,
+        # é só esperar o próximo ciclo. Sai sem falhar o workflow.
+        print("Sem preços neste ciclo (limite da CoinGecko). Nada foi operado; tentando de novo no próximo ciclo.")
+        return
+    config = Config()
+    agora = datetime.now(_tz.utc).isoformat()
+    # Funding dos shorts abertos: taxa real da Binance (quando a região
+    # do servidor alcança a API de futuros). Short pode ficar aberto por
+    # tempo indeterminado — e o funding também é cobrado para sempre.
+    # Se a Binance não responder, nada é cobrado e o ciclo registra
+    # "funding não apurado" no histórico, em vez de inventar uma taxa.
+    # A busca é feita uma vez e compartilhada entre controle e sleeves.
+    from simulador.data import buscar_funding_rates as _buscar_funding
+    funding_rates = _buscar_funding(list(config.short_moedas))
+    # Tese controle: os arquivos de sempre (state/estado.json etc.).
+    _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
+                    _Path("state/evolucao.csv"), "controle", funding_rates, agora)
+    # Sleeves: teses paralelas, cada uma nos seus arquivos.
+    for nome in SLEEVES:
+        base = _Path("state/sleeves") / nome
+        _rodar_uma_tese(series, config, base / "estado.json", base / "historico.csv",
+                        base / "evolucao.csv", nome, funding_rates, agora)
     # Autoavaliação: o agente escreve um relatório para si mesmo,
     # com acertos e erros da tese até aqui. Vai para state/, que o
     # workflow commita de volta no repositório.
-    auto = gerar_autoavaliacao(historico_path, _Path("state/evolucao.csv"))
+    auto = gerar_autoavaliacao(_Path(args.historico), _Path("state/evolucao.csv"))
     print(f"Autoavaliação atualizada: {auto}")
 
 
