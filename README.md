@@ -1,0 +1,1 @@
+# simulador-que-vira-robo-trader-de-cripto
