@@ -20,11 +20,15 @@ from pathlib import Path
 # Permite rodar como `python3 -m simulador.main` a partir de src/
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from simulador.agente import carregar_estado, registrar_historico, rodar_ciclo, salvar_estado
+from simulador.agente import (
+    carregar_estado, registrar_evolucao, registrar_historico, rodar_ciclo, salvar_estado,
+)
 from simulador.antigolpe import avaliar_risco
 from simulador.backtest import rodar_backtest, rodar_walk_forward
 from simulador.config import Config
 from simulador.portfolio import Carteira
+from simulador.relatorio_financeiro import gerar_relatorio_financeiro, resumir_financeiro
+from simulador.relatorio_financeiro import _ler_csv as _ler_csv_fin
 from simulador.data import buscar_precos_coingecko, gerar_dados_sinteticos
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import gerar_relatorio
@@ -107,6 +111,20 @@ def _cmd_dex(args) -> None:
         print(f"    {risco['aviso']}")
 
 
+def _cmd_relatorio_financeiro(args) -> None:
+    from pathlib import Path as _Path
+    caminho = gerar_relatorio_financeiro(args.historico, args.evolucao, args.saida)
+    r = resumir_financeiro(_ler_csv_fin(_Path(args.historico)),
+                           _ler_csv_fin(_Path(args.evolucao)))
+    print(f"Relatório financeiro gerado: {caminho}")
+    print(f"Ciclos: {r['ciclos']} | Compras: {r['compras']} | Vendas: {r['vendas']} | "
+          f"Parado: {r['parado']}")
+    print(f"Capital inicial: US$ {r['capital_inicial']:,.2f} | "
+          f"Valor final: US$ {r['valor_final_usd']:,.2f} | "
+          f"Ganho/perda: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']}%) | "
+          f"Taxas totais: US$ {r['taxas_totais_usd']:,.2f}")
+
+
 def _cmd_ciclo(args) -> None:
     """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado."""
     from pathlib import Path as _Path
@@ -126,8 +144,23 @@ def _cmd_ciclo(args) -> None:
         registrar_historico(historico_path, d)
     salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1)
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    # Histórico econômico: taxas acumuladas = soma das taxas de todas as
+    # decisões registradas em state/historico.csv até agora.
+    import csv as _csv
+    taxas_acumuladas = 0.0
+    if historico_path.exists():
+        with historico_path.open(encoding="utf-8") as _f:
+            for _linha in _csv.DictReader(_f):
+                try:
+                    taxas_acumuladas += float(_linha.get("taxas_usd") or 0)
+                except ValueError:
+                    pass
+    evolucao = registrar_evolucao(
+        _Path("state/evolucao.csv"), decisoes[0]["quando"] if decisoes else "",
+        carteira, precos, config.capital_inicial, taxas_acumuladas)
     print(f"\nCaixa fictício: US$ {carteira.caixa_usd:,.2f} | "
           f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
+          f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
           f"Posições: {list(carteira.posicoes)}")
 
 
@@ -150,7 +183,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro"}
     # Compatibilidade: sem subcomando, usa a CLI antiga.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
@@ -197,6 +230,12 @@ def main() -> None:
     p.add_argument("--estado", default="state/estado.json")
     p.add_argument("--historico", default="state/historico.csv")
     p.set_defaults(func=_cmd_ciclo)
+
+    p = sub.add_parser("relatorio-financeiro", help="relatório financeiro do histórico")
+    p.add_argument("--historico", default="state/historico.csv")
+    p.add_argument("--evolucao", default="state/evolucao.csv")
+    p.add_argument("--saida", default="results/relatorio_financeiro.html")
+    p.set_defaults(func=_cmd_relatorio_financeiro)
 
     args = parser.parse_args()
     args.func(args)

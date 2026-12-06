@@ -69,6 +69,29 @@ def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int) -> None:
     caminho.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
+                       precos: dict, capital_inicial: float,
+                       taxas_acumuladas: float) -> dict:
+    """Snapshot econômico de cada ciclo: caixa, valor total, retorno e taxas.
+
+    É este arquivo (`state/evolucao.csv`) que permite analisar perdas e
+    ganhos ao longo do tempo e emitir relatórios financeiros depois.
+    """
+    valor_total = carteira.valor_total(precos)
+    retorno_pct = round((valor_total - capital_inicial) / capital_inicial * 100, 2)
+    linha = {
+        "quando": quando,
+        "caixa_usd": round(carteira.caixa_usd, 2),
+        "valor_total_usd": valor_total,
+        "retorno_pct": retorno_pct,
+        "posicoes": ";".join(sorted(carteira.posicoes)),
+        "trades_total": len(carteira.trades),
+        "taxas_acumuladas_usd": round(taxas_acumuladas, 2),
+    }
+    registrar_historico(caminho, linha)
+    return linha
+
+
 def registrar_historico(caminho: Path, linha: dict) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     novo = not caminho.exists()
