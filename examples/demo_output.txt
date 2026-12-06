@@ -1,0 +1,26 @@
+Exemplo de saída — modo DEMO, dados sintéticos, 2026-12-06
+Comando: PYTHONPATH=src python3 -m simulador.main --demo
+
+Scores (último dia, score v2):
+- bitcoin: 81.7
+- ethereum: 67.4
+- solana: 78.1
+- cardano: 68.1
+- chainlink: 43.9
+
+Backtest (dinheiro fictício):
+- Capital inicial: US$ 10,000.00
+- Valor final: US$ 13,884.01
+- Retorno: 38.84%
+- Drawdown máximo: 2.63%
+- Sharpe: 7.71 | Sortino: 17.61
+- Win rate: — (nenhum trade fechado; posições ainda abertas)
+- CAGR: — (período menor que 1 ano; anualizar 90 dias seria enganoso)
+- Trades: 10
+
+Walk-forward (70% treino / 30% teste, dados sintéticos):
+- Treino: 11.23% | Teste: 11.02% | Aviso de overfitting: não detectado
+
+Atenção: dados sintéticos. O retorno acima NÃO prova que a estratégia
+lucra no mercado real. Serve só para mostrar que o código roda.
+Testes: 25 passed.
