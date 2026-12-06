@@ -30,7 +30,7 @@ from simulador.config import Config
 from simulador.portfolio import Carteira
 from simulador.relatorio_financeiro import gerar_relatorio_financeiro, resumir_financeiro
 from simulador.relatorio_financeiro import _ler_csv as _ler_csv_fin
-from simulador.data import buscar_precos_coingecko, gerar_dados_sinteticos
+from simulador.data import buscar_precos_binance, buscar_precos_coingecko, gerar_dados_sinteticos
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import gerar_relatorio
 from simulador.scoring import pontuar
@@ -43,8 +43,14 @@ def _carregar_series(coins: str, days: int, demo: bool):
     if demo:
         print("Modo DEMO — dados sintéticos, sem internet, sem dinheiro real.\n")
         return gerar_dados_sinteticos(moedas, dias=days), moedas
-    print("Buscando preços na CoinGecko (API pública, sem chave)...\n")
-    return buscar_precos_coingecko(moedas, dias=days), moedas
+    print("Buscando preços na Binance (API pública, sem login, sem chave)...\n")
+    series = buscar_precos_binance(moedas, dias=days)
+    if len(series) < len(moedas):
+        # Binance falhou para alguma moeda: CoinGecko como reserva.
+        faltando = [m for m in moedas if m not in {s.moeda for s in series}]
+        print(f"Binance não devolveu {faltando}; tentando CoinGecko como reserva...\n")
+        series += buscar_precos_coingecko(faltando, dias=days)
+    return series, moedas
 
 
 def _mostrar_scores(series) -> list[dict]:
