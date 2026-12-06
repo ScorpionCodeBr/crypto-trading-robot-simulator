@@ -130,6 +130,11 @@ def _cmd_ciclo(args) -> None:
     """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado."""
     from pathlib import Path as _Path
     series, _ = _carregar_series(args.coins, args.days, args.demo)
+    if not series:
+        # CoinGecko limitou todas as moedas: não é erro do agente,
+        # é só esperar o próximo ciclo. Sai sem falhar o workflow.
+        print("Sem preços neste ciclo (limite da CoinGecko). Nada foi operado; tentando de novo no próximo ciclo.")
+        return
     estado_path = _Path(args.estado)
     historico_path = _Path(args.historico)
     estado = carregar_estado(estado_path)
