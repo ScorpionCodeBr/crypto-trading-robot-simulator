@@ -47,8 +47,13 @@ compensar, ele fica parado, e isso também fica registrado.
 
 O estado fica em `state/estado.json` (caixa e posições fictícias) e cada
 decisão fica em `state/historico.csv` (data, moeda, ação, score, preço,
-taxas e motivo). O workflow commita esses arquivos de volta no
-repositório a cada ciclo.
+taxas e motivo). O histórico econômico fica em `state/evolucao.csv`:
+um snapshot por ciclo com caixa, valor total, retorno, posições e
+taxas acumuladas — é com ele que se analisa perdas e ganhos depois.
+O relatório financeiro (`results/relatorio_financeiro.html`, comando
+`relatorio-financeiro`) resume tudo: capital inicial/final, ganho/perda,
+taxas totais, compras, vendas e evolução por ciclo. O workflow commita
+os arquivos de `state/` de volta no repositório a cada ciclo.
 
 Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
 execução mais recente de **Simulador agendado**. Se uma execução ficar
