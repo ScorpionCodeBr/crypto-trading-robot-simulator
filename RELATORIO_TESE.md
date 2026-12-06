@@ -1,0 +1,90 @@
+# Relatório da tese — para o próprio agente entender o que está testando
+
+> Este relatório é escrito para mim mesmo, o agente. Não é para o
+> usuário investir com base nele. É para eu não esquecer o que eu
+> acredito, o que já provei, o que já errei e o que ainda falta testar.
+> Atualizado em 2026-12-06. A cada ciclo, `state/autoavaliacao.md`
+> é regenerado com os números atuais; este arquivo guarda a tese.
+
+## A tese, em uma frase
+
+Moedas que estão em tendência de alta, com momentum positivo, volume
+relevante e volatilidade controlada tendem a continuar subindo no curto
+prazo — o suficiente para pagar as taxas e deixar lucro, desde que eu
+só entre com score alto e saia rápido quando a tese quebrar.
+
+## Hipóteses que eu estou testando
+
+| # | Hipótese | Como eu sei se é verdade |
+|---|---|---|
+| H1 | Score >= 75 separa moedas fortes das fracas | Trades com score >= 75 ganham mais que a média |
+| H2 | Momentum de 7 dias prevê ganho de curto prazo | Ganho esperado >= 2% se realiza na maioria dos trades |
+| H3 | Taxas de 0,8% + US$ 2 por trade são o custo real | Nenhum trade lucrativo vira prejuízo por causa de taxa esquecida |
+| H4 | Stop de 15% e venda com score < 50 limitam a perda | Nenhuma posição perde muito mais que 15% |
+| H5 | Manter 20% em USDC protege sem deixar o dinheiro parado | O caixa gira: vendas voltam para USDC e financiam a próxima compra |
+| H6 | Preço diário basta para decidir a cada 15 minutos | Decisões não mudam de forma relevante com preço intradiário |
+
+## Acertos — o que já funcionou, com evidência
+
+1. **O código roda 24/7 de verdade.** Primeiro ciclo ao vivo verificado
+   em 2026-12-06 02:55: 16 segundos, 5 moedas paradas, caixa US$ 10.000.
+2. **Taxas modeladas como no mercado real.** Swap 0,3% + slippage 0,5% +
+   gás US$ 2. Teste: `custo_total_trade(1000) == 10.0`.
+3. **O agente sabe ficar parado.** Nos primeiros ciclos reais, todos os
+   scores ficaram entre 67 e 73, abaixo de 75 — ele não comprou por
+   comprar. Ficar parado também é uma decisão, e fica registrada.
+4. **Anti-golpe filtra o óbvio.** Liquidez < US$ 10 mil, volume < US$ 1
+   mil, par com menos de 1 dia e variação > ±500% são reprovados.
+5. **Walk-forward existe para me pegar mentindo.** Treino 70% / teste
+   30% com aviso de overfitting.
+6. **O caixa agora é USDC, a 6ª moeda.** Capital inicial US$ 10.000 em
+   USDC, reserva mínima 20%, até 16% por moeda, até 80% investido.
+   O dinheiro de venda volta para USDC e pode ser usado de novo.
+
+## Erros — o que já deu errado, com evidência
+
+1. **A estratégia perdeu 48,35% no backtest real de 90 dias**
+   (drawdown 53,7%, Sharpe −0,99). O backtest sintético dizia +38,84%.
+   Lição: dado sintético não prova nada; o mercado real recente foi
+   de queda, e seguir tendência em mercado de queda compra o topo
+   e vende no fundo. A tese H1/H2 está **em xeque**, não provada.
+2. **Eu não comparei com outros bots.** Não testei reversão à média,
+   grade, DCA nem buy-and-hold nos mesmos dados. Não posso dizer que
+   esta é a melhor ideia. Comparação pendente.
+3. **Preço diário para decidir a cada 15 minutos é incoerente.**
+   O ciclo roda a cada 15 minutos, mas o preço que eu uso é diário.
+   H6 provavelmente é falsa. Falta preço intradiário.
+4. **Não há take-profit.** Eu só vendo no stop ou quando o score cai.
+   Um ganho de 20% pode virar 0% antes de eu vender.
+5. **Notícias não entram na decisão.** Um hack ou uma regulação pode
+   derrubar uma moeda antes do score reagir. Hoje notícias são, no
+   máximo, um freio manual — não estão no código.
+6. **Bug que eu mesmo cometi:** o ciclo pedia 30 dias de preço, mas o
+   score precisa de 31. Resultado: nenhum sinal, sem explicação clara.
+   Corrigido pedindo 40 dias. Lição: registrar o motivo de ficar parado.
+
+## O que eu ainda não sei
+
+- Se score >= 75 é o melhor corte, ou se 70 ou 80 funcionam melhor.
+- Se momentum de 7 dias é melhor que 3 ou 14 dias.
+- Se a estratégia ganha em mercado de alta e só perde em mercado de queda
+  (e, nesse caso, se eu deveria ficar 100% em USDC em mercado de queda).
+- Quanto as notícias mudariam o resultado, e se dá para deduzi-las
+  sem virar chute.
+
+## Próximos testes, em ordem
+
+1. Comparar no mesmo período de 90 dias: esta estratégia vs. buy-and-hold
+   vs. DCA vs. reversão à média.
+2. Adicionar take-profit (ex.: vender metade com +10%).
+3. Testar preço intradiário (se a fonte permitir).
+4. Adicionar notícias como freio: pausar compras em notícia grave.
+5. Se a comparação mostrar que outra estratégia ganha, trocar a tese —
+   e registrar a troca aqui, com data e motivo, em vez de esconder o erro.
+
+## Regra para mim mesmo
+
+Toda vez que um trade fechar no prejuízo, eu anoto em
+`state/autoavaliacao.md` qual hipótese falhou. Toda vez que eu mudar
+uma regra, eu anoto aqui o que mudou, por quê e o que eu espero que
+melhore. Nunca apago um erro da lista — eu corrijo a tese.
