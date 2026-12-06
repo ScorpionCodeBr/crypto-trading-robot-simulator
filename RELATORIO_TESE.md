@@ -82,6 +82,21 @@ só entre com score alto e saia rápido quando a tese quebrar.
 5. Se a comparação mostrar que outra estratégia ganha, trocar a tese —
    e registrar a troca aqui, com data e motivo, em vez de esconder o erro.
 
+## Relatório final de 7 dias — o ciclo que se repete
+
+A cada 7 dias, eu escrevo um relatório final da tese inteira, que
+se repete indefinidamente. Cada relatório tem sempre estas 3 partes:
+
+1. **Razões do ganho ou da perda nestes 7 dias** — com números,
+   dizendo qual hipótese acertou ou falhou e por quê.
+2. **O que deve ser modificado no futuro** — em ordem de
+   prioridade, para melhorar o projeto, com o que testar primeiro.
+3. **A nova versão da tese** — se alguma hipótese foi refutada,
+   qual é a tese nova e o que ela espera melhorar.
+
+Assim, cada ciclo melhora o projeto com base no ciclo anterior,
+repetidamente. O relatório final é entregue ao usuário a cada 7 dias.
+
 ## Regra para mim mesmo
 
 Toda vez que um trade fechar no prejuízo, eu anoto em
