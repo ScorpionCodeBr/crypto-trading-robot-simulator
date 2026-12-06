@@ -7,6 +7,10 @@ name: Simulador agendado
 # commitado de volta no repositório, para acompanhar o que ele fez.
 # Se algo quebrar, a execução fica vermelha na aba Actions.
 on:
+  # Minutos ímpares (7, 22, 37, 52) em vez de */15: o agendador do
+  # GitHub descarta corridas em horários de pico (:00, :15, :30, :45)
+  # e o primeiro agendamento pode demorar horas para registrar.
+  # Trocar a linha do cron também re-registra o agendamento.
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
@@ -14,9 +18,12 @@ on:
 permissions:
   contents: write
   actions: write
-  concurrency:
-    group: agente-unico
-    cancel-in-progress: false
+
+# Só uma cadeia de ciclos por vez: se o agendador do GitHub e a
+# auto-disparo dispararem juntos, o segundo espera a vez.
+concurrency:
+  group: agente-unico
+  cancel-in-progress: false
 
 jobs:
   agente:
@@ -51,10 +58,19 @@ jobs:
           name: relatorios-simulador
           path: results/
           retention-days: 30
+      # Auto-disparo: o motivo de nenhum ciclo agendado ter rodado é
+      # o agendador do GitHub, que é "melhor esforço" e pode demorar
+      # horas para registrar um agendamento novo — o arquivo, a branch
+      # e o cron estão certos, e o workflow está ativo. Em vez de
+      # depender só dele, cada ciclo agenda o próximo sozinho: espera
+      # 15 minutos e dispara uma nova execução via API, com o token
+      # interno do GitHub (sem chave de ninguém). O agendamento fica
+      # como reserva, caso a cadeia quebre. O passo roda mesmo se o
+      # ciclo falhar (if: always), para a cadeia não morrer por um erro.
       - name: Agendar próximo ciclo (auto-disparo)
-              if: ${{ always() }}
-              env:
-              GH_TOKEN: ${{ github.token }}
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-        sleep 900
-        gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Próximo ciclo agendado"
+          sleep 900
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Próximo ciclo agendado"
