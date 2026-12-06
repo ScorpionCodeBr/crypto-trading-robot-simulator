@@ -20,9 +20,11 @@ from pathlib import Path
 # Permite rodar como `python3 -m simulador.main` a partir de src/
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from simulador.agente import carregar_estado, registrar_historico, rodar_ciclo, salvar_estado
 from simulador.antigolpe import avaliar_risco
 from simulador.backtest import rodar_backtest, rodar_walk_forward
 from simulador.config import Config
+from simulador.portfolio import Carteira
 from simulador.data import buscar_precos_coingecko, gerar_dados_sinteticos
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import gerar_relatorio
@@ -105,6 +107,30 @@ def _cmd_dex(args) -> None:
         print(f"    {risco['aviso']}")
 
 
+def _cmd_ciclo(args) -> None:
+    """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado."""
+    from pathlib import Path as _Path
+    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    estado_path = _Path(args.estado)
+    historico_path = _Path(args.historico)
+    estado = carregar_estado(estado_path)
+    config = Config()
+    carteira = Carteira(config)
+    if estado.get("caixa_usd") is not None:
+        carteira.caixa_usd = estado["caixa_usd"]
+        carteira.posicoes = estado.get("posicoes", {})
+    decisoes = rodar_ciclo(series, carteira, config)
+    for d in decisoes:
+        print(f"{d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
+              f"preço US$ {d['preco']} | taxas US$ {d['taxas_usd']} | {d['motivo']}")
+        registrar_historico(historico_path, d)
+    salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1)
+    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    print(f"\nCaixa fictício: US$ {carteira.caixa_usd:,.2f} | "
+          f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
+          f"Posições: {list(carteira.posicoes)}")
+
+
 def _cmd_relatorio(args) -> None:
     series, _ = _carregar_series(args.coins, args.days, args.demo)
     scores = [pontuar(s) for s in series]
@@ -124,7 +150,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo"}
     # Compatibilidade: sem subcomando, usa a CLI antiga.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
@@ -163,6 +189,14 @@ def main() -> None:
     p.add_argument("--walk-forward", action="store_true")
     p.add_argument("--saida", default="results/relatorio.html")
     p.set_defaults(func=_cmd_relatorio)
+
+    p = sub.add_parser("ciclo", help="um ciclo do agente 24/7 (paper trading)")
+    p.add_argument("--coins", default=MOEDAS_PADRAO)
+    p.add_argument("--days", type=int, default=40)
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--estado", default="state/estado.json")
+    p.add_argument("--historico", default="state/historico.csv")
+    p.set_defaults(func=_cmd_ciclo)
 
     args = parser.parse_args()
     args.func(args)

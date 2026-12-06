@@ -1,0 +1,141 @@
+"""Agente 24/7 do simulador — paper trading, sem dinheiro real.
+
+O agente roda em ciclo, de tempos em tempos (na nuvem, a cada 15 minutos
+via GitHub Actions, grátis). Em cada ciclo ele:
+
+1. Busca preços reais (CoinGecko, sem chave).
+2. Pontua cada moeda (score 0-100).
+3. Só compra se o score for alto E o ganho esperado superar as taxas.
+4. Vende se o score despencar ou se bater o stop.
+5. Guarda tudo em `state/estado.json` e `state/historico.csv`, para
+   acompanhar o que ele fez e por quê.
+
+Taxas fidedignas (como se fosse mercado real, DEX):
+- Taxa de swap: 0,3% por trade.
+- Deslizamento (slippage): 0,5% por trade.
+- Gás: US$ 2,00 por trade.
+Ou seja, cada compra ou venda custa ~0,8% + US$ 2,00. Se o ganho
+esperado não cobrir isso, o agente NÃO opera — fica parado, e isso
+também fica registrado no histórico.
+
+Isto NÃO é consultoria financeira e NÃO promete lucro. É um laboratório.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .config import Config
+from .data import SeriePrecos
+from .portfolio import Carteira
+from .scoring import pontuar
+
+# Regras do agente (visíveis e mudáveis aqui, não escondidas).
+SCORE_COMPRA = 75.0       # só compra com score >= 75
+SCORE_VENDA = 50.0        # vende se o score cair abaixo de 50
+TAXA_SWAP_PCT = 0.003     # 0,3%
+SLIPPAGE_PCT = 0.005      # 0,5%
+GAS_USD = 2.00            # US$ 2 por trade
+GANHO_MINIMO_PCT = 0.02   # ganho esperado mínimo: 2% (tem que cobrir as taxas)
+
+
+def custo_total_trade(valor_usd: float) -> float:
+    """Custo total de um trade, como se fosse real: swap + slippage + gás."""
+    return round(valor_usd * (TAXA_SWAP_PCT + SLIPPAGE_PCT) + GAS_USD, 2)
+
+
+def ganho_esperado_pct(score: dict) -> float:
+    """Ganho esperado (estimativa simples, não é previsão): momentum de 7 dias."""
+    return score.get("momentum_7d_pct", 0.0) / 100.0
+
+
+def carregar_estado(caminho: Path) -> dict:
+    if not caminho.exists():
+        return {"caixa_usd": None, "posicoes": {}, "ciclos": 0, "trades": 0}
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    estado = {
+        "caixa_usd": round(carteira.caixa_usd, 2),
+        "posicoes": carteira.posicoes,
+        "ciclos": ciclos,
+        "trades": len(carteira.trades),
+        "atualizado_em": datetime.now(timezone.utc).isoformat(),
+    }
+    caminho.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def registrar_historico(caminho: Path, linha: dict) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    novo = not caminho.exists()
+    with caminho.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(linha.keys()))
+        if novo:
+            w.writeheader()
+        w.writerow(linha)
+
+
+def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
+                agora: str | None = None) -> list[dict]:
+    """Um ciclo do agente: decide compras/vendas e devolve as decisões."""
+    agora = agora or datetime.now(timezone.utc).isoformat()
+    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    carteira.verificar_stop(precos)
+    decisoes: list[dict] = []
+
+    for serie in series:
+        score = pontuar(serie)
+        moeda = serie.moeda
+        preco = precos.get(moeda)
+        if preco is None or score["score"] == 0.0:
+            decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                             "preco": preco or 0.0, "score": score["score"],
+                             "motivo": "poucos dados para pontuar (<31 dias)",
+                             "taxas_usd": 0.0, "valor_usd": 0.0})
+            continue
+        valor_trade = config.capital_inicial * config.max_por_moeda_pct
+        custo = custo_total_trade(valor_trade)
+        ganho_esp = ganho_esperado_pct(score)
+
+        if moeda in carteira.posicoes and score["score"] < SCORE_VENDA:
+            pos = carteira.posicoes[moeda]
+            valor = round(pos["qtd"] * preco * (1 - TAXA_SWAP_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
+            carteira.caixa_usd += max(valor, 0.0)
+            del carteira.posicoes[moeda]
+            decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
+                             "preco": preco, "score": score["score"],
+                             "motivo": f"score caiu para {score['score']} (< {SCORE_VENDA})",
+                             "taxas_usd": custo, "valor_usd": valor})
+            continue
+
+        if moeda not in carteira.posicoes and score["score"] >= SCORE_COMPRA:
+            if ganho_esp < GANHO_MINIMO_PCT:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"score alto, mas ganho esperado {ganho_esp:.1%} < mínimo {GANHO_MINIMO_PCT:.0%}",
+                                 "taxas_usd": custo, "valor_usd": 0.0})
+                continue
+            if len(carteira.posicoes) >= config.max_moedas:
+                continue
+            valor = min(valor_trade, carteira.caixa_usd)
+            if valor <= custo:
+                continue
+            qtd = (valor - custo) / preco
+            carteira.caixa_usd -= valor
+            carteira.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco}
+            decisoes.append({"quando": agora, "moeda": moeda, "acao": "compra",
+                             "preco": preco, "score": score["score"],
+                             "motivo": f"score {score['score']} >= {SCORE_COMPRA}, ganho esperado {ganho_esp:.1%} cobre taxas de US$ {custo}",
+                             "taxas_usd": custo, "valor_usd": round(valor, 2)})
+            continue
+
+        decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                         "preco": preco, "score": score["score"],
+                         "motivo": "sem sinal forte para operar",
+                         "taxas_usd": 0.0, "valor_usd": 0.0})
+
+    return decisoes
