@@ -29,6 +29,13 @@ class Config:
     # NÃO fica parado para sempre: quando uma moeda é vendida, o
     # dinheiro volta para USDC e pode ser usado na próxima compra.
     reserva_minima_stablecoin_pct: float = 0.20  # 20%
+    # Short (aposta na queda), só para bitcoin e ethereum, sem alavancagem.
+    # É como vender emprestado: ganha se o preço cair, perde se subir.
+    # Por isso o valor é menor e o stop é mais curto que o do long.
+    short_moedas: tuple = ("bitcoin", "ethereum")
+    short_pct: float = 0.08  # 8% do capital por short
+    score_maximo_short: float = 50.0  # só abre short com score <= 50 E momentum negativo
+    stop_short_pct: float = 0.10  # 10% — se subir 10% desde a entrada, fecha
     # Filtros anti-golpe (ver antigolpe.py — passar neles não é garantia)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0
