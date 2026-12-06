@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simulador-que-vira-robo-trader-de-cripto"
+version = "0.2.0"
+description = "Treine de graça, sem gastar nada. Quando estiver pronto, ele vira um robô que compra e vende cripto sozinho. Hoje: simulador open-source de paper trading, sem dinheiro real."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
