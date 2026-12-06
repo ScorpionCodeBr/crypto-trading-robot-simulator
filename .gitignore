@@ -21,6 +21,7 @@ data/
 *.csv
 !examples/*.csv
 !state/*.csv
+!state/**/*.csv
 results/
 # Estado do agente 24/7 — este SIM vai para o GitHub, para acompanhar
 !state/
