@@ -4,3 +4,9 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-06T05:55:52.890823+00:00,solana,parado,58.7598,73.1,sem sinal forte para operar,0.0,0.0
 2026-12-06T05:55:52.890823+00:00,cardano,parado,0.1227,69.2,sem sinal forte para operar,0.0,0.0
 2026-12-06T05:55:52.890823+00:00,chainlink,parado,7.3635,67.3,sem sinal forte para operar,0.0,0.0
+2026-12-06T10:47:18.188455+00:00,bitcoin,short,44807.62,29.6,"short aberto: score 29.6 <= 50.0, aposta na queda sem alavancagem",8.4,800.0
+2026-12-06T10:47:18.188455+00:00,ethereum,short,1409.7,32.3,"short aberto: score 32.3 <= 50.0, aposta na queda sem alavancagem",8.4,800.0
+2026-12-06T10:47:18.188455+00:00,solana,short,59.71,30.9,"short aberto: score 30.9 <= 50.0, aposta na queda sem alavancagem",8.4,800.0
+2026-12-06T10:47:18.188455+00:00,cardano,parado,0.1242,32.5,sem sinal forte para operar,0.0,0.0
+2026-12-06T10:47:18.188455+00:00,chainlink,parado,7.46,29.4,sem sinal forte para operar,0.0,0.0
+2026-12-06T10:47:18.188455+00:00,binancecoin,short,443.22,31.9,"short aberto: score 31.9 <= 50.0, aposta na queda sem alavancagem",8.4,800.0
