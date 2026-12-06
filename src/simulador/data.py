@@ -33,6 +33,58 @@ def gerar_dados_sinteticos(moedas: list[str], dias: int = 90, seed: int = 42) ->
     return series
 
 
+SIMBOLOS_BINANCE = {
+    "bitcoin": "BTCUSDT",
+    "ethereum": "ETHUSDT",
+    "solana": "SOLUSDT",
+    "cardano": "ADAUSDT",
+    "chainlink": "LINKUSDT",
+    "binancecoin": "BNBUSDT",
+}
+
+
+def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
+    """Busca preços reais via API pública da Binance (sem login, sem chave).
+
+    O preço da Binance É preço real de mercado: é o preço negociado
+    na maior corretora do mundo. A CoinGecko, na verdade, calcula
+    uma média entre várias corretoras — incluindo a Binance. Para
+    tendência e momentum, a diferença entre as duas é mínima.
+    Usa o endpoint público de dados (data-api.binance.vision),
+    que aguenta muito mais chamadas que a CoinGecko gratuita.
+    """
+    import time
+
+    import requests
+
+    series = []
+    for moeda in moedas:
+        simbolo = SIMBOLOS_BINANCE.get(moeda)
+        if not simbolo:
+            continue
+        url = "https://data-api.binance.vision/api/v3/klines"
+        dados = None
+        for tentativa in range(3):
+            resp = requests.get(
+                url, params={"symbol": simbolo, "interval": "1d", "limit": dias}, timeout=20
+            )
+            if resp.status_code in (429, 418):
+                espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
+                print(f"Binance limitou {moeda}, esperando {espera}s (tentativa {tentativa + 1}/3)...")
+                time.sleep(min(espera, 60))
+                continue
+            resp.raise_for_status()
+            dados = resp.json()
+            break
+        if dados is None:
+            print(f"Aviso: sem preços de {moeda} na Binance neste ciclo, pulando a moeda.")
+            continue
+        precos = [round(float(v[4]), 4) for v in dados]  # v[4] = preço de fechamento
+        series.append(SeriePrecos(moeda=moeda, precos=precos))
+        time.sleep(0.5)
+    return series
+
+
 def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
     """Busca preços reais via CoinGecko. Requer internet e o pacote `requests`.
 
