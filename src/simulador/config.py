@@ -32,7 +32,7 @@ class Config:
     # Short (aposta na queda), só para bitcoin e ethereum, sem alavancagem.
     # É como vender emprestado: ganha se o preço cair, perde se subir.
     # Por isso o valor é menor e o stop é mais curto que o do long.
-    short_moedas: tuple = ("bitcoin", "ethereum", "binancecoin")
+    short_moedas: tuple = ("bitcoin", "ethereum", "binancecoin", "solana")
     short_pct: float = 0.08  # 8% do capital por short
     score_maximo_short: float = 50.0  # só abre short com score <= 50 E momentum negativo
     stop_short_pct: float = 0.10  # 10% — se subir 10% desde a entrada, fecha
