@@ -124,6 +124,21 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         custo = custo_total_trade(valor_trade)
         ganho_esp = ganho_esperado_pct(score)
 
+        if moeda in carteira.posicoes and carteira.posicoes[moeda]["qtd"] < 0:
+            # Posição short aberta: fecha (recompra) se o score voltar a subir.
+            if score["score"] >= SCORE_VENDA:
+                lucro = carteira.fechar_short(moeda, preco)
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"fechamento de short: score subiu para {score['score']}, lucro/prejuízo US$ {lucro}",
+                                 "taxas_usd": custo, "valor_usd": round(abs(lucro), 2)})
+            else:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": "short aberto, aguardando queda",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+            continue
+
         if moeda in carteira.posicoes and score["score"] < SCORE_VENDA:
             pos = carteira.posicoes[moeda]
             valor = round(pos["qtd"] * preco * (1 - TAXA_SWAP_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
@@ -134,6 +149,19 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                              "motivo": f"score caiu para {score['score']} (< {SCORE_VENDA})",
                              "taxas_usd": custo, "valor_usd": valor})
             continue
+
+        if (moeda not in carteira.posicoes and moeda in config.short_moedas
+                and score["score"] <= config.score_maximo_short
+                and score.get("momentum_7d_pct", 0) < -5.0):
+            # Short: aposta na queda, sem alavancagem, 8% do capital.
+            valor_short = config.capital_inicial * config.short_pct
+            custo_short = custo_total_trade(valor_short)
+            if carteira.abrir_short(moeda, preco, score["score"]):
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "short",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"short aberto: score {score['score']} <= {config.score_maximo_short}, aposta na queda sem alavancagem",
+                                 "taxas_usd": custo_short, "valor_usd": round(valor_short, 2)})
+                continue
 
         if moeda not in carteira.posicoes and score["score"] >= SCORE_COMPRA:
             # Reserva em stablecoin: nunca deixar o caixa (USDC) abaixo
