@@ -34,6 +34,27 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 7. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
    externas.
 
+## Como acompanhar (nuvem, 24/7, grátis)
+
+O agente roda sozinho na nuvem, a cada 15 minutos, pelo GitHub Actions
+(workflow `Simulador agendado`, em `.github/workflows/agendado.yml`).
+É grátis, dentro do limite gratuito do GitHub Actions.
+
+Em cada ciclo ele busca preços reais na CoinGecko, pontua as moedas e
+só opera (fictício) se o score for >= 75 e o ganho esperado superar as
+taxas — swap 0,3% + slippage 0,5% + gás de US$ 2 por trade. Se não
+compensar, ele fica parado, e isso também fica registrado.
+
+O estado fica em `state/estado.json` (caixa e posições fictícias) e cada
+decisão fica em `state/historico.csv` (data, moeda, ação, score, preço,
+taxas e motivo). O workflow commita esses arquivos de volta no
+repositório a cada ciclo.
+
+Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
+execução mais recente de **Simulador agendado**. Se uma execução ficar
+vermelha, o log mostra o erro — é assim que os erros são observados e
+corrigidos. O relatório HTML também fica como artefato por 30 dias.
+
 ## Como rodar
 
 ```bash
