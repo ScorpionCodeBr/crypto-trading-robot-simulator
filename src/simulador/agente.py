@@ -43,6 +43,25 @@ from .scoring import pontuar
 # Regras do agente (visíveis e mudáveis aqui, não escondidas).
 SCORE_COMPRA = 75.0       # só compra com score >= 75
 SCORE_VENDA = 50.0        # vende se o score cair abaixo de 50
+# Teses paralelas (sleeves): o mesmo ciclo roda várias teses ao mesmo
+# tempo, cada uma com sua carteira virtual própria (US$ 10.000), para
+# comparar na prática qual é melhor — em vez de apostar numa só.
+# "controle" é a tese atual, que já roda. As outras nasceram da
+# comparação de backtest de 2026-12-06 (90 dias reais): o filtro de
+# regime e a guarda de movimento esticado foram inertes no backtest
+# (resultado idêntico ao controle), por isso NÃO viraram sleeves.
+# "take_profit" foi o único trade-off real (menos retorno, menos
+# drawdown, mais acerto); "reversao" foi refutada no backtest (-9,58%),
+# mas roda ao vivo para confirmar ou refutar de vez.
+VARIANTES = {
+    "controle": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+                 "take_profit_pct": 0.0, "permitir_short": True},
+    "take_profit": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+                    "take_profit_pct": 0.10, "permitir_short": True},
+    "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
+                 "take_profit_pct": 0.0, "permitir_short": False},
+}
+SLEEVES = ["take_profit", "reversao"]
 # Taxas da Binance (iguais às do robô real — ver config.py):
 TAXA_SPOT_PCT = 0.001     # 0,1% — long (spot, taker padrão)
 TAXA_FUTURES_PCT = 0.0005  # 0,05% — short (futuros USDT, taker padrão)
@@ -180,13 +199,24 @@ def registrar_historico(caminho: Path, linha: dict) -> None:
 
 def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
-                funding_rates: dict | None = None) -> list[dict]:
+                funding_rates: dict | None = None,
+                variante: str = "controle") -> list[dict]:
     """Um ciclo do agente: decide compras/vendas e devolve as decisões.
 
     `funding_rates`: {moeda: rate por 8h} da Binance (ou None para
     pular o funding neste ciclo). O funding é aplicado aos shorts
     abertos antes das decisões de compra/venda.
+
+    `variante` escolhe a tese em VARIANTES; "controle" é a tese atual.
+    Cada variante tem sua própria carteira virtual (o chamador carrega
+    e salva o estado certo); o código é o mesmo, só mudam as regras.
     """
+    params = VARIANTES.get(variante, VARIANTES["controle"])
+    sc_compra = params["score_compra"]
+    sc_venda = params["score_venda"]
+    inverter = params["inverter"]
+    take_profit_pct = params["take_profit_pct"]
+    permitir_short = params["permitir_short"]
     agora = agora or datetime.now(timezone.utc).isoformat()
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     carteira.verificar_stop(precos)
@@ -210,9 +240,31 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         custo = custo_total_trade(valor_trade)
         ganho_esp = ganho_esperado_pct(score)
 
+        if take_profit_pct > 0 and moeda in carteira.posicoes:
+            # Take-profit: realiza o ganho em vez de esperar o score
+            # virar ou o stop bater (long +10%, short -10% no preço).
+            pos_tp = carteira.posicoes[moeda]
+            if pos_tp["qtd"] > 0 and (preco - pos_tp["preco_medio"]) / pos_tp["preco_medio"] >= take_profit_pct:
+                valor = round(pos_tp["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
+                carteira.caixa_usd += max(valor, 0.0)
+                del carteira.posicoes[moeda]
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"take-profit: ganho de {take_profit_pct:.0%} no long",
+                                 "taxas_usd": custo, "valor_usd": valor})
+                continue
+            if pos_tp["qtd"] < 0 and (pos_tp["preco_medio"] - preco) / pos_tp["preco_medio"] >= take_profit_pct:
+                custo_fechamento = custo_total_trade(abs(pos_tp["qtd"]) * preco, "short")
+                lucro = carteira.fechar_short(moeda, preco)
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": f"take-profit: ganho de {take_profit_pct:.0%} no short, lucro/prejuízo US$ {lucro}",
+                                 "taxas_usd": custo_fechamento, "valor_usd": round(abs(lucro), 2)})
+                continue
+
         if moeda in carteira.posicoes and carteira.posicoes[moeda]["qtd"] < 0:
             # Posição short aberta: fecha (recompra) se o score voltar a subir.
-            if score["score"] >= SCORE_VENDA:
+            if score["score"] >= sc_venda:
                 custo_fechamento = custo_total_trade(
                     abs(carteira.posicoes[moeda]["qtd"]) * preco, "short")
                 lucro = carteira.fechar_short(moeda, preco)
@@ -227,18 +279,21 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
 
-        if moeda in carteira.posicoes and score["score"] < SCORE_VENDA:
+        vende_long = score["score"] < sc_venda if not inverter else score["score"] >= sc_venda
+        if moeda in carteira.posicoes and vende_long:
             pos = carteira.posicoes[moeda]
             valor = round(pos["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
             carteira.caixa_usd += max(valor, 0.0)
             del carteira.posicoes[moeda]
+            motivo_venda = (f"score caiu para {score['score']} (< {sc_venda})" if not inverter
+                            else f"score subiu para {score['score']} (>= {sc_venda}, reversão)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                              "preco": preco, "score": score["score"],
-                             "motivo": f"score caiu para {score['score']} (< {SCORE_VENDA})",
+                             "motivo": motivo_venda,
                              "taxas_usd": custo, "valor_usd": valor})
             continue
 
-        if (moeda not in carteira.posicoes and moeda in config.short_moedas
+        if (permitir_short and moeda not in carteira.posicoes and moeda in config.short_moedas
                 and score["score"] <= config.score_maximo_short
                 and score.get("momentum_7d_pct", 0) < -5.0):
             # Short: aposta na queda, sem alavancagem, 8% do capital.
@@ -251,7 +306,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                                  "taxas_usd": custo_short, "valor_usd": round(valor_short, 2)})
                 continue
 
-        if moeda not in carteira.posicoes and score["score"] >= SCORE_COMPRA:
+        compra = score["score"] >= sc_compra if not inverter else score["score"] <= sc_compra
+        if moeda not in carteira.posicoes and compra:
             # Reserva em stablecoin: nunca deixar o caixa (USDC) abaixo
             # da reserva mínima do valor total da carteira.
             valor_total_atual = carteira.valor_total(precos)
@@ -262,7 +318,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                                  "motivo": f"compra pausada para preservar a reserva em stablecoin ({config.stablecoin.upper()}): caixa ficaria abaixo de {config.reserva_minima_stablecoin_pct:.0%} do total",
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
-            if ganho_esp < GANHO_MINIMO_PCT:
+            if not inverter and ganho_esp < GANHO_MINIMO_PCT:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
                                  "motivo": f"score alto, mas ganho esperado {ganho_esp:.1%} < mínimo {GANHO_MINIMO_PCT:.0%}",
@@ -276,9 +332,11 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             qtd = (valor - custo) / preco
             carteira.caixa_usd -= valor
             carteira.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco}
+            motivo_compra = (f"score {score['score']} >= {sc_compra}, ganho esperado {ganho_esp:.1%} cobre taxas de US$ {custo}"
+                             if not inverter else f"reversão: score {score['score']} <= {sc_compra} (sobrevendido)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "compra",
                              "preco": preco, "score": score["score"],
-                             "motivo": f"score {score['score']} >= {SCORE_COMPRA}, ganho esperado {ganho_esp:.1%} cobre taxas de US$ {custo}",
+                             "motivo": motivo_compra,
                              "taxas_usd": custo, "valor_usd": round(valor, 2)})
             continue
 
