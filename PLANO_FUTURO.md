@@ -78,22 +78,25 @@ antes do primeiro trade com dinheiro de verdade:
 Perda irreversível aqui significa: uma perda da qual a estratégia,
 do jeito que está, não consegue se recuperar sem mudar a tese.
 
-### Sinais de alerta
+### Sinais de alerta — ritmo acelerado (decisão do dono, 2026-12-06)
 
-- Drawdown (queda desde o pico) maior que 30%.
-- Capital total abaixo de 70% do inicial (US$ 7.000 de US$ 10.000)
-  por mais de 30 dias.
-- 3 meses seguidos com retorno negativo.
-- Win rate abaixo de 40% em mais de 20 trades fechados.
+O dono é aceleracionista: 30 dias e 3 meses são tempo demais.
+A análise é em dias, não em meses.
 
-### Cadência de análise
+- Drawdown (queda desde o pico) maior que 15% em 3 dias.
+- Capital total abaixo de 85% do inicial (US$ 8.500 de US$ 10.000)
+  por mais de 5 dias.
+- 3 dias seguidos com retorno negativo e trades fechando no stop.
+- Win rate abaixo de 40% em mais de 10 trades fechados.
+
+### Cadência de análise — ritmo acelerado
 
 | Quando | O que analisar |
 |---|---|
-| **Todo dia (automático)** | Drawdown e retorno do dia. Se drawdown > 20%, pausar novas compras e avisar. |
-| **Toda semana** | Win rate, taxas pagas vs. ganho, quantos trades fecharam no stop. |
-| **Todo mês (análise profunda)** | Comparar com buy-and-hold e DCA no mesmo período. A tese ainda ganha deles? Se não, por quê? |
-| **Todo trimestre** | Revisão da tese em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
+| **Todo dia (automático)** | Drawdown e retorno do dia. Se drawdown > 10% em 1 dia, pausar novas compras e avisar. |
+| **A cada 3 dias** | Win rate, taxas pagas vs. ganho, quantos trades fecharam no stop. A tese ainda está se pagando? |
+| **A cada 5 dias (análise profunda)** | Comparar com buy-and-hold e DCA no mesmo período. A tese ainda ganha deles? Se não, por quê? |
+| **A cada 15 dias** | Revisão da tese em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
 
 ### Se houver perda irreversível — o que fazer
 
