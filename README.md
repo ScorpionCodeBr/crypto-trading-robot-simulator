@@ -39,7 +39,7 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 
 ## Como acompanhar (nuvem, 24/7, grátis)
 
-O agente roda sozinho na nuvem, a cada 15 minutos, pelo GitHub Actions
+O agente roda sozinho na nuvem, a cada 1 hora, pelo GitHub Actions
 (workflow `Simulador agendado`, em `.github/workflows/agendado.yml`).
 É grátis, dentro do limite gratuito do GitHub Actions.
 
