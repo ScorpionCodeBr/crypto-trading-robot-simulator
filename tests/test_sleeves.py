@@ -25,7 +25,7 @@ def _score(valor, momentum=0.0):
 def test_variantes_definidas():
     assert set(VARIANTES) == {"controle", "take_profit", "reversao",
                               "entrada_antecipada", "so_long"}
-    assert VARIANTES["controle"]["take_profit_pct"] == 0.0
+    assert VARIANTES["controle"]["take_profit_pct"] == 0.10  # 07/12/2026: controle trocado para a tese take_profit
     assert VARIANTES["take_profit"]["take_profit_pct"] == 0.10
     assert VARIANTES["reversao"]["inverter"] is True
     assert VARIANTES["reversao"]["permitir_short"] is False
@@ -72,15 +72,16 @@ def test_take_profit_fecha_short_com_queda_de_10_porcento():
     assert "bitcoin" not in carteira.posicoes
 
 
-def test_controle_nao_tem_take_profit():
+def test_controle_tem_take_profit():
+    # 07/12/2026: o controle foi trocado para a tese take_profit (+10%).
     config = Config()
     carteira = Carteira(config)
     carteira.comprar("bitcoin", 100.0, 80.0)
     series = _serie([100.0] * 39 + [112.0])
     with patch("simulador.agente.pontuar", return_value=_score(60.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="controle")
-    assert not any(d["acao"] == "venda" for d in decisoes)
-    assert "bitcoin" in carteira.posicoes
+    assert any(d["acao"] == "venda" for d in decisoes)
+    assert "bitcoin" not in carteira.posicoes
 
 
 def test_reversao_compra_sobrevendido():
