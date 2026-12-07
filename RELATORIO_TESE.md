@@ -22,7 +22,7 @@ só entre com score alto e saia rápido quando a tese quebrar.
 | H3 | Taxas da Binance são o custo real (spot 0,1%, futuros 0,05%, slippage 0,05%, sem gás) | Nenhum trade lucrativo vira prejuízo por causa de taxa esquecida |
 | H4 | Stop de 15% e venda com score < 50 limitam a perda | Nenhuma posição perde muito mais que 15% |
 | H5 | Manter 20% em USDC protege sem deixar o dinheiro parado | O caixa gira: vendas voltam para USDC e financiam a próxima compra |
-| H6 | Preço diário basta para decidir a cada 15 minutos | Decisões não mudam de forma relevante com preço intradiário |
+| H6 | Preço diário basta para decidir a cada 1 hora | Decisões não mudam de forma relevante com preço intradiário |
 
 ## Acertos — o que já funcionou, com evidência
 
@@ -72,6 +72,9 @@ só entre com score alto e saia rápido quando a tese quebrar.
 3. **Preço diário para decidir a cada 15 minutos é incoerente.**
    O ciclo roda a cada 15 minutos, mas o preço que eu uso é diário.
    H6 provavelmente é falsa. Falta preço intradiário.
+   Atualização 2026-12-06: o intervalo foi mudado de 15 min para 1h —
+   a incoerência diminui (24 olhadas no mesmo preço diário em vez de
+   96), mas H6 continua em xeque até chegar preço intradiário na Fase 1.
 4. **Não há take-profit.** Eu só vendo no stop ou quando o score cai.
    Um ganho de 20% pode virar 0% antes de eu vender.
 5. **Notícias não entram na decisão.** Um hack ou uma regulação pode
