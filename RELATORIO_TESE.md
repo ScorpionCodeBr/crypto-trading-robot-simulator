@@ -169,3 +169,18 @@ evolução). O controle segue em `state/` como sempre.
 
 A comparação ao vivo decide: se um sleeve provar ser melhor por um
 período relevante, a tese muda para ele — e a troca é registrada aqui.
+
+## Mais 2 sleeves — entrada antecipada e só long (06/12/2026)
+
+Pedido do dono: mais teses em paralelo, usando o que já aprendemos.
+- `entrada_antecipada`: igual ao controle, mas compra com score >= 65
+  (em vez de 75) e vende abaixo de 45. Testa a crítica principal à
+  tese atual: entrar tarde, depois que o movimento já aconteceu.
+- `so_long`: igual ao controle, mas nunca abre short. Isola a
+  pergunta "os shorts ajudam ou atrapalham?" — no backtest de 90 dias
+  o ganho veio quase todo dos shorts, mas ao vivo os shorts estão
+  perdendo; este sleeve mostra o outro lado da moeda.
+
+Os 5 sleeves agora: controle, take_profit, reversao,
+entrada_antecipada, so_long. Cada um com sua carteira virtual de
+US$ 10.000 em `state/sleeves/<nome>/`.
