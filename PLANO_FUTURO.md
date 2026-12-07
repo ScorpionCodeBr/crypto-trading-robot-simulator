@@ -19,7 +19,7 @@ Hoje são 5 moedas + USDC. Ir para 25 moedas só vale a pena se:
   teria que subir para, por exemplo, liquidez >= US$ 1 milhão e
   volume 24h >= US$ 100 mil.
 - **Custo de dados:** a CoinGecko gratuita limita requisições.
-  25 moedas a cada 15 minutos pode estourar o limite. Antes de
+  25 moedas a cada 1 hora pode estourar o limite. Antes de
   expandir, medir quantas chamadas por ciclo e, se preciso,
   espaçar os ciclos ou usar outra fonte.
 
