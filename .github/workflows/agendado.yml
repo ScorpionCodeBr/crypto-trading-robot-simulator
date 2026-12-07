@@ -1,18 +1,19 @@
 name: Simulador agendado
 
-# Agente 24/7, grátis, no GitHub Actions: roda a cada 15 minutos,
-# com preços reais da CoinGecko. Em cada ciclo ele só opera (fictício)
-# se o ganho esperado superar as taxas (swap 0,3% + slippage 0,5% + gás).
-# O estado (caixa, posições, histórico) é guardado em state/ e
-# commitado de volta no repositório, para acompanhar o que ele fez.
-# Se algo quebrar, a execução fica vermelha na aba Actions.
+# Agente 24/7, grátis, no GitHub Actions: roda a cada 1 hora,
+# com preços reais da Binance (CoinGecko de reserva). Em cada ciclo
+# ele só opera (fictício) se o ganho esperado superar as taxas da
+# Binance (spot 0,1% + slippage 0,05%; short 0,05% + slippage 0,05%;
+# sem gás). O estado (caixa, posições, histórico) é guardado em
+# state/ e commitado de volta no repositório, para acompanhar o que
+# ele fez. Se algo quebrar, a execução fica vermelha na aba Actions.
 on:
-  # Minutos ímpares (7, 22, 37, 52) em vez de */15: o agendador do
-  # GitHub descarta corridas em horários de pico (:00, :15, :30, :45)
-  # e o primeiro agendamento pode demorar horas para registrar.
+  # Minuto 7 de cada hora (fora do pico :00/:15/:30/:45): o
+  # agendador do GitHub descarta corridas em horários de pico e o
+  # primeiro agendamento pode demorar horas para registrar.
   # Trocar a linha do cron também re-registra o agendamento.
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -46,7 +47,7 @@ jobs:
           git config user.name "simulador-agente"
           git config user.email "simulador-agente@users.noreply.github.com"
           git add state/
-          git diff --cached --quiet || git commit -m "Agente: ciclo a cada 15 min (paper trading)"
+          git diff --cached --quiet || git commit -m "Agente: ciclo a cada 1h (paper trading)"
           git push
       - name: Guardar relatório
         run: PYTHONPATH=src python -m simulador.main relatorio --walk-forward || true
@@ -63,7 +64,7 @@ jobs:
       # horas para registrar um agendamento novo — o arquivo, a branch
       # e o cron estão certos, e o workflow está ativo. Em vez de
       # depender só dele, cada ciclo agenda o próximo sozinho: espera
-      # 15 minutos e dispara uma nova execução via API, com o token
+      # 1 hora e dispara uma nova execução via API, com o token
       # interno do GitHub (sem chave de ninguém). O agendamento fica
       # como reserva, caso a cadeia quebre. O passo roda mesmo se o
       # ciclo falhar (if: always), para a cadeia não morrer por um erro.
@@ -72,5 +73,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sleep 900
+          sleep 3600
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Próximo ciclo agendado"
