@@ -6,7 +6,7 @@ em memória e pode ser testado offline com dados sintéticos.
 ```
 src/simulador/
   config.py      # regras da carteira (capital, limites, stop, filtros)
-  data.py        # preços: CoinGecko (sem chave) ou dados sintéticos
+  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
   dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
   antigolpe.py   # filtros de risco para pares de DEX
   scoring.py     # score 0-100, pesos documentados (v2)
