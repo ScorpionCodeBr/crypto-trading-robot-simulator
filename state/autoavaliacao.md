@@ -1,6 +1,6 @@
 # Autoavaliação do agente — relatório para si mesmo
 
-Atualizado em: 2026-12-07T01:54:08.591015+00:00
+Atualizado em: 2026-12-07T02:54:45.008319+00:00
 Dinheiro fictício. Não é recomendação de investimento.
 
 ## A tese que estou testando
@@ -9,10 +9,10 @@ Moedas em tendência de alta, com momentum positivo, volume relevante e volatili
 
 ## Números até agora
 
-- Ciclos registrados: 56
-- Decisões: 549 (compras: 0, vendas: 0, parado: 337)
-- Capital inicial: US$ 10,000.00 | Valor total: US$ 9,917.83
-- Retorno: -0.82% | Ganho/perda: US$ -82.17
+- Ciclos registrados: 57
+- Decisões: 559 (compras: 0, vendas: 0, parado: 343)
+- Capital inicial: US$ 10,000.00 | Valor total: US$ 9,877.04
+- Retorno: -1.23% | Ganho/perda: US$ -122.96
 - Taxas acumuladas (fictícias): US$ 33.60
 - Caixa em USDC: US$ 13,166.40
 
@@ -23,7 +23,7 @@ Moedas em tendência de alta, com momentum positivo, volume relevante e volatili
 
 ## Erros
 
-- Retorno negativo até agora: -0.82%. A tese ainda não está se pagando; o backtest real de 90 dias também perdeu 48,35%.
+- Retorno negativo até agora: -1.23%. A tese ainda não está se pagando; o backtest real de 90 dias também perdeu 48,35%.
 - Taxas foram pagas sem nenhum trade fechado — verificar.
 
 ## Lição deste ciclo
