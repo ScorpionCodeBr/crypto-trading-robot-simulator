@@ -85,3 +85,13 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-07T07:57:53.295537+00:00,ethereum,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
 2026-12-07T07:57:53.295537+00:00,solana,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
 2026-12-07T07:57:53.295537+00:00,binancecoin,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,bitcoin,parado,48580.51,29.9,"short aberto, aguardando queda",0.0,0.0
+2026-12-07T08:58:30.574379+00:00,ethereum,parado,1503.25,35.1,"short aberto, aguardando queda",0.0,0.0
+2026-12-07T08:58:30.574379+00:00,solana,parado,62.72,32.4,"short aberto, aguardando queda",0.0,0.0
+2026-12-07T08:58:30.574379+00:00,cardano,parado,0.1319,34.7,sem sinal forte para operar,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,chainlink,parado,7.743,31.4,sem sinal forte para operar,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,binancecoin,parado,467.55,34.5,"short aberto, aguardando queda",0.0,0.0
+2026-12-07T08:58:30.574379+00:00,bitcoin,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,ethereum,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,solana,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
+2026-12-07T08:58:30.574379+00:00,binancecoin,funding,0.0,0.0,funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado,0.0,0.0
