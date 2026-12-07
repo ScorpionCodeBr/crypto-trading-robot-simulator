@@ -1,9 +1,9 @@
 """Agente 24/7 do simulador — paper trading, sem dinheiro real.
 
-O agente roda em ciclo, de tempos em tempos (na nuvem, a cada 15 minutos
+O agente roda em ciclo, de tempos em tempos (na nuvem, a cada 1 hora
 via GitHub Actions, grátis). Em cada ciclo ele:
 
-1. Busca preços reais (CoinGecko, sem chave).
+1. Busca preços reais (Binance, sem chave; CoinGecko de reserva).
 2. Pontua cada moeda (score 0-100).
 3. Só compra se o score for alto E o ganho esperado superar as taxas.
 4. Vende se o score despencar ou se bater o stop.
@@ -80,7 +80,7 @@ GANHO_MINIMO_PCT = 0.02   # ganho esperado mínimo: 2% (tem que cobrir as taxas)
 
 
 def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
-                    horas: float = 0.25) -> list[dict]:
+                    horas: float = 1.0) -> list[dict]:
     """Aplica o funding dos shorts abertos neste ciclo.
 
     Funding é a taxa periódica dos futuros da Binance, cobrada a cada
@@ -91,7 +91,7 @@ def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
     também: ele é cobrado/recebido para sempre, a cada 8h, enquanto
     a posição existir. Por isso ele entra no caixa a cada ciclo, em
     vez de só no fechamento. `horas` é o tempo desde o ciclo anterior
-    (0,25h = 15 min, o intervalo do agente).
+    (1h, o intervalo do agente).
     Devolve uma decisão por short (acao="funding") para o histórico.
     """
     decisoes: list[dict] = []
