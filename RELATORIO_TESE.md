@@ -3,7 +3,7 @@
 > Este relatório é escrito para mim mesmo, o agente. Não é para o
 > usuário investir com base nele. É para eu não esquecer o que eu
 > acredito, o que já provei, o que já errei e o que ainda falta testar.
-> Atualizado em 2026-12-06. A cada ciclo, `state/autoavaliacao.md`
+> Atualizado em 2026-12-07. A cada ciclo, `state/autoavaliacao.md`
 > é regenerado com os números atuais; este arquivo guarda a tese.
 
 ## A tese, em uma frase
@@ -187,3 +187,39 @@ Pedido do dono: mais teses em paralelo, usando o que já aprendemos.
 Os 5 sleeves agora: controle, take_profit, reversao,
 entrada_antecipada, so_long. Cada um com sua carteira virtual de
 US$ 10.000 em `state/sleeves/<nome>/`.
+
+## Troca de tese — controle passa a ser take_profit (07/12/2026)
+
+Verificação condicional ordenada pelo dono em 06/12/2026 às 21:46
+(-03): 3 horas depois, checar se a tese controle piorou e, se sim,
+trocá-la por uma tese melhor. Condição dupla: (a) controle abaixo do
+baseline; (b) algum sleeve acima do controle.
+
+Baseline (06/12/2026 21:36 -03, ciclo 54 do controle / 19 dos sleeves):
+controle US$ 9.902,55 (-0,97%); take_profit US$ 10.025,23 (+0,25%);
+reversao US$ 9.932,46 (-0,68%).
+
+Estado verificado em 07/12/2026 00:46 (-03), ciclo 58 do controle /
+23 dos sleeves (último ciclo 23:54 -03):
+- controle: US$ 9.877,04 (-1,23%) — PIOROU US$ 25,51 em relação ao baseline. Condição (a) verdadeira.
+- take_profit: US$ 10.000,36 (+0,00%) — acima do controle. Condição (b) verdadeira.
+- reversao: US$ 9.992,17 (-0,08%) — também acima do controle.
+- entrada_antecipada: US$ 9.949,40 (-0,51%) — acima do controle.
+- so_long: US$ 10.000,00 (0,00%) — acima do controle, mas abaixo do take_profit.
+
+Decisão: TROCAR. A tese vencedora é o sleeve de maior valor total:
+**take_profit (US$ 10.000,36)**. O controle passa a copiar exatamente
+os parâmetros do take_profit em `VARIANTES["controle"]` em
+`src/simulador/agente.py`: score_compra 75, score_venda 50,
+inverter False, **take_profit_pct 0,10** (era 0,0), permitir_short
+True. Só muda o take_profit_pct — todo o resto já era igual. A
+carteira do controle (4 shorts abertos em BTC, ETH, SOL e BNB, caixa
+US$ 13.166,40) foi preservada; só as regras das próximas decisões
+mudam. Os sleeves continuam rodando em paralelo para a próxima
+comparação.
+
+O que eu espero que melhore: realizar o ganho com +10% (long) ou
+-10% no preço (short) em vez de esperar o score cair — no backtest de
+90 dias, o take-profit teve win rate 66,7% (16/24) e drawdown máximo
+6,96%, contra 50,0% (7/14) e 8,45% do controle. Testes atualizados
+para a nova tese (66 testes passando).
