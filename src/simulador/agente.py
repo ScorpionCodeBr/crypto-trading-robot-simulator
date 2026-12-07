@@ -60,8 +60,17 @@ VARIANTES = {
                     "take_profit_pct": 0.10, "permitir_short": True},
     "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
                  "take_profit_pct": 0.0, "permitir_short": False},
+    # Novas teses (06/12/2026, pedido do dono: mais 2 sleeves com o que
+    # já aprendemos). "entrada_antecipada" testa a crítica principal à
+    # tese atual — entrar tarde: compra com score >= 65 em vez de 75.
+    # "so_long" isola a pergunta "os shorts ajudam ou atrapalham?":
+    # mesmas regras do controle, mas sem nunca abrir short.
+    "entrada_antecipada": {"score_compra": 65.0, "score_venda": 45.0, "inverter": False,
+                           "take_profit_pct": 0.0, "permitir_short": True},
+    "so_long": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+                "take_profit_pct": 0.0, "permitir_short": False},
 }
-SLEEVES = ["take_profit", "reversao"]
+SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long"]
 # Taxas da Binance (iguais às do robô real — ver config.py):
 TAXA_SPOT_PCT = 0.001     # 0,1% — long (spot, taker padrão)
 TAXA_FUTURES_PCT = 0.0005  # 0,05% — short (futuros USDT, taker padrão)
