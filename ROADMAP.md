@@ -21,7 +21,7 @@
 **O que já existe:**
 - Score das moedas (tendência, momentum, volume, volatilidade, estabilidade)
 - Backtest + walk-forward, métricas (Sharpe, Sortino, drawdown)
-- Agente a cada 15 min, preços reais (Binance, CoinGecko como reserva)
+- Agente a cada 1h, preços reais (Binance, CoinGecko como reserva)
 - Compra (long) e short sem alavancagem (BTC, ETH, BNB, SOL)
 - Reserva de 20% em USDC, stops, limites por trade
 - Autoavaliação da tese, relatório financeiro, plano de segurança
