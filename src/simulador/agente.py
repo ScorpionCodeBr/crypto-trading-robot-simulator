@@ -55,7 +55,7 @@ SCORE_VENDA = 50.0        # vende se o score cair abaixo de 50
 # mas roda ao vivo para confirmar ou refutar de vez.
 VARIANTES = {
     "controle": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
-                 "take_profit_pct": 0.0, "permitir_short": True},
+                 "take_profit_pct": 0.10, "permitir_short": True},
     "take_profit": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                     "take_profit_pct": 0.10, "permitir_short": True},
     "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
