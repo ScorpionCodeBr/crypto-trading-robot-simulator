@@ -26,6 +26,14 @@ def test_funding_positivo_short_recebe():
     assert carteira.funding_acumulado_usd > 0
 
 
+def test_funding_default_1h():
+    # Sem `horas`, o funding de um ciclo é de 1h (intervalo do agente):
+    # 800 x 0,0001 x 1/8 = US$ 0,01.
+    carteira = _carteira_com_short()
+    aplicar_funding(carteira, {"bitcoin": 40000.0}, {"bitcoin": 0.0001})
+    assert abs(carteira.funding_acumulado_usd - 0.01) < 0.001
+
+
 def test_funding_negativo_short_paga():
     carteira = _carteira_com_short()
     caixa_antes = carteira.caixa_usd
