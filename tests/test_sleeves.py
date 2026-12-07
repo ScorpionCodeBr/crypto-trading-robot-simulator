@@ -23,11 +23,16 @@ def _score(valor, momentum=0.0):
 
 
 def test_variantes_definidas():
-    assert set(VARIANTES) == {"controle", "take_profit", "reversao"}
+    assert set(VARIANTES) == {"controle", "take_profit", "reversao",
+                              "entrada_antecipada", "so_long"}
     assert VARIANTES["controle"]["take_profit_pct"] == 0.0
     assert VARIANTES["take_profit"]["take_profit_pct"] == 0.10
     assert VARIANTES["reversao"]["inverter"] is True
     assert VARIANTES["reversao"]["permitir_short"] is False
+    assert VARIANTES["entrada_antecipada"]["score_compra"] == 65.0
+    assert VARIANTES["entrada_antecipada"]["score_venda"] == 45.0
+    assert VARIANTES["so_long"]["permitir_short"] is False
+    assert VARIANTES["so_long"]["score_compra"] == 75.0
 
 
 def test_take_profit_fecha_long_com_10_porcento():
@@ -119,4 +124,44 @@ def test_reversao_nunca_abre_short():
         decisoes = rodar_ciclo(series, carteira, config, variante="reversao")
     assert not any(d["acao"] == "short" for d in decisoes)
     # Com score 20 a reversão COMPRA (long), nunca abre short.
+    assert carteira.posicoes["bitcoin"]["qtd"] > 0
+
+
+def test_entrada_antecipada_compra_com_score_70():
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [120.0])
+    with patch("simulador.agente.pontuar", return_value=_score(70.0, 8.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="entrada_antecipada")
+    assert any(d["acao"] == "compra" for d in decisoes)
+    assert "bitcoin" in carteira.posicoes
+
+
+def test_controle_nao_compra_com_score_70():
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [120.0])
+    with patch("simulador.agente.pontuar", return_value=_score(70.0, 8.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="controle")
+    assert not any(d["acao"] == "compra" for d in decisoes)
+    assert "bitcoin" not in carteira.posicoes
+
+
+def test_so_long_nunca_abre_short():
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [70.0])
+    with patch("simulador.agente.pontuar", return_value=_score(20.0, -15.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="so_long")
+    assert not any(d["acao"] == "short" for d in decisoes)
+    assert "bitcoin" not in carteira.posicoes
+
+
+def test_so_long_compra_com_score_alto():
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [120.0])
+    with patch("simulador.agente.pontuar", return_value=_score(80.0, 8.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="so_long")
+    assert any(d["acao"] == "compra" for d in decisoes)
     assert carteira.posicoes["bitcoin"]["qtd"] > 0
