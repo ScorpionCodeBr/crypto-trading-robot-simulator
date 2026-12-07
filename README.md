@@ -16,8 +16,11 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 
 ## O que ele faz
 
-1. **Coleta preços** — da API pública do CoinGecko (sem chave) ou, se estiver
-   offline, gera dados sintéticos para demonstração.
+1. **Coleta preços** — da API pública da Binance (sem chave nem login),
+   com a CoinGecko como reserva se a Binance falhar. O agente 24/7
+   usa SÓ preços reais: se as duas fontes falharem, o ciclo não opera
+   nada — ele nunca usa dados sintéticos. Dados sintéticos existem só
+   para o modo `--demo` e para os testes, e não refletem o mercado real.
 2. **Pares de DEX** — busca pares via DexScreener (API pública, sem chave):
    preço, liquidez, volume 24h, market cap, idade do par.
 3. **Anti-golpe** — reprova pares com liquidez ou volume muito baixos,
@@ -92,7 +95,7 @@ executados e o relatório do backtest.
 ```
 src/simulador/
   config.py      # regras da carteira: capital, limites, stop, filtros
-  data.py        # preços: CoinGecko (sem chave) ou dados sintéticos
+  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
   dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
   antigolpe.py   # filtros de risco para pares de DEX
   scoring.py     # score v2, 0-100, pesos documentados
