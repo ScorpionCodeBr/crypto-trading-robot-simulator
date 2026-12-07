@@ -1,0 +1,7 @@
+quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
+2026-12-07T01:22:43.532779+00:00,bitcoin,short,46103.69,29.3,"short aberto: score 29.3 <= 50.0, aposta na queda sem alavancagem",0.8,800.0
+2026-12-07T01:22:43.532779+00:00,ethereum,short,1430.11,32.6,"short aberto: score 32.6 <= 50.0, aposta na queda sem alavancagem",0.8,800.0
+2026-12-07T01:22:43.532779+00:00,solana,short,60.65,30.7,"short aberto: score 30.7 <= 50.0, aposta na queda sem alavancagem",0.8,800.0
+2026-12-07T01:22:43.532779+00:00,cardano,parado,0.1283,33.2,sem sinal forte para operar,0.0,0.0
+2026-12-07T01:22:43.532779+00:00,chainlink,parado,7.532,30.1,sem sinal forte para operar,0.0,0.0
+2026-12-07T01:22:43.532779+00:00,binancecoin,short,457.18,33.4,"short aberto: score 33.4 <= 50.0, aposta na queda sem alavancagem",0.8,800.0
