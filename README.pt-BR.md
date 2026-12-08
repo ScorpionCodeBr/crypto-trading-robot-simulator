@@ -1,0 +1,131 @@
+# Simulador que vira Robô Trader de Cripto
+
+> Treine de graça, sem gastar nada. Quando estiver pronto, ele vira um robô
+> que compra e vende cripto sozinho.
+
+Hoje este projeto é um **simulador open source, sem dinheiro real**, para
+testar estratégias de montagem de carteira de criptomoedas. O objetivo
+final é evoluir para um agente trader automático — mas só depois que o
+simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
+
+> ⚠️ **Isto NÃO é um robô de compra real, NÃO é consultoria financeira e NÃO
+> promete lucro.** É um laboratório: você testa uma ideia com dinheiro
+> fictício, mede o resultado e só depois decide se a ideia vale alguma coisa.
+> Nenhuma chave privada, seed, senha ou API key deve ser colocada neste
+> repositório. Nunca.
+
+## O que ele faz
+
+1. **Coleta preços** — da API pública da Binance (sem chave nem login),
+   com a CoinGecko como reserva se a Binance falhar. O agente 24/7
+   usa SÓ preços reais: se as duas fontes falharem, o ciclo não opera
+   nada — ele nunca usa dados sintéticos. Dados sintéticos existem só
+   para o modo `--demo` e para os testes, e não refletem o mercado real.
+2. **Pares de DEX** — busca pares via DexScreener (API pública, sem chave):
+   preço, liquidez, volume 24h, market cap, idade do par.
+3. **Anti-golpe** — reprova pares com liquidez ou volume muito baixos,
+   par muito novo ou variação absurda. Passar nos filtros **não**
+   significa que o token é seguro.
+4. **Pontua cada moeda** — score v2 de 0 a 100, com pesos documentados
+   em `STRATEGY.md` (tendência, momentum, volume, volatilidade,
+   estabilidade e ajuste de liquidez). Não é previsão mágica.
+5. **Monta uma carteira fictícia** — capital inicial fictício de
+   US$ 10.000, no máximo 10% por moeda, com stop e rebalanceamento.
+6. **Backtest + walk-forward** — roda a estratégia no passado e divide
+   em treino (70%) e teste (30%) para evidenciar overfitting. Mostra
+   retorno, drawdown, Sharpe, Sortino, win rate e CAGR.
+7. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
+   externas.
+
+## Como acompanhar (nuvem, 24/7, grátis)
+
+O agente roda sozinho na nuvem, a cada 1 hora, pelo GitHub Actions
+(workflow `Simulador agendado`, em `.github/workflows/agendado.yml`).
+É grátis, dentro do limite gratuito do GitHub Actions.
+
+Em cada ciclo ele busca preços reais na CoinGecko, pontua as moedas e
+só opera (fictício) se o score for >= 75 e o ganho esperado superar as
+taxas — swap 0,3% + slippage 0,5% + gás de US$ 2 por trade. Se não
+compensar, ele fica parado, e isso também fica registrado.
+
+O estado fica em `state/estado.json` (caixa e posições fictícias) e cada
+decisão fica em `state/historico.csv` (data, moeda, ação, score, preço,
+taxas e motivo). O histórico econômico fica em `state/evolucao.csv`:
+um snapshot por ciclo com caixa, valor total, retorno, posições e
+taxas acumuladas — é com ele que se analisa perdas e ganhos depois.
+O relatório financeiro (`results/relatorio_financeiro.html`, comando
+`relatorio-financeiro`) resume tudo: capital inicial/final, ganho/perda,
+taxas totais, compras, vendas e evolução por ciclo. O workflow commita
+os arquivos de `state/` de volta no repositório a cada ciclo.
+
+Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
+execução mais recente de **Simulador agendado**. Se uma execução ficar
+vermelha, o log mostra o erro — é assim que os erros são observados e
+corrigidos. O relatório HTML também fica como artefato por 30 dias.
+
+## Como rodar
+
+```bash
+python3 -m venv /tmp/venv-simulador
+source /tmp/venv-simulador/bin/activate
+pip install -e .[dev]
+
+# Demonstração rápida, com dados sintéticos (sem internet)
+python3 -m simulador.main --demo
+
+# Subcomandos
+PYTHONPATH=src python3 -m simulador.main score --demo
+PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
+PYTHONPATH=src python3 -m simulador.main dex --busca SOL
+PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
+PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
+
+# Com preços reais da CoinGecko (sem chave)
+PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+```
+
+> Rode os comandos a partir da raiz do repositório, com `PYTHONPATH=src`.
+> O modo antigo (`python3 -m simulador.main --demo`) continua funcionando.
+
+Saída esperada: carteira final fictícia, score de cada moeda, trades
+executados e o relatório do backtest.
+
+## Estrutura
+
+```
+src/simulador/
+  config.py      # regras da carteira: capital, limites, stop, filtros
+  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
+  dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
+  antigolpe.py   # filtros de risco para pares de DEX
+  scoring.py     # score v2, 0-100, pesos documentados
+  portfolio.py   # carteira fictícia: comprar, vender, stop
+  metricas.py    # retorno, drawdown, Sharpe, Sortino, win rate, CAGR
+  backtest.py    # backtest + walk-forward (treino/teste)
+  relatorio.py   # relatório HTML, sem dependências externas
+  main.py        # CLI: score, backtest, dex, relatorio
+tests/           # pytest, com dados mockados (sem internet)
+```
+
+## Documentação
+
+- `ARCHITECTURE.md` — como o projeto é organizado
+- `STRATEGY.md` — estratégia, pesos do score e limites
+- `SECURITY.md` — o que o projeto nunca faz e regras de segurança
+- `CONTRIBUTING.md` — como contribuir
+
+## Como contribuir
+
+Leia `CONTRIBUTING.md`. Ideias bem-vindas, principalmente:
+
+- novas regras de score — desde que explicáveis e testáveis
+- filtros anti-golpe: liquidez mínima, idade do token, contrato verificável
+- métricas de risco: drawdown, volatilidade, concentração
+- melhorias no backtest para evitar overfitting
+
+Não envie PR com: chaves, carteiras reais, promessa de retorno ou
+integração com compra real em DEX sem revisão de segurança.
+
+## Licença
+
+MIT — veja `LICENSE`.

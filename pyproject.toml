@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "simulador-que-vira-robo-trader-de-cripto"
 version = "0.2.0"
-description = "Treine de graça, sem gastar nada. Quando estiver pronto, ele vira um robô que compra e vende cripto sozinho. Hoje: simulador open-source de paper trading, sem dinheiro real."
+description = "Train for free, spend nothing. When you're ready, it becomes a robot that buys and sells crypto on its own. Today: open-source paper-trading simulator, no real money."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

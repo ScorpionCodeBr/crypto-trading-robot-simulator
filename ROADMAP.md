@@ -1,109 +1,110 @@
-# Roadmap — do simulador alfa ao robô real (acelerado)
+# Roadmap — from alpha simulator to real robot (accelerated)
 
-> Estado em 06/12/2026: **alfa, ~75% como simulador, ~30% como
-> estratégia que ganha dinheiro.** O backtest real de 90 dias perdeu
-> 48%, e o agente fez só 1 ciclo real até agora. Nada aqui é promessa
-> de lucro.
+> State on 06/12/2026: **alpha, ~75% as a simulator, ~30% as a
+> money-making strategy.** The real 90-day backtest lost 48%, and the
+> agent has only done 1 real cycle so far. Nothing here is a promise
+> of profit.
 >
-> **Prazo decidido pelo dono em 06/12/2026: tudo pronto em no máximo
-> 10 dias, versão real (Fase 3) no dia 11, Fase 4 logo depois.**
+> **Deadline decided by the owner on 06/12/2026: everything ready in
+> at most 10 days, real version (Phase 3) on day 11, Phase 4 right
+> after.**
 >
-> ⚠️ **Aviso honesto, que fica registrado:** prazo não muda número.
-> Se no dia 10 a estratégia ainda estiver perdendo no papel, lançar
-> com dinheiro real no dia 11 é esperado que perca dinheiro de
-> verdade. Por isso o dia 10 tem um checkpoint go/no-go (abaixo):
-> se os números estiverem ruins, a Fase 3 começa na testnet e com
-> valor mínimo, e só aumenta quando provar que ganha. O dono decide
-> no dia 10, com os números na mão.
+> ⚠️ **Honest warning, kept on record:** a deadline does not change
+> numbers. If on day 10 the strategy is still losing on paper,
+> launching with real money on day 11 is expected to lose real money.
+> That is why day 10 has a go/no-go checkpoint (below): if the numbers
+> are bad, Phase 3 starts on testnet and with a minimum amount, and
+> only grows once it proves it wins. The owner decides on day 10,
+> with the numbers in hand.
 
-## Fase 0 — Alfa (agora, dia 0) — 75% do simulador pronto
+## Phase 0 — Alpha (now, day 0) — 75% of the simulator ready
 
-**O que já existe:**
-- Score das moedas (tendência, momentum, volume, volatilidade, estabilidade)
-- Backtest + walk-forward, métricas (Sharpe, Sortino, drawdown)
-- Agente a cada 1h, preços reais (Binance, CoinGecko como reserva)
-- Compra (long) e short sem alavancagem (BTC, ETH, BNB, SOL)
-- Reserva de 20% em USDC, stops, limites por trade
-- Autoavaliação da tese, relatório financeiro, plano de segurança
+**What already exists:**
+- Coin score (trend, momentum, volume, volatility, stability)
+- Backtest + walk-forward, metrics (Sharpe, Sortino, drawdown)
+- Agent every 1h, real prices (Binance, CoinGecko as fallback)
+- Buy (long) and short without leverage (BTC, ETH, BNB, SOL)
+- 20% reserve in USDC, stops, per-trade limits
+- Thesis self-assessment, financial report, security plan
 
-**O que falta para sair do alfa:**
-- [ ] Ciclo agendado rodando sozinho por 7 dias seguidos, sem falha
-- [ ] Pelo menos 20 ciclos reais registrados em `state/evolucao.csv`
-- [ ] Short testado em ciclo real (abrir e fechar com lucro ou stop)
-- [ ] Taxa de falha do ciclo por limite de API abaixo de 5%
+**What is missing to leave alpha:**
+- [ ] Scheduled cycle running on its own for 7 days in a row, without failure
+- [ ] At least 20 real cycles recorded in `state/evolucao.csv`
+- [ ] Short tested in a real cycle (open and close with profit or stop)
+- [ ] Cycle failure rate from API limits below 5%
 
-## Fase 1 — Beta do simulador (24 horas — até 07/12/2026, 06:22)
+## Phase 1 — Simulator beta (24 hours — until 07/12/2026, 06:22)
 
-**Objetivo:** provar que a tese se paga no papel.
+**Goal:** prove the thesis pays for itself on paper.
 
-- [ ] Preço intraday (velas de 1h) em vez de só diário
-- [ ] Take-profit: vender parte da posição quando bater a meta
-- [ ] Rebalanceamento: voltar cada moeda ao seu teto (16% long, 8% short)
-- [ ] Alertas de compra, venda, short e stop
-- [ ] Painel simples com evolução do capital e trades
-- [ ] Comparação automática com buy-and-hold e DCA
+- [ ] Intraday price (1h candles) instead of daily only
+- [ ] Take-profit: sell part of the position when it hits the target
+- [ ] Rebalancing: bring each coin back to its cap (16% long, 8% short)
+- [ ] Buy, sell, short, and stop alerts
+- [ ] Simple dashboard with capital evolution and trades
+- [ ] Automatic comparison with buy-and-hold and DCA
 
-**Critério para avançar:** 24 horas operando sozinho, ganhando de
-buy-and-hold e DCA no mesmo período, com drawdown máximo abaixo
-de 20%. Se perder, a tese é refeita antes de avançar.
+**Criterion to move on:** 24 hours operating on its own, beating
+buy-and-hold and DCA over the same period, with maximum drawdown below
+20%. If it loses, the thesis is redone before moving on.
 
-## Fase 2 — Simulador v1.0 (a partir de 48 horas — 08/12/2026, 06:22 — até o dia 10)
+## Phase 2 — Simulator v1.0 (from 48 hours — 08/12/2026, 06:22 — until day 10)
 
-**Objetivo:** simulador confiável para qualquer pessoa testar.
+**Goal:** a reliable simulator anyone can test with.
 
-- [ ] Expandir de 6 para 10 moedas, só se a Fase 1 provar que vale
-- [ ] Testar outras teses no backtest (reversão à média, grid)
-      e ficar com a melhor, com números
-- [ ] Documentação completa para contribuir (README, guia, exemplos)
-- [ ] Notícias como freio secundário (pausar compras em notícia grave)
-- [ ] Relatório final de 7 dias virando rotina, com tese atualizada
+- [ ] Expand from 6 to 10 coins, only if Phase 1 proves it is worth it
+- [ ] Test other theses in the backtest (mean reversion, grid)
+      and keep the best, with numbers
+- [ ] Complete documentation for contributing (README, guide, examples)
+- [ ] News as a secondary brake (pause buys on grave news)
+- [ ] 7-day final report becoming routine, with the thesis updated
 
-**Checkpoint go/no-go — dia 10:** com 10 dias de operação simulada,
-o dono decide com os números na mão: se o retorno for positivo e
-melhor que buy-and-hold e DCA, lança a Fase 3. Se for negativo,
-a Fase 3 começa só na testnet e com valor mínimo.
+**Go/no-go checkpoint — day 10:** with 10 days of simulated
+operation, the owner decides with the numbers in hand: if the return
+is positive and better than buy-and-hold and DCA, Phase 3 launches.
+If it is negative, Phase 3 starts only on testnet and with a minimum
+amount.
 
-## Fase 3 — Robô real na Binance (logo depois, SE o simulador for bem-sucedido)
+## Phase 3 — Real robot on Binance (right after, IF the simulator succeeds)
 
-**Objetivo:** operar com dinheiro de verdade, começando pequeno.
-Detalhes em `PLANO_FUTURO.md` (seção 4) e `PLANO_SEGURANCA.md`.
+**Goal:** trade with real money, starting small.
+Details in `PLANO_FUTURO.md` (section 4) and `PLANO_SEGURANCA.md`.
 
-Se o simulador for bem-sucedido no checkpoint do dia 10 (retorno
-positivo, melhor que buy-and-hold e DCA, com boa probabilidade de
-acerto), a Fase 3 começa na sequência, sem esperar: conta Binance +
-KYC, chave só para operar, saque desligado, testnet validada,
-troca da execução fictícia por ordens reais (ccxt/python-binance)
-mantendo as mesmas regras, servidor na nuvem, limites duros de
-perda por dia, kill switch, começando com valor pequeno que o
-dono aceita perder.
+If the simulator succeeds at the day-10 checkpoint (positive return,
+better than buy-and-hold and DCA, with a good probability of being
+right), Phase 3 starts right away, without waiting: Binance account +
+KYC, trade-only key, withdrawals off, validated testnet, swapping
+paper execution for real orders (ccxt/python-binance) keeping the
+same rules, cloud server, hard daily loss limits, kill switch,
+starting with a small amount the owner accepts losing.
 
-**Critério para aumentar o valor:** continuar ganhando no real,
-com o mesmo comportamento do simulado. Se perder 3 dias seguidos,
-volta para a testnet e a tese é refeita.
+**Criterion to increase the amount:** keep winning in real trading,
+with the same behavior as the simulation. If it loses 3 days in a
+row, back to the testnet and the thesis is redone.
 
-## Se o simulador for malsucedido — continuar testando
+## If the simulator fails — keep testing
 
-Se no checkpoint o simulador estiver perdendo, NÃO há lançamento
-real. O trabalho volta para o simulador e continua em testes até
-ele estar pronto: refazer a tese, testar outras estratégias no
-backtest (reversão à média, grid), ajustar parâmetros, e só sair
-desse ciclo quando gerar ganhos no papel com muito boa
-probabilidade de acerto — retorno positivo e consistente, melhor
-que buy-and-hold e DCA, em mais de um período de teste. Aí sim,
-na sequência, começa a Fase 3.
+If at the checkpoint the simulator is losing, there is NO real
+launch. The work goes back to the simulator and keeps testing until
+it is ready: redo the thesis, test other strategies in the backtest
+(mean reversion, grid), adjust parameters, and only leave this cycle
+when it generates paper gains with a very good probability of being
+right — positive and consistent return, better than buy-and-hold and
+DCA, over more than one test period. Only then, right after, does
+Phase 3 begin.
 
-## Fase 4 — Expansão (logo depois da Fase 3, se ela for bem-sucedida)
+## Phase 4 — Expansion (right after Phase 3, if it succeeds)
 
-- [ ] 25 moedas, com filtros de liquidez mais duros e 4% por moeda
-- [ ] Versão para DEX de perpétuos (ex.: Hyperliquid) como segunda frente
-- [ ] Ajuste automático de parâmetros (sem mudar a tese sem teste)
+- [ ] 25 coins, with harder liquidity filters and 4% per coin
+- [ ] Version for perpetuals DEX (e.g. Hyperliquid) as a second front
+- [ ] Automatic parameter tuning (without changing the thesis without a test)
 
-## Regras que valem em todas as fases
+## Rules that apply in all phases
 
-1. Nunca operar com dinheiro real antes da hora, nunca pedir
-   chave privada, seed ou API key no chat ou no código.
-2. Nunca apagar um erro: tese refutada fica registrada com data e motivo.
-3. Nenhuma fase avança sem números: backtest + walk-forward + operação
-   real simulada, sempre comparando com buy-and-hold e DCA.
-4. O dono decide as moedas e os valores; o agente decide o resto
-   sozinho e avisa quando precisa de uma decisão dele.
+1. Never trade with real money before its time, never ask for a
+   private key, seed, or API key in the chat or in the code.
+2. Never erase an error: a refuted thesis stays recorded with date and reason.
+3. No phase moves on without numbers: backtest + walk-forward + real
+   simulated operation, always comparing with buy-and-hold and DCA.
+4. The owner decides the coins and the amounts; the agent decides the
+   rest on its own and notifies when it needs a decision from him.

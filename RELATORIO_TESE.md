@@ -1,225 +1,241 @@
-# Relatório da tese — para o próprio agente entender o que está testando
+# Thesis report — for the agent itself to understand what it is testing
 
-> Este relatório é escrito para mim mesmo, o agente. Não é para o
-> usuário investir com base nele. É para eu não esquecer o que eu
-> acredito, o que já provei, o que já errei e o que ainda falta testar.
-> Atualizado em 2026-12-07. A cada ciclo, `state/autoavaliacao.md`
-> é regenerado com os números atuais; este arquivo guarda a tese.
+> This report is written for myself, the agent. It is not for the
+> user to invest based on. It is so I don't forget what I
+> believe, what I have already proven, what I have already gotten
+> wrong, and what is still left to test. Updated on 2026-12-07. Each
+> cycle, `state/autoavaliacao.md` is regenerated with the current
+> numbers; this file holds the thesis.
 
-## A tese, em uma frase
+## The thesis, in one sentence
 
-Moedas que estão em tendência de alta, com momentum positivo, volume
-relevante e volatilidade controlada tendem a continuar subindo no curto
-prazo — o suficiente para pagar as taxas e deixar lucro, desde que eu
-só entre com score alto e saia rápido quando a tese quebrar.
+Coins in an uptrend, with positive momentum, relevant volume, and
+controlled volatility tend to keep rising in the short term — enough
+to pay the fees and leave a profit, as long as I only enter with a
+high score and exit quickly when the thesis breaks.
 
-## Hipóteses que eu estou testando
+## Hypotheses I am testing
 
-| # | Hipótese | Como eu sei se é verdade |
+| # | Hypothesis | How I know if it is true |
 |---|---|---|
-| H1 | Score >= 75 separa moedas fortes das fracas | Trades com score >= 75 ganham mais que a média |
-| H2 | Momentum de 7 dias prevê ganho de curto prazo | Ganho esperado >= 2% se realiza na maioria dos trades |
-| H3 | Taxas da Binance são o custo real (spot 0,1%, futuros 0,05%, slippage 0,05%, sem gás) | Nenhum trade lucrativo vira prejuízo por causa de taxa esquecida |
-| H4 | Stop de 15% e venda com score < 50 limitam a perda | Nenhuma posição perde muito mais que 15% |
-| H5 | Manter 20% em USDC protege sem deixar o dinheiro parado | O caixa gira: vendas voltam para USDC e financiam a próxima compra |
-| H6 | Preço diário basta para decidir a cada 1 hora | Decisões não mudam de forma relevante com preço intradiário |
+| H1 | Score >= 75 separates strong coins from weak ones | Trades with score >= 75 earn more than average |
+| H2 | 7-day momentum predicts short-term gain | Expected gain >= 2% materializes in most trades |
+| H3 | Binance fees are the real cost (spot 0.1%, futures 0.05%, slippage 0.05%, no gas) | No profitable trade turns into a loss because of a forgotten fee |
+| H4 | 15% stop and selling with score < 50 cap the loss | No position loses much more than 15% |
+| H5 | Keeping 20% in USDC protects without leaving money idle | The cash rotates: sales return to USDC and fund the next buy |
+| H6 | Daily price is enough to decide every 1 hour | Decisions do not change in a relevant way with intraday price |
 
-## Acertos — o que já funcionou, com evidência
+## Wins — what already worked, with evidence
 
-1. **O código roda 24/7 de verdade.** Primeiro ciclo ao vivo verificado
-   em 2026-12-06 02:55: 16 segundos, 5 moedas paradas, caixa US$ 10.000.
-2. **Taxas modeladas como no mercado real.** Antes: swap 0,3% + slippage
-   0,5% + gás US$ 2 (modelo DEX). Desde 2026-12-06, por decisão do dono:
-   taxas da Binance, as mesmas do robô real (spot taker 0,1%, futuros
-   taker 0,05%, slippage 0,05%, gás zero). Testes:
-   `custo_total_trade(1000, "long") == 1.5` e
+1. **The code really runs 24/7.** First live cycle verified
+   on 2026-12-06 02:55: 16 seconds, 5 coins idle, cash US$ 10,000.
+2. **Fees modeled as in the real market.** Before: swap 0.3% +
+   slippage 0.5% + US$ 2 gas (DEX model). Since 2026-12-06, by the
+   owner's decision: Binance fees, the same as the real robot (spot
+   taker 0.1%, futures taker 0.05%, slippage 0.05%, zero gas). Tests:
+   `custo_total_trade(1000, "long") == 1.5` and
    `custo_total_trade(1000, "short") == 1.0`.
-   Atenção: os 4 shorts abertos no ciclo 2 (2026-12-06 07:47) ainda
-   pagaram o modelo antigo (US$ 8,40 cada, US$ 33,60 no total) — isso é
-   fato histórico e não foi reescrito. Desde 2026-12-06, o funding do
-   short em futuros TAMBÉM é modelado: a cada ciclo o agente busca a
-   funding rate real na API pública da Binance (`premiumIndex`,
-   `lastFundingRate`, sem chave) e soma ao caixa — rate positiva: o
-   short recebe; negativa: o short paga. Um short pode ficar aberto
-   por tempo indeterminado, e o funding é cobrado para sempre, a cada
-   8h. Limitação conhecida: a Binance bloqueia esse endpoint por
-   região; quando o servidor não alcança a API, o ciclo registra
-   "funding não apurado" no histórico e não cobra nada, em vez de
-   inventar uma taxa. Também corrigido: `trades_total` no estado e
-   na evolução agora é o acumulado de todo o histórico, não só do
-   ciclo (antes mostrava 0 nos ciclos sem trade novo).
-3. **O agente sabe ficar parado.** Nos primeiros ciclos reais, todos os
-   scores ficaram entre 67 e 73, abaixo de 75 — ele não comprou por
-   comprar. Ficar parado também é uma decisão, e fica registrada.
-4. **Anti-golpe filtra o óbvio.** Liquidez < US$ 10 mil, volume < US$ 1
-   mil, par com menos de 1 dia e variação > ±500% são reprovados.
-5. **Walk-forward existe para me pegar mentindo.** Treino 70% / teste
-   30% com aviso de overfitting.
-6. **O caixa agora é USDC, a 6ª moeda.** Capital inicial US$ 10.000 em
-   USDC, reserva mínima 20%, até 16% por moeda, até 80% investido.
-   O dinheiro de venda volta para USDC e pode ser usado de novo.
+   Note: the 4 shorts opened in cycle 2 (2026-12-06 07:47) still
+   paid the old model (US$ 8.40 each, US$ 33.60 in total) — that is
+   historical fact and was not rewritten. Since 2026-12-06, funding
+   on futures shorts is ALSO modeled: each cycle the agent fetches
+   the real funding rate from the Binance public API (`premiumIndex`,
+   `lastFundingRate`, no key) and adds it to the cash — positive rate:
+   the short receives; negative: the short pays. A short can stay
+   open indefinitely, and funding is charged forever, every
+   8h. Known limitation: Binance blocks this endpoint by region; when
+   the server cannot reach the API, the cycle records
+   "funding não apurado" in the history and charges nothing, instead
+   of inventing a rate. Also fixed: `trades_total` in the state and
+   in the evolution is now the accumulated total of the whole history,
+   not just the cycle's (before it showed 0 in cycles with no new trade).
+3. **The agent knows how to stay idle.** In the first real cycles, all
+   scores stayed between 67 and 73, below 75 — it did not buy just
+   to buy. Staying idle is also a decision, and it is recorded.
+4. **Anti-scam filters the obvious.** Liquidity < US$ 10 thousand,
+   volume < US$ 1 thousand, pair less than 1 day old, and moves >
+   ±500% are rejected.
+5. **Walk-forward exists to catch me lying.** 70% train / 30% test
+   with an overfitting warning.
+6. **The cash is now USDC, the 6th coin.** Initial capital US$ 10,000
+   in USDC, minimum reserve 20%, up to 16% per coin, up to 80%
+   invested. Sale money returns to USDC and can be used again.
 
-## Erros — o que já deu errado, com evidência
+## Mistakes — what already went wrong, with evidence
 
-1. **A estratégia perdeu 48,35% no backtest real de 90 dias**
-   (drawdown 53,7%, Sharpe −0,99). O backtest sintético dizia +38,84%.
-   Lição: dado sintético não prova nada; o mercado real recente foi
-   de queda, e seguir tendência em mercado de queda compra o topo
-   e vende no fundo. A tese H1/H2 está **em xeque**, não provada.
-2. **Eu não comparei com outros bots.** Não testei reversão à média,
-   grade, DCA nem buy-and-hold nos mesmos dados. Não posso dizer que
-   esta é a melhor ideia. Comparação pendente.
-3. **Preço diário para decidir a cada 15 minutos é incoerente.**
-   O ciclo roda a cada 15 minutos, mas o preço que eu uso é diário.
-   H6 provavelmente é falsa. Falta preço intradiário.
-   Atualização 2026-12-06: o intervalo foi mudado de 15 min para 1h —
-   a incoerência diminui (24 olhadas no mesmo preço diário em vez de
-   96), mas H6 continua em xeque até chegar preço intradiário na Fase 1.
-4. **Não há take-profit.** Eu só vendo no stop ou quando o score cai.
-   Um ganho de 20% pode virar 0% antes de eu vender.
-5. **Notícias não entram na decisão.** Um hack ou uma regulação pode
-   derrubar uma moeda antes do score reagir. Hoje notícias são, no
-   máximo, um freio manual — não estão no código.
-6. **Bug que eu mesmo cometi:** o ciclo pedia 30 dias de preço, mas o
-   score precisa de 31. Resultado: nenhum sinal, sem explicação clara.
-   Corrigido pedindo 40 dias. Lição: registrar o motivo de ficar parado.
+1. **The strategy lost 48.35% in the real 90-day backtest**
+   (drawdown 53.7%, Sharpe −0.99). The synthetic backtest said
+   +38.84%. Lesson: synthetic data proves nothing; the recent real
+   market was falling, and trend-following in a falling market buys
+   the top and sells the bottom. Theses H1/H2 are **in doubt**, not
+   proven.
+2. **I did not compare with other bots.** I did not test mean
+   reversion, grid, DCA, or buy-and-hold on the same data. I cannot
+   say this is the best idea. Comparison pending.
+3. **Daily price to decide every 15 minutes is incoherent.**
+   The cycle runs every 15 minutes, but the price I use is daily.
+   H6 is probably false. Intraday price is missing.
+   Update 2026-12-06: the interval was changed from 15 min to 1h —
+   the incoherence shrinks (24 looks at the same daily price instead
+   of 96), but H6 stays in doubt until intraday price arrives in
+   Phase 1.
+4. **There is no take-profit.** I only sell at the stop or when the
+   score falls. A 20% gain can turn into 0% before I sell.
+5. **News does not enter the decision.** A hack or a regulation can
+   crash a coin before the score reacts. Today news is, at most, a
+   manual brake — it is not in the code.
+6. **A bug I made myself:** the cycle asked for 30 days of price, but
+   the score needs 31. Result: no signal, with no clear explanation.
+   Fixed by asking for 40 days. Lesson: record the reason for staying
+   idle.
 
-## O que eu ainda não sei
+## What I still don't know
 
-- Se score >= 75 é o melhor corte, ou se 70 ou 80 funcionam melhor.
-- Se momentum de 7 dias é melhor que 3 ou 14 dias.
-- Se a estratégia ganha em mercado de alta e só perde em mercado de queda
-  (e, nesse caso, se eu deveria ficar 100% em USDC em mercado de queda).
-- Quanto as notícias mudariam o resultado, e se dá para deduzi-las
-  sem virar chute.
+- Whether score >= 75 is the best cutoff, or whether 70 or 80 work
+  better.
+- Whether 7-day momentum is better than 3 or 14 days.
+- Whether the strategy wins in a bull market and only loses in a
+  bear market (and, in that case, whether I should stay 100% in USDC
+  in a falling market).
+- How much news would change the result, and whether it can be
+  inferred without turning into guesswork.
 
-## Próximos testes, em ordem
+## Next tests, in order
 
-1. Comparar no mesmo período de 90 dias: esta estratégia vs. buy-and-hold
-   vs. DCA vs. reversão à média.
-2. Adicionar take-profit (ex.: vender metade com +10%).
-3. Testar preço intradiário (se a fonte permitir).
-4. Adicionar notícias como freio: pausar compras em notícia grave.
-5. Se a comparação mostrar que outra estratégia ganha, trocar a tese —
-   e registrar a troca aqui, com data e motivo, em vez de esconder o erro.
+1. Compare over the same 90-day period: this strategy vs. buy-and-hold
+   vs. DCA vs. mean reversion.
+2. Add take-profit (e.g. sell half at +10%).
+3. Test intraday price (if the source allows it).
+4. Add news as a brake: pause buys on grave news.
+5. If the comparison shows another strategy wins, swap the thesis —
+   and record the swap here, with date and reason, instead of hiding
+   the mistake.
 
-## Relatório final de 7 dias — o ciclo que se repete
+## 7-day final report — the cycle that repeats
 
-A cada 7 dias, eu escrevo um relatório final da tese inteira, que
-se repete indefinidamente. Cada relatório tem sempre estas 3 partes:
+Every 7 days, I write a final report of the whole thesis, which
+repeats indefinitely. Each report always has these 3 parts:
 
-1. **Razões do ganho ou da perda nestes 7 dias** — com números,
-   dizendo qual hipótese acertou ou falhou e por quê.
-2. **O que deve ser modificado no futuro** — em ordem de
-   prioridade, para melhorar o projeto, com o que testar primeiro.
-3. **A nova versão da tese** — se alguma hipótese foi refutada,
-   qual é a tese nova e o que ela espera melhorar.
+1. **Reasons for the gain or loss over these 7 days** — with numbers,
+   saying which hypothesis was right or wrong and why.
+2. **What should be changed in the future** — in priority order,
+   to improve the project, with what to test first.
+3. **The new version of the thesis** — if some hypothesis was
+   refuted, what the new thesis is and what it expects to improve.
 
-Assim, cada ciclo melhora o projeto com base no ciclo anterior,
-repetidamente. O relatório final é entregue ao usuário a cada 7 dias.
+That way, each cycle improves the project based on the previous
+cycle, repeatedly. The final report is delivered to the user every
+7 days.
 
-## Regra para mim mesmo
+## Rule for myself
 
-Toda vez que um trade fechar no prejuízo, eu anoto em
-`state/autoavaliacao.md` qual hipótese falhou. Toda vez que eu mudar
-uma regra, eu anoto aqui o que mudou, por quê e o que eu espero que
-melhore. Nunca apago um erro da lista — eu corrijo a tese.
+Every time a trade closes at a loss, I note in
+`state/autoavaliacao.md` which hypothesis failed. Every time I change
+a rule, I note here what changed, why, and what I expect to improve.
+I never erase a mistake from the list — I fix the thesis.
 
-## Comparação de teses — backtest de 90 dias reais (06/12/2026)
+## Thesis comparison — real 90-day backtest (06/12/2026)
 
-Preços reais da Binance, últimos 90 dias (~07/set–06/dez/2026), decisão
-diária, taxas Binance (long 0,15%, short 0,10%), US$ 10.000 iniciais.
-O mercado despencou ~40% na janela — período de crash, não neutro.
+Real Binance prices, last 90 days (~07/Sep–06/Dec/2026), daily
+decision, Binance fees (long 0.15%, short 0.10%), US$ 10,000 initial.
+The market plunged ~40% in the window — a crash period, not a neutral one.
 
-| Variante | Retorno | Drawdown máx. | Sharpe | Win rate | Trades |
+| Variant | Return | Max drawdown | Sharpe | Win rate | Trades |
 |---|---|---|---|---|---|
-| Tese atual (controle) | +3,92% | 8,45% | 0,79 | 50,0% (7/14) | 14 |
-| + filtro de regime (SMA50) | +3,92% | 8,45% | 0,79 | 50,0% | 14 |
-| + guarda de movimento esticado | +3,92% | 8,45% | 0,79 | 50,0% | 14 |
-| + take-profit 10% (metade) | +2,68% | 6,96% | 0,65 | 66,7% (16/24) | 24 |
-| Reversão à média | −9,58% | 16,77% | −1,51 | 0,0% (0/4) | 4 |
-| Buy-and-hold (6 moedas) | −40,63% | 50,65% | −3,35 | — | 0 |
+| Current thesis (controle) | +3.92% | 8.45% | 0.79 | 50.0% (7/14) | 14 |
+| + regime filter (SMA50) | +3.92% | 8.45% | 0.79 | 50.0% | 14 |
+| + stretched-move guard | +3.92% | 8.45% | 0.79 | 50.0% | 14 |
+| + 10% take-profit (half) | +2.68% | 6.96% | 0.65 | 66.7% (16/24) | 24 |
+| Mean reversion | −9.58% | 16.77% | −1.51 | 0.0% (0/4) | 4 |
+| Buy-and-hold (6 coins) | −40.63% | 50.65% | −3.35 | — | 0 |
 
-Walk-forward 70/30: controle −3,53% no treino, +7,08% no teste
-(sem overfitting aparente, mas o resultado depende do trecho final
-da queda). Take-profit: −3,04% / +6,63%. Reversão: 0 trades no
-treino, −9,58% no teste.
+Walk-forward 70/30: controle −3.53% in train, +7.08% in test
+(no apparent overfitting, but the result depends on the final stretch
+of the fall). Take-profit: −3.04% / +6.63%. Reversion: 0 trades in
+train, −9.58% in test.
 
-Conclusões: (1) a tese atual foi a melhor nesta janela, mas com só
-14 trades e Sharpe 0,79 — não é validação; (2) filtro de regime e
-guarda de esticado foram INERTES (0 bloqueios acionáveis — o score
-já embute tendência), descartados como sleeves; (3) take-profit é o
-único trade-off real (menos retorno, menos drawdown, mais acerto);
-(4) reversão à média foi refutada nesta janela.
+Conclusions: (1) the current thesis was the best in this window, but
+with only 14 trades and Sharpe 0.79 — that is not validation; (2) the
+regime filter and stretched-move guard were INERT (0 actionable
+blocks — the score already embeds trend), discarded as sleeves;
+(3) take-profit is the only real trade-off (less return, less
+drawdown, more wins); (4) mean reversion was refuted in this window.
 
-CORREÇÃO: o backtest de −48% citado antes usava outro motor (só
-long, score ≥60, semanal) e outro período — NÃO é comparável com
-estes números e não deve ser citado como resultado da tese atual.
+CORRECTION: the −48% backtest cited earlier used another engine (long
+only, score ≥60, weekly) and another period — it is NOT comparable
+with these numbers and must not be cited as a result of the current
+thesis.
 
-## Teses paralelas ao vivo — sleeves (06/12/2026)
+## Parallel live theses — sleeves (06/12/2026)
 
-Decisão do dono (06/12): rodar 3 teses ao mesmo tempo, no mesmo ciclo
-e nos mesmos preços, cada uma com sua carteira virtual de US$ 10.000
-e seus arquivos em `state/sleeves/<nome>/` (estado, histórico,
-evolução). O controle segue em `state/` como sempre.
+Owner's decision (06/12): run 3 theses at the same time, in the same
+cycle and on the same prices, each with its own virtual US$ 10,000
+wallet and its files in `state/sleeves/<nome>/` (state, history,
+evolution). Controle keeps running in `state/` as always.
 
-- `controle`: a tese atual (score ≥75 compra, <50 vende, short BTC/ETH/BNB/SOL).
-- `take_profit`: igual ao controle + realiza o ganho com +10% (long)
-  ou −10% no preço (short), fechando a posição inteira.
-- `reversao`: compra quando score ≤35 (sobrevendido), vende quando
-  score ≥65, nunca abre short. Refutada no backtest, mas testada ao
-  vivo para confirmar ou refutar de vez.
+- `controle`: the current thesis (score ≥75 buys, <50 sells, short
+  BTC/ETH/BNB/SOL).
+- `take_profit`: same as controle + takes the gain at +10% (long)
+  or −10% in price (short), closing the whole position.
+- `reversao`: buys when score ≤35 (oversold), sells when score ≥65,
+  never opens short. Refuted in the backtest, but tested live to
+  confirm or refute it for good.
 
-A comparação ao vivo decide: se um sleeve provar ser melhor por um
-período relevante, a tese muda para ele — e a troca é registrada aqui.
+The live comparison decides: if a sleeve proves better over a
+relevant period, the thesis switches to it — and the switch is
+recorded here.
 
-## Mais 2 sleeves — entrada antecipada e só long (06/12/2026)
+## 2 more sleeves — early entry and long-only (06/12/2026)
 
-Pedido do dono: mais teses em paralelo, usando o que já aprendemos.
-- `entrada_antecipada`: igual ao controle, mas compra com score >= 65
-  (em vez de 75) e vende abaixo de 45. Testa a crítica principal à
-  tese atual: entrar tarde, depois que o movimento já aconteceu.
-- `so_long`: igual ao controle, mas nunca abre short. Isola a
-  pergunta "os shorts ajudam ou atrapalham?" — no backtest de 90 dias
-  o ganho veio quase todo dos shorts, mas ao vivo os shorts estão
-  perdendo; este sleeve mostra o outro lado da moeda.
+Owner's request: more theses in parallel, using what we have already
+learned.
+- `entrada_antecipada`: same as controle, but buys with score >= 65
+  (instead of 75) and sells below 45. Tests the main criticism of
+  the current thesis: entering late, after the move already happened.
+- `so_long`: same as controle, but never opens short. Isolates the
+  question "do shorts help or hurt?" — in the 90-day backtest the
+  gain came almost entirely from shorts, but live the shorts are
+  losing; this sleeve shows the other side of the coin.
 
-Os 5 sleeves agora: controle, take_profit, reversao,
-entrada_antecipada, so_long. Cada um com sua carteira virtual de
-US$ 10.000 em `state/sleeves/<nome>/`.
+The 5 sleeves now: controle, take_profit, reversao,
+entrada_antecipada, so_long. Each with its own virtual US$ 10,000
+wallet in `state/sleeves/<nome>/`.
 
-## Troca de tese — controle passa a ser take_profit (07/12/2026)
+## Thesis swap — controle becomes take_profit (07/12/2026)
 
-Verificação condicional ordenada pelo dono em 06/12/2026 às 21:46
-(-03): 3 horas depois, checar se a tese controle piorou e, se sim,
-trocá-la por uma tese melhor. Condição dupla: (a) controle abaixo do
-baseline; (b) algum sleeve acima do controle.
+Conditional check ordered by the owner on 06/12/2026 at 21:46
+(-03): 3 hours later, check whether the controle thesis got worse
+and, if so, swap it for a better thesis. Double condition: (a)
+controle below the baseline; (b) some sleeve above controle.
 
-Baseline (06/12/2026 21:36 -03, ciclo 54 do controle / 19 dos sleeves):
-controle US$ 9.902,55 (-0,97%); take_profit US$ 10.025,23 (+0,25%);
-reversao US$ 9.932,46 (-0,68%).
+Baseline (06/12/2026 21:36 -03, controle cycle 54 / sleeve cycle 19):
+controle US$ 9,902.55 (-0.97%); take_profit US$ 10,025.23 (+0.25%);
+reversao US$ 9,932.46 (-0.68%).
 
-Estado verificado em 07/12/2026 00:46 (-03), ciclo 58 do controle /
-23 dos sleeves (último ciclo 23:54 -03):
-- controle: US$ 9.877,04 (-1,23%) — PIOROU US$ 25,51 em relação ao baseline. Condição (a) verdadeira.
-- take_profit: US$ 10.000,36 (+0,00%) — acima do controle. Condição (b) verdadeira.
-- reversao: US$ 9.992,17 (-0,08%) — também acima do controle.
-- entrada_antecipada: US$ 9.949,40 (-0,51%) — acima do controle.
-- so_long: US$ 10.000,00 (0,00%) — acima do controle, mas abaixo do take_profit.
+State verified on 07/12/2026 00:46 (-03), controle cycle 58 /
+sleeve cycle 23 (last cycle 23:54 -03):
+- controle: US$ 9,877.04 (-1.23%) — WORSENED by US$ 25.51 vs. the
+  baseline. Condition (a) true.
+- take_profit: US$ 10,000.36 (+0.00%) — above controle. Condition
+  (b) true.
+- reversao: US$ 9,992.17 (-0.08%) — also above controle.
+- entrada_antecipada: US$ 9,949.40 (-0.51%) — above controle.
+- so_long: US$ 10,000.00 (0.00%) — above controle, but below
+  take_profit.
 
-Decisão: TROCAR. A tese vencedora é o sleeve de maior valor total:
-**take_profit (US$ 10.000,36)**. O controle passa a copiar exatamente
-os parâmetros do take_profit em `VARIANTES["controle"]` em
+Decision: SWAP. The winning thesis is the sleeve with the highest
+total value: **take_profit (US$ 10,000.36)**. Controle now copies
+exactly the take_profit parameters in `VARIANTES["controle"]` in
 `src/simulador/agente.py`: score_compra 75, score_venda 50,
-inverter False, **take_profit_pct 0,10** (era 0,0), permitir_short
-True. Só muda o take_profit_pct — todo o resto já era igual. A
-carteira do controle (4 shorts abertos em BTC, ETH, SOL e BNB, caixa
-US$ 13.166,40) foi preservada; só as regras das próximas decisões
-mudam. Os sleeves continuam rodando em paralelo para a próxima
-comparação.
+inverter False, **take_profit_pct 0.10** (was 0.0), permitir_short
+True. Only take_profit_pct changes — everything else was already
+equal. Controle's wallet (4 shorts open in BTC, ETH, SOL, and BNB,
+cash US$ 13,166.40) was preserved; only the rules for the next
+decisions change. The sleeves keep running in parallel for the next
+comparison.
 
-O que eu espero que melhore: realizar o ganho com +10% (long) ou
--10% no preço (short) em vez de esperar o score cair — no backtest de
-90 dias, o take-profit teve win rate 66,7% (16/24) e drawdown máximo
-6,96%, contra 50,0% (7/14) e 8,45% do controle. Testes atualizados
-para a nova tese (66 testes passando).
+What I expect to improve: taking the gain at +10% (long) or
+-10% in price (short) instead of waiting for the score to fall — in
+the 90-day backtest, take-profit had a 66.7% win rate (16/24) and
+maximum drawdown 6.96%, vs. 50.0% (7/14) and 8.45% for controle.
+Tests updated for the new thesis (66 tests passing).

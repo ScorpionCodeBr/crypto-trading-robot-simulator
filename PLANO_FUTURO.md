@@ -1,161 +1,159 @@
-# Plano futuro — para quando (e se) o simulador provar que vale a pena
+# Future plan — for when (and if) the simulator proves it is worth it
 
-> Nada aqui é promessa. É o plano que o agente deve seguir SE o
-> simulador demonstrar viabilidade econômica — ou seja, SE ele ganhar
-> do buy-and-hold e do DCA no mesmo período, com risco controlado.
-> Enquanto isso não acontecer, tudo continua sendo simulação.
+> Nothing here is a promise. This is the plan the agent must follow IF
+> the simulator demonstrates economic viability — that is, IF it beats
+> buy-and-hold and DCA over the same period, with controlled risk.
+> Until that happens, everything stays a simulation.
 
-## 1. Acrescentar mais 20 criptomoedas — vale a pena?
+## 1. Adding 20 more cryptocurrencies — is it worth it?
 
-Hoje são 5 moedas + USDC. Ir para 25 moedas só vale a pena se:
+Today there are 5 coins + USDC. Going to 25 coins is only worth it if:
 
-- **Diversificação de verdade:** as 20 novas não podem ser cópias
-  das 5 que já temos (mesmo setor, mesma correlação). Se todas caem
-  juntas, 25 moedas não protegem nada.
-- **Liquidez mínima:** só entra moeda com liquidez e volume diário
-  altos o suficiente para entrar e sair sem slippage absurdo.
-  O filtro anti-golpe atual (liquidez >= US$ 10 mil, volume >=
-  US$ 1 mil, par com >= 1 dia) é fraco demais para 25 moedas —
-  teria que subir para, por exemplo, liquidez >= US$ 1 milhão e
-  volume 24h >= US$ 100 mil.
-- **Custo de dados:** a CoinGecko gratuita limita requisições.
-  25 moedas a cada 1 hora pode estourar o limite. Antes de
-  expandir, medir quantas chamadas por ciclo e, se preciso,
-  espaçar os ciclos ou usar outra fonte.
+- **Real diversification:** the 20 new ones cannot be copies of the
+  5 we already have (same sector, same correlation). If they all fall
+  together, 25 coins protect nothing.
+- **Minimum liquidity:** only coins with high enough liquidity and
+  daily volume to enter and exit without absurd slippage. The current
+  anti-scam filter (liquidity >= US$ 10 thousand, volume >=
+  US$ 1 thousand, pair >= 1 day old) is far too weak for 25 coins —
+  it would have to rise to, for example, liquidity >= US$ 1 million
+  and 24h volume >= US$ 100 thousand.
+- **Data cost:** free CoinGecko limits requests. 25 coins every
+  1 hour could blow the limit. Before expanding, measure how many
+  calls per cycle and, if needed, space the cycles out or use another
+  source.
 
-### Como expandir, em fases (não tudo de uma vez)
+### How to expand, in phases (not all at once)
 
-1. **Fase 1 — 5 para 10:** acrescentar 5 moedas grandes e líquidas
-   (ex.: as próximas do top 20 por market cap). Rodar 30 dias em
-   simulação e comparar com as 5 originais.
-2. **Fase 2 — 10 para 25:** só se a Fase 1 não piorar o retorno
-   ajustado ao risco (Sharpe). Acrescentar por funil: top 100 por
-   market cap → filtro de liquidez/volume/idade/anti-golpe →
+1. **Phase 1 — 5 to 10:** add 5 large, liquid coins (e.g. the next
+   ones in the top 20 by market cap). Run 30 days in simulation and
+   compare with the original 5.
+2. **Phase 2 — 10 to 25:** only if Phase 1 does not worsen
+   risk-adjusted return (Sharpe). Add through a funnel: top 100 by
+   market cap → liquidity/volume/age/anti-scam filter →
    score → top 20.
-3. **Regra de alocação:** com 25 moedas, 16% por moeda é demais.
-   Teria que cair para algo como 4% por moeda (25 x 4% = 100%),
-   com reserva em USDC de 20% — ou seja, no máximo 20 moedas
-   com posição ao mesmo tempo. Concentração menor, mais trades,
-   mais taxas: só vale se o ganho por trade continuar cobrindo
-   0,8% + US$ 2.
+3. **Allocation rule:** with 25 coins, 16% per coin is too much.
+   It would have to fall to something like 4% per coin (25 x 4% =
+   100%), with a 20% reserve in USDC — that is, at most 20 coins
+   holding a position at the same time. Less concentration, more
+   trades, more fees: only worth it if the gain per trade keeps
+   covering 0.8% + US$ 2.
 
-### Quando NÃO expandir
+### When NOT to expand
 
-- Se o backtest com 5 moedas continua perdendo (como os −48,35%
-  em 90 dias), expandir só multiplica o prejuízo.
-- Se a correlação entre as moedas for maior que 0,8 na maioria
-  dos pares, a diversificação é ilusória.
+- If the backtest with 5 coins keeps losing (like the −48.35%
+  in 90 days), expanding only multiplies the loss.
+- If the correlation between coins is above 0.8 for most pairs,
+  diversification is an illusion.
 
-## 2. Segurança — para quando virar software real de compra e venda
+## 2. Security — for when it becomes real buy/sell software
 
-Hoje não há dinheiro real, chave privada, seed ou API key em
-lugar nenhum. Para virar real, estas regras são obrigatórias,
-antes do primeiro trade com dinheiro de verdade:
+Today there is no real money, private key, seed, or API key
+anywhere. To become real, these rules are mandatory,
+before the first trade with real money:
 
-1. **Nunca guardar chave privada, seed ou API key no código,
-   no repositório ou no chat.** Só em cofre de segredos, com
-   acesso auditado.
-2. **API key só com permissão de trade, NUNCA de saque.**
-   Saque só manual, com 2FA, para endereço na whitelist.
-3. **Whitelist de endereços e IP:** a corretora/DEX só aceita
-   operações do IP e dos endereços conhecidos.
-4. **Limites duros:** máximo por trade, máximo por dia, máximo
-   de perda por dia — e um botão de emergência (kill switch)
-   que para tudo e volta tudo para USDC.
-5. **Testnet primeiro:** semanas operando em testnet, com
-   dinheiro falso, antes de qualquer valor real. Depois,
-   começar com valor pequeno que o dono pode perder.
-6. **Auditoria:** cada decisão registrada (o que já fazemos em
-   `state/historico.csv`), mais log de quem aprovou o quê.
-7. **Separar dinheiro do código:** o robô nunca tem acesso
-   direto à carteira principal; usa uma subcarteira só para
-   trading, com o valor que o dono decidiu arriscar.
-8. **Atualizações e dependências:** travar versões, revisar
-   dependências, nunca instalar pacote sem verificar.
+1. **Never store a private key, seed, or API key in the code,
+   the repository, or the chat.** Only in a secrets vault, with
+   audited access.
+2. **API key with trade permission only, NEVER withdrawal.**
+   Withdrawal only manual, with 2FA, to an address on the whitelist.
+3. **Address and IP whitelist:** the exchange/DEX only accepts
+   operations from the known IP and addresses.
+4. **Hard limits:** maximum per trade, maximum per day, maximum
+   loss per day — and an emergency button (kill switch)
+   that stops everything and returns everything to USDC.
+5. **Testnet first:** weeks operating on testnet, with fake money,
+   before any real value. Then, start with a small amount the owner
+   can afford to lose.
+6. **Audit:** every decision recorded (which we already do in
+   `state/historico.csv`), plus a log of who approved what.
+7. **Separate money from code:** the robot never has direct access
+   to the main wallet; it uses a sub-wallet only for trading,
+   holding the amount the owner decided to risk.
+8. **Updates and dependencies:** pin versions, review dependencies,
+   never install a package without checking it.
 
-## 3. Perda irreversível — de quanto em quanto tempo analisar
+## 3. Irreversible loss — how often to analyze
 
-Perda irreversível aqui significa: uma perda da qual a estratégia,
-do jeito que está, não consegue se recuperar sem mudar a tese.
+Irreversible loss here means: a loss from which the strategy,
+as it stands, cannot recover without changing the thesis.
 
-### Sinais de alerta — ritmo acelerado (decisão do dono, 2026-12-06)
+### Warning signs — accelerated pace (owner's decision, 2026-12-06)
 
-O dono é aceleracionista: 30 dias e 3 meses são tempo demais.
-A análise é em dias, não em meses.
+The owner is an accelerationist: 30 days and 3 months are too long.
+Analysis is in days, not months.
 
-- Drawdown (queda desde o pico) maior que 15% em 3 dias.
-- Capital total abaixo de 85% do inicial (US$ 8.500 de US$ 10.000)
-  por mais de 5 dias.
-- 3 dias seguidos com retorno negativo e trades fechando no stop.
-- Win rate abaixo de 40% em mais de 10 trades fechados.
+- Drawdown (fall from the peak) greater than 15% in 3 days.
+- Total capital below 85% of the initial amount (US$ 8,500 out of
+  US$ 10,000) for more than 5 days.
+- 3 days in a row with negative return and trades closing at the stop.
+- Win rate below 40% over more than 10 closed trades.
 
-### Cadência de análise — ritmo acelerado
+### Analysis cadence — accelerated pace
 
-| Quando | O que analisar |
+| When | What to analyze |
 |---|---|
-| **Todo dia (automático)** | Drawdown e retorno do dia. Se drawdown > 10% em 1 dia, pausar novas compras e avisar. |
-| **A cada 3 dias** | Win rate, taxas pagas vs. ganho, quantos trades fecharam no stop. A tese ainda está se pagando? |
-| **A cada 5 dias (análise profunda)** | Comparar com buy-and-hold e DCA no mesmo período. A tese ainda ganha deles? Se não, por quê? |
-| **A cada 7 dias** | Revisão da tese inteira em `RELATORIO_TESE.md`: hipóteses confirmadas ou refutadas, com números. |
+| **Every day (automatic)** | Drawdown and the day's return. If drawdown > 10% in 1 day, pause new buys and notify. |
+| **Every 3 days** | Win rate, fees paid vs. gain, how many trades closed at the stop. Is the thesis still paying for itself? |
+| **Every 5 days (deep analysis)** | Compare with buy-and-hold and DCA over the same period. Is the thesis still beating them? If not, why? |
+| **Every 7 days** | Full thesis review in `RELATORIO_TESE.md`: hypotheses confirmed or refuted, with numbers. |
 
-### Emergência — caixa zerado antes dos dias agendados
+### Emergency — cash at zero before the scheduled days
 
-Se o caixa em USDC zerar antes dos 3, 5 ou 7 dias agendados, NÃO
-esperar a data marcada. O monitoramento (a cada 6 horas) aplica
-de imediato o relatório final da tese: razões da perda com
-números, qual hipótese falhou e por quê, e propostas automáticas
-de melhoria em ordem de prioridade. O usuário é avisado na hora.
+If the USDC cash hits zero before the scheduled 3, 5, or 7 days, do NOT
+wait for the scheduled date. Monitoring (every 6 hours) applies the
+final thesis report immediately: reasons for the loss with numbers,
+which hypothesis failed and why, and automatic improvement proposals
+in priority order. The user is notified right away.
 
-### Se houver perda irreversível — o que fazer
+### If there is an irreversible loss — what to do
 
-1. **Parar de comprar imediatamente.** Tudo o que ainda está
-   em moeda volátil volta para USDC (na simulação) — preservar
-   o que sobrou.
-2. **Escrever o diagnóstico** em `RELATORIO_TESE.md` e em
-   `state/autoavaliacao.md`: o que falhou, qual hipótese quebrou,
-   com os números.
-3. **Refazer a tese de operação:** propor uma nova tese (ex.:
-   reversão à média em vez de momentum, ou ficar 100% em USDC
-   em mercado de queda), com novas hipóteses testáveis.
-4. **Testar a nova tese no passado** (backtest + walk-forward)
-   antes de voltar a operar — e só voltar com a nova tese se
-   ela ganhar do buy-and-hold no teste.
-5. **Nunca apagar o erro:** a tese antiga fica registrada como
-   refutada, com data e motivo.
+1. **Stop buying immediately.** Everything still in a volatile coin
+   goes back to USDC (in the simulation) — preserve what is left.
+2. **Write the diagnosis** in `RELATORIO_TESE.md` and in
+   `state/autoavaliacao.md`: what failed, which hypothesis broke,
+   with the numbers.
+3. **Redo the trading thesis:** propose a new thesis (e.g.
+   mean reversion instead of momentum, or staying 100% in USDC
+   in a falling market), with new testable hypotheses.
+4. **Test the new thesis on the past** (backtest + walk-forward)
+   before trading again — and only return with the new thesis if
+   it beats buy-and-hold in the test.
+5. **Never erase the error:** the old thesis stays recorded as
+   refuted, with date and reason.
 
-## 4. Versão Binance — só quando o simulador der certo
+## 4. Binance version — only when the simulator succeeds
 
-Decisão do dono (2026-12-06): o robô real vai operar na Binance,
-não em DEX, pelo menos no começo. Motivo: taxa baixa, sem gas por
-trade, liquidez profunda, short nativo nos futuros, API estável.
-DEX fica como segunda frente futura (ex.: perpétuos na Hyperliquid),
-não como substituta.
+Owner's decision (2026-12-06): the real robot will trade on Binance,
+not on a DEX, at least at first. Reason: low fees, no gas per trade,
+deep liquidity, native short in futures, stable API. DEX stays as a
+future second front (e.g. perpetuals on Hyperliquid), not as a
+replacement.
 
-Condição para começar: o simulador provar que ganha no papel, de
-forma consistente, por semanas, ganhando de buy-and-hold e DCA.
-Enquanto isso não acontecer, nada aqui sai do papel.
+Condition to start: the simulator proving it wins on paper,
+consistently, for weeks, beating buy-and-hold and DCA. Until that
+happens, nothing here leaves the paper.
 
-Roteiro, na ordem:
+Roadmap, in order:
 
-1. **Conta e chave:** conta na Binance + KYC; gerar chave de API
-   só para operar (Spot & Margin / Futuros), com saque DESLIGADO
-   e whitelist de IP do servidor.
-2. **Testnet primeiro:** semanas operando na testnet da Binance,
-   com dinheiro falso, provando que ordens, stops e shorts funcionam.
-3. **Adaptar o código:** trocar a fonte de preços (CoinGecko →
-   Binance) e a execução (fingir → mandar ordem de verdade, com
-   `ccxt` ou `python-binance`). As regras de compra, venda, short
-   e stop continuam as mesmas.
-4. **Rodar 24/7 na nuvem:** servidor, não PC; limites duros de
-   perda por dia e por trade; kill switch que vende tudo e volta
-   para USDC.
-5. **Começar pequeno:** só depois da testnet, com valor pequeno
-   que o dono aceita perder; aumentar só se continuar ganhando
-   por meses.
+1. **Account and key:** Binance account + KYC; generate an API key
+   only for trading (Spot & Margin / Futures), with withdrawals OFF
+   and an IP whitelist for the server.
+2. **Testnet first:** weeks operating on the Binance testnet,
+   with fake money, proving that orders, stops, and shorts work.
+3. **Adapt the code:** switch the price source (CoinGecko →
+   Binance) and the execution (pretend → send real orders, with
+   `ccxt` or `python-binance`). The buy, sell, short, and stop rules
+   stay the same.
+4. **Run 24/7 in the cloud:** server, not PC; hard daily and
+   per-trade loss limits; kill switch that sells everything and
+   returns to USDC.
+5. **Start small:** only after the testnet, with a small amount the
+   owner accepts losing; increase only if it keeps winning for months.
 
-## Resumo em uma frase
+## Summary in one sentence
 
-Expandir só depois de provar que 5 moedas funcionam; virar real
-só com chave fora do código, sem permissão de saque e com kill
-switch; e revisar todo mês — se a perda for irreversível, parar,
-diagnosticar e refazer a tese antes de operar de novo.
+Expand only after proving 5 coins work; go real only with the key
+outside the code, without withdrawal permission, and with a kill
+switch; and review every month — if the loss is irreversible, stop,
+diagnose, and redo the thesis before trading again.

@@ -1,131 +1,213 @@
-# Simulador que vira Robô Trader de Cripto
+# Simulator That Becomes a Crypto Trading Robot
 
-> Treine de graça, sem gastar nada. Quando estiver pronto, ele vira um robô
-> que compra e vende cripto sozinho.
+[![CI](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/actions/workflows/ci.yml/badge.svg)](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto?style=social)](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/stargazers)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
-Hoje este projeto é um **simulador open source, sem dinheiro real**, para
-testar estratégias de montagem de carteira de criptomoedas. O objetivo
-final é evoluir para um agente trader automático — mas só depois que o
-simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
+🇧🇷 Versão em português: [README.pt-BR.md](README.pt-BR.md)
 
-> ⚠️ **Isto NÃO é um robô de compra real, NÃO é consultoria financeira e NÃO
-> promete lucro.** É um laboratório: você testa uma ideia com dinheiro
-> fictício, mede o resultado e só depois decide se a ideia vale alguma coisa.
-> Nenhuma chave privada, seed, senha ou API key deve ser colocada neste
-> repositório. Nunca.
+> **Train for free, spending nothing. When it's ready, it becomes a robot
+> that buys and sells crypto on its own.**
 
-## O que ele faz
+An open-source **paper-trading simulator** for testing crypto
+portfolio strategies with fictitious money — no real trades, no wallet,
+no keys. A 24/7 agent runs it in the cloud every hour, scoring coins
+from real market prices and trading only on paper. Five parallel
+theses ("sleeves") run side by side so the numbers, not opinions,
+decide which idea survives.
 
-1. **Coleta preços** — da API pública da Binance (sem chave nem login),
-   com a CoinGecko como reserva se a Binance falhar. O agente 24/7
-   usa SÓ preços reais: se as duas fontes falharem, o ciclo não opera
-   nada — ele nunca usa dados sintéticos. Dados sintéticos existem só
-   para o modo `--demo` e para os testes, e não refletem o mercado real.
-2. **Pares de DEX** — busca pares via DexScreener (API pública, sem chave):
-   preço, liquidez, volume 24h, market cap, idade do par.
-3. **Anti-golpe** — reprova pares com liquidez ou volume muito baixos,
-   par muito novo ou variação absurda. Passar nos filtros **não**
-   significa que o token é seguro.
-4. **Pontua cada moeda** — score v2 de 0 a 100, com pesos documentados
-   em `STRATEGY.md` (tendência, momentum, volume, volatilidade,
-   estabilidade e ajuste de liquidez). Não é previsão mágica.
-5. **Monta uma carteira fictícia** — capital inicial fictício de
-   US$ 10.000, no máximo 10% por moeda, com stop e rebalanceamento.
-6. **Backtest + walk-forward** — roda a estratégia no passado e divide
-   em treino (70%) e teste (30%) para evidenciar overfitting. Mostra
-   retorno, drawdown, Sharpe, Sortino, win rate e CAGR.
-7. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
-   externas.
+> ⚠️ **This is NOT a real trading robot, NOT financial advice, and does
+> NOT promise profit.** It is a laboratory: you test an idea with
+> fictitious money, measure the result, and only then decide whether
+> the idea is worth anything. No private key, seed, password, or API
+> key should ever be placed in this repository. Never.
 
-## Como acompanhar (nuvem, 24/7, grátis)
+## What it is — and what it is not
 
-O agente roda sozinho na nuvem, a cada 1 hora, pelo GitHub Actions
-(workflow `Simulador agendado`, em `.github/workflows/agendado.yml`).
-É grátis, dentro do limite gratuito do GitHub Actions.
+| It is | It is not |
+|---|---|
+| A paper-trading lab with fictitious US$ 10,000 | A robot that buys or sells real crypto |
+| A score (0–100) for each coin, with documented weights | A predictor of future prices — it ranks the past |
+| A backtest + walk-forward that exposes overfitting | Proof that a strategy works — see the honest numbers below |
+| Five live theses compared in parallel, in the open | Financial advice, or a promise of returns |
 
-Em cada ciclo ele busca preços reais na CoinGecko, pontua as moedas e
-só opera (fictício) se o score for >= 75 e o ganho esperado superar as
-taxas — swap 0,3% + slippage 0,5% + gás de US$ 2 por trade. Se não
-compensar, ele fica parado, e isso também fica registrado.
+## The honest numbers so far
 
-O estado fica em `state/estado.json` (caixa e posições fictícias) e cada
-decisão fica em `state/historico.csv` (data, moeda, ação, score, preço,
-taxas e motivo). O histórico econômico fica em `state/evolucao.csv`:
-um snapshot por ciclo com caixa, valor total, retorno, posições e
-taxas acumuladas — é com ele que se analisa perdas e ganhos depois.
-O relatório financeiro (`results/relatorio_financeiro.html`, comando
-`relatorio-financeiro`) resume tudo: capital inicial/final, ganho/perda,
-taxas totais, compras, vendas e evolução por ciclo. O workflow commita
-os arquivos de `state/` de volta no repositório a cada ciclo.
+The current thesis backtested **+3.92% over 90 days on only 14 trades,
+in a crash window** (see `RELATORIO_TESE.md`). That is a thin result,
+not validation. The 24/7 agent and the five sleeves exist precisely
+to test the thesis live, on paper, before anyone trusts it. If the
+numbers stay bad at the day-10 checkpoint, there is no real launch —
+the thesis gets redone. See `ROADMAP.md`.
 
-Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
-execução mais recente de **Simulador agendado**. Se uma execução ficar
-vermelha, o log mostra o erro — é assim que os erros são observados e
-corrigidos. O relatório HTML também fica como artefato por 30 dias.
-
-## Como rodar
+## Quickstart — under 5 minutes
 
 ```bash
-python3 -m venv /tmp/venv-simulador
-source /tmp/venv-simulador/bin/activate
+git clone https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto.git
+cd simulador-que-vira-robo-trader-de-cripto
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e .[dev]
 
-# Demonstração rápida, com dados sintéticos (sem internet)
+# Demo with synthetic data (no internet needed) — about 30 seconds
 python3 -m simulador.main --demo
 
-# Subcomandos
+# Score coins, backtest, and report (all demo mode)
 PYTHONPATH=src python3 -m simulador.main score --demo
 PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
-PYTHONPATH=src python3 -m simulador.main dex --busca SOL
-PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
 PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
+```
 
-# Com preços reais da CoinGecko (sem chave)
+With real prices (no key, no login):
+
+```bash
 PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
 ```
 
-> Rode os comandos a partir da raiz do repositório, com `PYTHONPATH=src`.
-> O modo antigo (`python3 -m simulador.main --demo`) continua funcionando.
+Run every command from the repository root, with `PYTHONPATH=src`.
+The old mode (`python3 -m simulador.main --demo`) still works.
+Requires Python 3.10+.
 
-Saída esperada: carteira final fictícia, score de cada moeda, trades
-executados e o relatório do backtest.
+### Example output
 
-## Estrutura
+From `examples/demo_output.txt` (demo mode, synthetic data):
+
+```text
+Scores (last day, score v2):
+- bitcoin: 81.7
+- ethereum: 67.4
+- solana: 78.1
+
+Backtest (fictitious money):
+- Initial capital: US$ 10,000.00
+- Final value: US$ 13,884.01
+- Return: 38.84%
+- Max drawdown: 2.63%
+- Sharpe: 7.71 | Sortino: 17.61
+- Trades: 10
+
+Walk-forward (70% train / 30% test, synthetic data):
+- Train: 11.23% | Test: 11.02% | Overfitting warning: not detected
+
+Warning: synthetic data. The return above does NOT prove the strategy
+profits in the real market. It only shows that the code runs.
+```
+
+## How it works
+
+1. **Fetches prices** — from the Binance public API (no key or login),
+   with CoinGecko as a fallback if Binance fails. The 24/7 agent
+   uses ONLY real prices: if both sources fail, the cycle trades
+   nothing — it never uses synthetic data. Synthetic data exists only
+   for `--demo` mode and for the tests, and does not reflect the real
+   market.
+2. **DEX pairs** — looks up pairs via DexScreener (public API, no key):
+   price, liquidity, 24h volume, market cap, pair age.
+3. **Anti-scam** — rejects pairs with very low liquidity or volume,
+   a very new pair, or an absurd price move. Passing the filters
+   does **not** mean the token is safe.
+4. **Scores each coin** — score v2 from 0 to 100, with weights
+   documented in `STRATEGY.md` (trend, momentum, volume, volatility,
+   stability, and liquidity adjustment). It is not magic forecasting.
+5. **Builds a paper portfolio** — fictitious initial capital of
+   US$ 10,000, at most 16% per coin, at least 20% held in USDC
+   (the stablecoin cash reserve), with stops and rebalancing.
+6. **Shorts, no leverage** — BTC, ETH, BNB, and SOL only. A short
+   opens when the score is ≤ 50 and 7-day momentum is below −5%,
+   closes when the score returns to ≥ 50 or at a +10% stop.
+   Funding on futures shorts is modeled from the real Binance rate
+   each cycle (a positive rate pays the short; a negative rate
+   charges it). Fees match the future real robot exactly: long/spot
+   taker 0.1% + slippage 0.05%; short/futures taker 0.05% +
+   slippage 0.05%; no gas.
+7. **Five theses in parallel** — `controle`, `take_profit`,
+   `reversao`, `entrada_antecipada`, and `so_long`, each with its
+   own virtual US$ 10,000 wallet in `state/sleeves/<name>/`, so
+   competing ideas are compared live instead of argued about.
+8. **Backtest + walk-forward** — runs the strategy on the past and
+   splits it into train (70%) and test (30%) to expose overfitting.
+   Shows return, drawdown, Sharpe, Sortino, win rate, and CAGR.
+9. **HTML report** — generates `results/relatorio.html`, with no
+   external dependencies.
+
+## How to follow it (cloud, 24/7, free)
+
+The agent runs on its own in the cloud, every 1 hour, via GitHub Actions
+(workflow `Scheduled simulator`, in `.github/workflows/agendado.yml`).
+It is free, within the GitHub Actions free tier.
+
+In each cycle it fetches real prices from the Binance public API
+(CoinGecko as fallback), scores the coins, and only trades (paper)
+if the score is >= 75 and the expected gain beats the fees. If it
+doesn't pay off, it stays idle, and that is recorded too.
+
+State lives in `state/estado.json` (paper cash and positions) and each
+decision lives in `state/historico.csv` (date, coin, action, score,
+price, fees, and reason). The economic history lives in
+`state/evolucao.csv`: one snapshot per cycle with cash, total value,
+return, positions, and accumulated fees — that is what you use later
+to analyze gains and losses. The financial report
+(`results/relatorio_financeiro.html`, command `relatorio-financeiro`)
+summarizes everything: initial/final capital, gain/loss, total fees,
+buys, sells, and evolution per cycle. The workflow commits the
+`state/` files back to the repository each cycle.
+
+To watch it: open the repository on GitHub, click the **Actions** tab,
+open the most recent run of **Scheduled simulator**. If a run turns red,
+the log shows the error — that is how errors are observed and fixed.
+The HTML report is also kept as an artifact for 30 days.
+
+## Structure
 
 ```
 src/simulador/
-  config.py      # regras da carteira: capital, limites, stop, filtros
-  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
-  dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
-  antigolpe.py   # filtros de risco para pares de DEX
-  scoring.py     # score v2, 0-100, pesos documentados
-  portfolio.py   # carteira fictícia: comprar, vender, stop
-  metricas.py    # retorno, drawdown, Sharpe, Sortino, win rate, CAGR
-  backtest.py    # backtest + walk-forward (treino/teste)
-  relatorio.py   # relatório HTML, sem dependências externas
+  config.py      # portfolio rules: capital, limits, stop, filters
+  data.py        # real prices: Binance (no key), CoinGecko as fallback
+  dex.py         # DEX pairs via DexScreener (no key, read-only)
+  antigolpe.py   # risk filters for DEX pairs
+  scoring.py     # score v2, 0-100, documented weights
+  portfolio.py   # paper portfolio: buy, sell, stop
+  metricas.py    # return, drawdown, Sharpe, Sortino, win rate, CAGR
+  backtest.py    # backtest + walk-forward (train/test)
+  relatorio.py   # HTML report, no external dependencies
   main.py        # CLI: score, backtest, dex, relatorio
-tests/           # pytest, com dados mockados (sem internet)
+  agente.py      # 24/7 cycle: score, trade on paper, funding, sleeves
+tests/           # pytest, with mocked data (no internet)
 ```
 
-## Documentação
+## Documentation
 
-- `ARCHITECTURE.md` — como o projeto é organizado
-- `STRATEGY.md` — estratégia, pesos do score e limites
-- `SECURITY.md` — o que o projeto nunca faz e regras de segurança
-- `CONTRIBUTING.md` — como contribuir
+- `ARCHITECTURE.md` — how the project is organized
+- `STRATEGY.md` — strategy, score weights, and limits
+- `RELATORIO_TESE.md` — the thesis, backtest results, and what failed
+- `ROADMAP.md` — phases, the day-10 go/no-go checkpoint, and rules
+- `PLANO_FUTURO.md` — expansion plan (more coins, real robot)
+- `PLANO_SEGURANCA.md` — security plan for a future real robot
+- `SECURITY.md` — what the project never does, and security rules
+- `CONTRIBUTING.md` — how to contribute
+- `GOOD_FIRST_ISSUES.md` — small starter tasks for new contributors
 
-## Como contribuir
+## How to contribute — in 3 steps
 
-Leia `CONTRIBUTING.md`. Ideias bem-vindas, principalmente:
+1. **Pick an issue** — start with [`GOOD_FIRST_ISSUES.md`](GOOD_FIRST_ISSUES.md)
+   or any open issue labeled `good first issue`.
+2. **Fork, branch, test** — fork the repo, create a branch
+   (`feat/my-idea`), make the change, then run
+   `python3 -m pytest tests/ -q` (all tests must pass).
+3. **Open a PR** — describe what changed and the backtest result
+   before/after, if the change touches the strategy.
 
-- novas regras de score — desde que explicáveis e testáveis
-- filtros anti-golpe: liquidez mínima, idade do token, contrato verificável
-- métricas de risco: drawdown, volatilidade, concentração
-- melhorias no backtest para evitar overfitting
+Ideas welcome, especially:
 
-Não envie PR com: chaves, carteiras reais, promessa de retorno ou
-integração com compra real em DEX sem revisão de segurança.
+- new score rules — as long as they are explainable and testable
+- anti-scam filters: minimum liquidity, token age, verifiable contract
+- risk metrics: drawdown, volatility, concentration
+- backtest improvements to avoid overfitting
 
-## Licença
+Do not send a PR with: keys, real wallets, promises of return, or
+integration with real DEX buying without a security review.
+Full rules: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-MIT — veja `LICENSE`.
+## License
+
+MIT — see `LICENSE`.

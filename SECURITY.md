@@ -1,27 +1,29 @@
-# Segurança
+# Security
 
-## O que este projeto NUNCA faz
+## What this project NEVER does
 
-- Não executa compra ou venda real, em corretora ou DEX.
-- Não conecta carteira, não assina transação, não pede chave privada,
-  seed, mnemonic, senha ou API key.
-- Não envia nada para nenhum servidor além das APIs públicas de
-  leitura (CoinGecko e DexScreener), que não pedem autenticação.
+- It does not execute a real buy or sell, on an exchange or a DEX.
+- It does not connect a wallet, sign a transaction, or ask for a
+  private key, seed, mnemonic, password, or API key.
+- It does not send anything to any server beyond the public
+  read-only APIs (CoinGecko and DexScreener), which require no
+  authentication.
 
-## Regras para quem contribui
+## Rules for contributors
 
-1. **Nunca commite segredos.** Nem `.env`, nem `.key`, nem `.pem`,
-   nem `wallet*.json`, nem seed. O `.gitignore` já bloqueia os
-   padrões mais comuns — se um segredo vazar, avise e revogue-o.
-2. **Não adicione integração de compra real** sem uma revisão de
-   segurança dedicada e sem deixar claro, no README, que aquilo
-   envolve dinheiro real.
-3. **Não prometa lucro.** Texto que promete retorno será recusado.
-4. **Trate dados externos como não confiáveis.** Preço, liquidez e
-   volume vêm de APIs públicas e podem estar errados ou manipulados.
-   O relatório HTML escapa todo texto com `html.escape`.
+1. **Never commit secrets.** No `.env`, no `.key`, no `.pem`,
+   no `wallet*.json`, no seed. The `.gitignore` already blocks the
+   most common patterns — if a secret leaks, report it and revoke it.
+2. **Do not add real-buying integration** without a dedicated
+   security review and without making it clear, in the README,
+   that it involves real money.
+3. **Do not promise profit.** Text promising returns will be refused.
+4. **Treat external data as untrusted.** Price, liquidity, and
+   volume come from public APIs and may be wrong or manipulated.
+   The HTML report escapes all text with `html.escape`.
 
-## Se encontrar uma vulnerabilidade
+## If you find a vulnerability
 
-Abra uma Issue com o título `[SECURITY]` descrevendo o problema,
-sem expor dados sensíveis. Não use a vulnerabilidade em produção.
+Open an Issue titled `[SECURITY]` describing the problem,
+without exposing sensitive data. Do not exploit the vulnerability
+in production.

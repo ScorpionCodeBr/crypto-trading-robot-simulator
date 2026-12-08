@@ -1,37 +1,37 @@
-# Arquitetura
+# Architecture
 
-Simulador em Python puro, sem banco de dados e sem servidor. Tudo roda
-em memória e pode ser testado offline com dados sintéticos.
+Pure-Python simulator, no database and no server. Everything runs
+in memory and can be tested offline with synthetic data.
 
 ```
 src/simulador/
-  config.py      # regras da carteira (capital, limites, stop, filtros)
-  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
-  dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
-  antigolpe.py   # filtros de risco para pares de DEX
-  scoring.py     # score 0-100, pesos documentados (v2)
-  portfolio.py   # carteira fictícia: comprar, vender, stop
-  metricas.py    # retorno, drawdown, Sharpe, Sortino, win rate, CAGR
-  backtest.py    # backtest + walk-forward (treino/teste)
-  relatorio.py   # relatório HTML, sem dependências externas
-  main.py        # CLI (score, backtest, dex, relatorio + modo legado)
-tests/           # pytest, com dados mockados (sem internet)
+  config.py      # portfolio rules (capital, limits, stop, filters)
+  data.py        # real prices: Binance (no key), CoinGecko as fallback
+  dex.py         # DEX pairs via DexScreener (no key, read-only)
+  antigolpe.py   # risk filters for DEX pairs
+  scoring.py     # score 0-100, documented weights (v2)
+  portfolio.py   # paper portfolio: buy, sell, stop
+  metricas.py    # return, drawdown, Sharpe, Sortino, win rate, CAGR
+  backtest.py    # backtest + walk-forward (train/test)
+  relatorio.py   # HTML report, no external dependencies
+  main.py        # CLI (score, backtest, dex, relatorio + legacy mode)
+tests/           # pytest, with mocked data (no internet)
 ```
 
-## Fluxo
+## Flow
 
-1. `data.py` ou `dex.py` traz os dados (preço, liquidez, volume).
-2. `antigolpe.py` reprova pares com liquidez/volume/idade ruins.
-3. `scoring.py` pontua cada moeda de 0 a 100.
-4. `portfolio.py` compra (só score alto) e vende no stop.
-5. `backtest.py` roda dia a dia e `metricas.py` mede o resultado.
-6. `relatorio.py` gera o HTML em `results/relatorio.html`.
+1. `data.py` or `dex.py` brings the data (price, liquidity, volume).
+2. `antigolpe.py` rejects pairs with bad liquidity/volume/age.
+3. `scoring.py` scores each coin from 0 to 100.
+4. `portfolio.py` buys (high score only) and sells at the stop.
+5. `backtest.py` runs day by day and `metricas.py` measures the result.
+6. `relatorio.py` generates the HTML in `results/relatorio.html`.
 
-## Decisões
+## Decisions
 
-- **Nenhuma escrita fora de `results/`**: o simulador não toca em
-  carteira, corretora ou DEX.
-- **Sem estado escondido**: as regras estão em `config.py` e `scoring.py`,
-  não em código espalhado.
-- **Testável offline**: `--demo` usa dados sintéticos; os testes usam
-  mocks, nunca a internet.
+- **No writes outside `results/`**: the simulator never touches a
+  wallet, an exchange, or a DEX.
+- **No hidden state**: the rules live in `config.py` and `scoring.py`,
+  not scattered through the code.
+- **Testable offline**: `--demo` uses synthetic data; the tests use
+  mocks, never the internet.

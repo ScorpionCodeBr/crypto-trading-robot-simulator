@@ -1,104 +1,109 @@
-# Plano de segurança do robô
+# Robot security plan
 
-> Vale para o simulador de hoje e, principalmente, para o robô real
-> de amanhã (Binance). A regra é simples: **nenhum segredo no código,
-> nenhum saque automático, nenhum trade sem limite.**
+> Applies to today's simulator and, above all, to tomorrow's real
+> robot (Binance). The rule is simple: **no secrets in the code,
+> no automatic withdrawals, no trade without a limit.**
 
-## 1. O que estamos protegendo
+## 1. What we are protecting
 
-| O quê | Por que importa |
+| What | Why it matters |
 |---|---|
-| Chave de API da corretora | Quem tem ela opera com o seu dinheiro |
-| Chave privada / seed da carteira | Quem tem ela rouba tudo |
-| O servidor onde o robô roda | Se invadido, o invasor opera por você |
-| O código do robô | Um bug ou uma dependência maliciosa pode vender tudo |
-| Os dados de preço | Preço errado = decisão errada = prejuízo |
+| Exchange API key | Whoever has it trades with your money |
+| Wallet private key / seed | Whoever has it steals everything |
+| The server the robot runs on | If breached, the intruder trades for you |
+| The robot's code | A bug or a malicious dependency can sell everything |
+| Price data | Wrong price = wrong decision = loss |
 
-## 2. Segredos — regra número 1
+## 2. Secrets — rule number 1
 
-1. **Nunca** guardar chave privada, seed, mnemonic, senha ou API key
-   no código, no repositório, no chat, em print ou em arquivo `.env`
-   commitado. O `.gitignore` já bloqueia os padrões mais comuns.
-2. Segredos vivem só em cofre de segredos (ex.: GitHub Secrets,
-   gerenciador do servidor), com acesso auditado — quem leu, quando.
-3. Se um segredo vazar, **revogar na hora** e gerar outro. Não basta
-   apagar do repositório: o histórico do Git guarda tudo.
-4. API key da Binance: **só trade, NUNCA saque**. Saque só manual,
-   com 2FA, para endereço na whitelist.
-5. Nenhuma chave fica no PC do dono nem em pendrive. Só no servidor
-   e no cofre.
+1. **Never** store a private key, seed, mnemonic, password, or API
+   key in the code, the repository, the chat, a screenshot, or a
+   committed `.env` file. The `.gitignore` already blocks the most
+   common patterns.
+2. Secrets live only in a secrets vault (e.g. GitHub Secrets, the
+   server's manager), with audited access — who read it, when.
+3. If a secret leaks, **revoke it immediately** and generate another.
+   Deleting it from the repository is not enough: Git history keeps
+   everything.
+4. Binance API key: **trade only, NEVER withdraw**. Withdrawals only
+   manual, with 2FA, to an address on the whitelist.
+5. No key stays on the owner's PC or on a USB stick. Only on the
+   server and in the vault.
 
-## 3. A conta da corretora (Binance)
+## 3. The exchange account (Binance)
 
-- 2FA ativado, senha forte e única, e-mail com 2FA também.
-- Whitelist de IP: a API só aceita chamadas do IP do servidor.
-- Whitelist de endereços de saque: só endereços conhecidos.
-- Limite de saque diário baixo, mesmo manual.
-- Subconta / subcarteira só para trading, com o valor que o dono
-  decidiu arriscar. A carteira principal nunca é tocada pelo robô.
-- Revisar permissões da API key todo mês.
+- 2FA enabled, strong unique password, and the email with 2FA too.
+- IP whitelist: the API only accepts calls from the server's IP.
+- Withdrawal address whitelist: only known addresses.
+- Low daily withdrawal limit, even manual.
+- Sub-account / sub-wallet only for trading, holding the amount the
+  owner decided to risk. The main wallet is never touched by the robot.
+- Review the API key's permissions every month.
 
-## 4. Limites duros — o robô não pode passar
+## 4. Hard limits — the robot cannot exceed them
 
-Estes limites ficam no código e no servidor, não na boa vontade:
+These limits live in the code and on the server, not on goodwill:
 
-- **Máximo por trade:** 16% do capital (long), 8% (short).
-- **Máximo por dia:** soma dos trades do dia não passa de um teto
-  definido pelo dono.
-- **Perda máxima por dia:** se bater, o robô para de operar até o
-  dia seguinte.
-- **Reserva mínima:** 20% sempre em USDC — o robô nunca investe tudo.
-- **Stop:** long fecha com −15%, short fecha com +10%.
-- **Kill switch:** um comando que para tudo imediatamente e volta
-  tudo para USDC. Qualquer anomalia aciona ele.
+- **Maximum per trade:** 16% of capital (long), 8% (short).
+- **Maximum per day:** the day's trades combined do not exceed a cap
+  set by the owner.
+- **Maximum loss per day:** if hit, the robot stops trading until
+  the next day.
+- **Minimum reserve:** 20% always in USDC — the robot never invests
+  everything.
+- **Stop:** long closes at −15%, short closes at +10%.
+- **Kill switch:** one command that stops everything immediately and
+  returns everything to USDC. Any anomaly triggers it.
 
-## 5. O servidor
+## 5. The server
 
-- Servidor na nuvem, não PC pessoal. Só SSH com chave, sem senha.
-- Firewall: só as portas necessárias, só os IPs necessários.
-- Atualizações de sistema e de dependências em dia.
-- Backup cifrado do estado (`state/`) e dos logs, em lugar separado.
-- Nenhum outro serviço rodando no mesmo servidor.
+- Cloud server, not a personal PC. SSH with a key only, no password.
+- Firewall: only the necessary ports, only the necessary IPs.
+- System and dependency updates kept current.
+- Encrypted backup of the state (`state/`) and logs, in a separate
+  place.
+- No other service running on the same server.
 
-## 6. O código
+## 6. The code
 
-- Dependências travadas por versão (`requirements` / lock). Nunca
-  instalar pacote sem verificar autor e reputação.
-- Revisão antes de qualquer mudança que mexa em ordem, stop ou limite.
-- Testes automáticos (pytest) rodando a cada mudança — um teste
-  quebrado trava o deploy.
-- Dados externos (preço, liquidez, volume) são tratados como
-  não confiáveis: validar, limitar e nunca confiar num único valor.
-- Log de cada decisão: o que foi comprado/vendido, por quê, a que
-  preço, com que taxa (`state/historico.csv`). Sem log, não há
-  como investigar um prejuízo.
+- Dependencies pinned by version (`requirements` / lock). Never
+  install a package without checking its author and reputation.
+- Review before any change that touches orders, stops, or limits.
+- Automated tests (pytest) running on every change — a broken test
+  blocks the deploy.
+- External data (price, liquidity, volume) is treated as
+  untrusted: validate, cap, and never trust a single value.
+- Log of every decision: what was bought/sold, why, at what price,
+  with what fee (`state/historico.csv`). Without a log, there is no
+  way to investigate a loss.
 
-## 7. Monitoramento e alertas
+## 7. Monitoring and alerts
 
-- Checagem a cada 6 horas (já existe): o robô rodou? O estado
-  atualizou? Algum erro no log?
-- Alerta imediato se: drawdown > 10% em 1 dia, caixa zerar,
-  trade acima do limite, erro repetido, ou o robô parar de rodar.
-- Em emergência (caixa zerado): relatório final da tese na hora,
-  compras paradas, dono avisado.
+- Check every 6 hours (already exists): did the robot run? Did the
+  state update? Any error in the log?
+- Immediate alert if: drawdown > 10% in 1 day, cash at zero, a trade
+  above the limit, a repeated error, or the robot stops running.
+- In an emergency (cash at zero): final thesis report right away,
+  buys stopped, owner notified.
 
-## 8. Se algo der errado — resposta a incidente
+## 8. If something goes wrong — incident response
 
-1. **Parar tudo:** kill switch, tudo para USDC.
-2. **Revogar:** chaves de API e sessões, gerar novas.
-3. **Preservar:** copiar logs e estado antes de mexer em qualquer coisa.
-4. **Diagnosticar:** o que aconteceu, quanto foi perdido, qual
-   hipótese ou regra falhou — registrar em `RELATORIO_TESE.md`.
-5. **Corrigir e testar:** só voltar a operar depois de backtest +
-   walk-forward da correção, e com valor pequeno.
-6. **Nunca apagar o erro:** o incidente fica registrado, com data
-   e motivo.
+1. **Stop everything:** kill switch, everything to USDC.
+2. **Revoke:** API keys and sessions, generate new ones.
+3. **Preserve:** copy logs and state before touching anything.
+4. **Diagnose:** what happened, how much was lost, which hypothesis
+   or rule failed — record it in `RELATORIO_TESE.md`.
+5. **Fix and test:** only resume trading after backtest +
+   walk-forward of the fix, and with a small amount.
+6. **Never erase the error:** the incident stays recorded, with date
+   and reason.
 
-## 9. O que o simulador já cumpre hoje
+## 9. What the simulator already complies with today
 
-- Nenhum dinheiro real, nenhuma chave, nenhuma carteira.
-- Só lê APIs públicas (CoinGecko, DexScreener), sem autenticação.
-- Reserva de 20% em USDC, limites por trade, stops, kill switch
-  em plano, logs de todas as decisões.
-- Este plano é o checklist para a versão real — nada aqui autoriza
-  operar com dinheiro de verdade antes da hora.
+- No real money, no key, no wallet.
+- Only reads public APIs (CoinGecko, DexScreener), with no
+  authentication.
+- 20% reserve in USDC, per-trade limits, stops, kill switch
+  planned, logs of all decisions.
+- This plan is the checklist for the real version — nothing here
+  authorizes trading with real money before its time.
