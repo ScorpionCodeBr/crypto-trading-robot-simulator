@@ -1,8 +1,8 @@
-"""Testes das teses paralelas (sleeves): take-profit e reversão à média.
+"""Tests of the parallel theses (sleeves): take-profit and mean reversion.
 
-Cada sleeve roda o mesmo `rodar_ciclo` com uma variante diferente
-(VARIANTES em agente.py), numa carteira virtual própria. Os testes
-fixam o score com mock de `pontuar` para isolar a regra de cada tese.
+Each sleeve runs the same `rodar_ciclo` with a different variant
+(VARIANTES in agente.py), in its own virtual wallet. The tests
+fix the score by mocking `pontuar` to isolate each thesis's rule.
 """
 from unittest.mock import patch
 
@@ -25,7 +25,7 @@ def _score(valor, momentum=0.0):
 def test_variantes_definidas():
     assert set(VARIANTES) == {"controle", "take_profit", "reversao",
                               "entrada_antecipada", "so_long"}
-    assert VARIANTES["controle"]["take_profit_pct"] == 0.10  # 07/12/2026: controle trocado para a tese take_profit
+    assert VARIANTES["controle"]["take_profit_pct"] == 0.10  # 12/07/2026: control switched to the take_profit thesis
     assert VARIANTES["take_profit"]["take_profit_pct"] == 0.10
     assert VARIANTES["reversao"]["inverter"] is True
     assert VARIANTES["reversao"]["permitir_short"] is False
@@ -73,7 +73,7 @@ def test_take_profit_fecha_short_com_queda_de_10_porcento():
 
 
 def test_controle_tem_take_profit():
-    # 07/12/2026: o controle foi trocado para a tese take_profit (+10%).
+    # 12/07/2026: the control was switched to the take_profit thesis (+10%).
     config = Config()
     carteira = Carteira(config)
     carteira.comprar("bitcoin", 100.0, 80.0)
@@ -91,7 +91,7 @@ def test_reversao_compra_sobrevendido():
     with patch("simulador.agente.pontuar", return_value=_score(30.0, -12.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="reversao")
     compra = [d for d in decisoes if d["acao"] == "compra"]
-    assert compra and "reversão" in compra[0]["motivo"]
+    assert compra and "reversal" in compra[0]["motivo"]
     assert carteira.posicoes["bitcoin"]["qtd"] > 0
 
 
@@ -113,7 +113,7 @@ def test_reversao_vende_quando_score_sobe():
     with patch("simulador.agente.pontuar", return_value=_score(70.0, 5.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="reversao")
     venda = [d for d in decisoes if d["acao"] == "venda"]
-    assert venda and "reversão" in venda[0]["motivo"]
+    assert venda and "reversal" in venda[0]["motivo"]
     assert "bitcoin" not in carteira.posicoes
 
 
@@ -124,7 +124,7 @@ def test_reversao_nunca_abre_short():
     with patch("simulador.agente.pontuar", return_value=_score(20.0, -15.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="reversao")
     assert not any(d["acao"] == "short" for d in decisoes)
-    # Com score 20 a reversão COMPRA (long), nunca abre short.
+    # With score 20 the reversal BUYS (long), never opens a short.
     assert carteira.posicoes["bitcoin"]["qtd"] > 0
 
 

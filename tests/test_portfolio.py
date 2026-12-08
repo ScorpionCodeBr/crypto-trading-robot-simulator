@@ -12,5 +12,5 @@ def test_compra_respeita_score_minimo():
 def test_stop_vende_quando_cai_muito():
     carteira = Carteira(config=Config())
     carteira.comprar("bitcoin", 100.0, score=80.0)
-    carteira.verificar_stop({"bitcoin": 80.0})  # -20%, abaixo do stop de 15%
+    carteira.verificar_stop({"bitcoin": 80.0})  # -20%, below the 15% stop
     assert "bitcoin" not in carteira.posicoes

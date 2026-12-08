@@ -1,4 +1,4 @@
-"""Testes do relatório financeiro — com dados fictícios, sem internet."""
+"""Tests of the financial report — with fictitious data, no internet."""
 from simulador.relatorio_financeiro import resumir_financeiro
 
 

@@ -16,6 +16,6 @@ def test_walk_forward_divide_treino_e_teste():
     series = gerar_dados_sinteticos(["bitcoin", "ethereum"], dias=90)
     wf = rodar_walk_forward(series)
     assert "treino" in wf and "teste" in wf
-    assert wf["corte_dia"] == 63  # 70% de 90
+    assert wf["corte_dia"] == 63  # 70% of 90
     assert isinstance(wf["aviso_overfitting"], bool)
     assert "diferenca_retorno_pct" in wf

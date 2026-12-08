@@ -7,10 +7,10 @@ def test_poucos_dados_tem_score_zero():
 
 
 def test_score_entre_0_e_100():
-    precos = [100 + i * 0.5 for i in range(60)]  # tendência de alta suave
+    precos = [100 + i * 0.5 for i in range(60)]  # gentle uptrend
     resultado = pontuar(SeriePrecos("teste", precos))
     assert 0 <= resultado["score"] <= 100
-    assert resultado["score"] > 50  # alta suave deve pontuar bem
+    assert resultado["score"] > 50  # a gentle rise should score well
 
 
 def test_volume_alto_aumenta_score():

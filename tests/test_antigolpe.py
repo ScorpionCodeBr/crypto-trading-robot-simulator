@@ -21,7 +21,7 @@ def test_liquidez_baixa_reprova():
     par = {**PAR_BOM, "liquidez_usd": 500}
     resultado = avaliar_risco(par)
     assert resultado["aprovado"] is False
-    assert any("liquidez" in m for m in resultado["motivos_reprovacao"])
+    assert any("liquidity" in m for m in resultado["motivos_reprovacao"])
 
 
 def test_par_novo_reprova():
@@ -38,8 +38,8 @@ def test_dados_desconhecidos_geram_alerta_sem_reprovar_sozinhos():
     par = {"liquidez_usd": None, "volume_24h": None, "idade_par_dias": None,
            "variacao_24h_pct": 0, "market_cap": 0, "fdv": 0, "tx_24h": 100}
     resultado = avaliar_risco(par)
-    assert resultado["alertas"]  # há alertas
-    assert "seguro" not in resultado["aviso"].lower() or "NÃO" in resultado["aviso"]
+    assert resultado["alertas"]  # there are warnings
+    assert "safe" not in resultado["aviso"].lower() or "NOT" in resultado["aviso"]
 
 
 def test_regras_personalizadas():

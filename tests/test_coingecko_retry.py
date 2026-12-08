@@ -1,5 +1,5 @@
-"""A CoinGecko limita chamadas (429): o ciclo deve esperar e tentar de novo,
-pular a moeda se o limite persistir, e nunca derrubar o workflow por isso."""
+"""CoinGecko rate-limits calls (429): the cycle must wait and retry,
+skip the coin if the limit persists, and never crash the workflow because of it."""
 from unittest.mock import patch
 
 from simulador.data import buscar_precos_coingecko

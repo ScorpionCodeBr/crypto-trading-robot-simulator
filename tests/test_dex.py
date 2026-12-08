@@ -1,4 +1,4 @@
-"""Testes do módulo DEX com respostas mockadas — sem internet."""
+"""Tests of the DEX module with mocked responses — no internet."""
 from unittest.mock import Mock, patch
 
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
@@ -49,7 +49,7 @@ def test_busca_por_token(mock_get):
     assert pares[0].endereco_token == "tok123"
 
 
-@patch("requests.get", side_effect=Exception("sem rede"))
+@patch("requests.get", side_effect=Exception("no network"))
 def test_erro_de_rede_retorna_lista_vazia(mock_get):
     assert buscar_pares_por_busca("PEPE") == []
 

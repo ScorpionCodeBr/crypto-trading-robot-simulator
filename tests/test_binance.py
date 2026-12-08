@@ -1,5 +1,5 @@
-"""Preços da Binance: API pública, sem login, sem chave. O preço é o
-preço negociado na maior corretora — preço real de mercado."""
+"""Binance prices: public API, no login, no key. The price is the
+price traded on the largest exchange — real market price."""
 from unittest.mock import patch
 
 from simulador.data import buscar_precos_binance

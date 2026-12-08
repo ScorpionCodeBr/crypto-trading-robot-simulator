@@ -1,4 +1,4 @@
-"""Testes da autoavaliação do agente (relatório para si mesmo)."""
+"""Tests of the agent's self-assessment (a report to itself)."""
 from pathlib import Path
 
 from simulador.autoavaliacao import gerar_autoavaliacao
@@ -15,17 +15,17 @@ def test_gera_arquivo_com_tese_acertos_e_erros(tmp_path: Path):
                     encoding="utf-8")
     saida = gerar_autoavaliacao(hist, evol, tmp_path / "autoavaliacao.md")
     texto = saida.read_text(encoding="utf-8")
-    assert "tese" in texto.lower()
-    assert "Acertos" in texto
-    assert "Erros" in texto
-    assert "USDC" in texto or "caixa" in texto.lower()
+    assert "thesis" in texto.lower()
+    assert "Wins" in texto
+    assert "Mistakes" in texto
+    assert "USDC" in texto or "cash" in texto.lower()
 
 
 def test_sem_historico_nao_quebra(tmp_path: Path):
     saida = gerar_autoavaliacao(tmp_path / "nao_existe.csv", tmp_path / "nao_existe2.csv",
                                 tmp_path / "autoavaliacao.md")
     assert saida.exists()
-    assert "ficou parado" in saida.read_text(encoding="utf-8").lower()
+    assert "stayed idle" in saida.read_text(encoding="utf-8").lower()
 
 
 def test_retorno_negativo_vira_erro_registrado(tmp_path: Path):
@@ -34,4 +34,4 @@ def test_retorno_negativo_vira_erro_registrado(tmp_path: Path):
                     "2026-12-06T00:00:00Z,2000.0,5000.0,-50.0,,0,0.0\n",
                     encoding="utf-8")
     saida = gerar_autoavaliacao(tmp_path / "h.csv", evol, tmp_path / "autoavaliacao.md")
-    assert "Retorno negativo" in saida.read_text(encoding="utf-8")
+    assert "Negative return" in saida.read_text(encoding="utf-8")

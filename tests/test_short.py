@@ -1,4 +1,4 @@
-"""Testes do short (aposta na queda) — só bitcoin e ethereum, sem alavancagem."""
+"""Tests of the short (betting on a drop) — only bitcoin, ethereum, binancecoin and solana, no leverage."""
 from simulador.agente import rodar_ciclo
 from simulador.config import Config
 from simulador.data import SeriePrecos
@@ -6,7 +6,7 @@ from simulador.portfolio import Carteira
 
 
 def _serie_queda(moeda):
-    # Preços caindo: 200, 198, ... — score baixo, momentum negativo.
+    # Falling prices: 200, 198, ... — low score, negative momentum.
     return SeriePrecos(moeda=moeda, precos=[200.0 - i * 2.0 for i in range(40)])
 
 
@@ -16,22 +16,22 @@ def test_short_abre_so_para_bitcoin_e_ethereum():
     assert carteira.abrir_short("binancecoin", 100.0, 30.0) is True
     assert carteira.abrir_short("solana", 100.0, 30.0) is True
     assert carteira.abrir_short("cardano", 100.0, 30.0) is False
-    assert carteira.abrir_short("ethereum", 100.0, 60.0) is False  # score alto demais
+    assert carteira.abrir_short("ethereum", 100.0, 60.0) is False  # score too high
 
 
 def test_short_ganha_quando_preco_cai():
     carteira = Carteira(Config())
     carteira.abrir_short("bitcoin", 100.0, 30.0)
-    lucro = carteira.fechar_short("bitcoin", 90.0)  # caiu 10%
+    lucro = carteira.fechar_short("bitcoin", 90.0)  # fell 10%
     assert lucro > 0
-    # Lucro vs. capital inicial (o caixa já incluía o valor da venda)
+    # Profit vs. initial capital (the cash already included the sale value)
     assert carteira.caixa_usd > 10_000.0
 
 
 def test_short_perde_quando_preco_sobe_e_stop_dispara():
     carteira = Carteira(Config())
     carteira.abrir_short("bitcoin", 100.0, 30.0)
-    carteira.verificar_stop({"bitcoin": 112.0})  # subiu 12% > stop de 10%
+    carteira.verificar_stop({"bitcoin": 112.0})  # rose 12% > 10% stop
     assert "bitcoin" not in carteira.posicoes
 
 

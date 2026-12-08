@@ -1,4 +1,4 @@
-"""Testes do agente 24/7 — com dados sintéticos, sem internet."""
+"""Tests of the 24/7 agent — with synthetic data, no internet."""
 from simulador.agente import (
     GANHO_MINIMO_PCT, SCORE_COMPRA, custo_total_trade, ganho_esperado_pct, rodar_ciclo,
 )
@@ -8,9 +8,9 @@ from simulador.portfolio import Carteira
 
 
 def test_custo_total_trade_taxas_binance():
-    # Long (spot): US$ 1.000 x (0,1% + 0,05%) = US$ 1,50; sem gás
+    # Long (spot): US$ 1,000 x (0.1% + 0.05%) = US$ 1.50; no gas
     assert custo_total_trade(1000.0, "long") == 1.5
-    # Short (futuros): US$ 1.000 x (0,05% + 0,05%) = US$ 1,00; sem gás
+    # Short (futures): US$ 1,000 x (0.05% + 0.05%) = US$ 1.00; no gas
     assert custo_total_trade(1000.0, "short") == 1.0
 
 
@@ -20,7 +20,7 @@ def test_ciclo_nao_opera_sem_sinal_forte():
     decisoes = rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
     assert len(decisoes) == 2
     assert all(d["acao"] in ("compra", "parado", "venda", "short") for d in decisoes)
-    # Nenhuma compra pode ignorar as taxas: se comprou, o motivo cita taxas
+    # No buy can ignore the fees: if it bought, the reason mentions the fees
     for d in decisoes:
         if d["acao"] == "compra":
             assert d["taxas_usd"] > 0
@@ -29,9 +29,9 @@ def test_ciclo_nao_opera_sem_sinal_forte():
 
 
 def test_ciclo_com_score_alto_e_momentum_compra():
-    # Série em alta forte: tendência e momentum altos
+    # Strong uptrend series: high trend and momentum
     from simulador.data import SeriePrecos
-    precos = [100.0 + i * 2.0 for i in range(40)]  # +2 por dia, sem quedas
+    precos = [100.0 + i * 2.0 for i in range(40)]  # +2 per day, no drops
     series = [SeriePrecos(moeda="bitcoin", precos=precos)]
     carteira = Carteira(Config())
     decisoes = rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
@@ -45,8 +45,8 @@ def test_ganho_minimo_e_maior_que_zero():
 
 
 def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():
-    # Mesmo com todas as moedas em alta, o agente guarda 20% em USDC
-    # — mas pode investir até 80%, então o caixa não fica parado.
+    # Even with all coins rising, the agent keeps 20% in USDC
+    # — but it can invest up to 80%, so the cash does not sit idle.
     from simulador.data import SeriePrecos
     precos = [100.0 + i * 2.0 for i in range(40)]
     series = [SeriePrecos(moeda=m, precos=precos) for m in
@@ -55,6 +55,6 @@ def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():
     rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
     total = carteira.valor_total({m: precos[-1] for m in
                                   ["bitcoin", "ethereum", "solana", "cardano", "chainlink"]})
-    assert carteira.caixa_usd >= total * 0.20 - 1.0  # margem de arredondamento
-    assert carteira.caixa_usd < total * 0.50  # investiu mais que 50%: o caixa gira
+    assert carteira.caixa_usd >= total * 0.20 - 1.0  # rounding margin
+    assert carteira.caixa_usd < total * 0.50  # invested more than 50%: the cash rotates
     assert Config().stablecoin == "usdc"

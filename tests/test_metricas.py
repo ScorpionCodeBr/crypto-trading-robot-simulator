@@ -28,7 +28,7 @@ def test_sharpe_positivo_em_alta_constante_com_ruido():
 
 def test_win_rate():
     assert win_rate_pct([0.1, -0.05, 0.2]) == 66.67
-    # Sem trade fechado, o valor é None — 0% diria que todos perderam.
+    # With no closed trade, the value is None — 0% would say they all lost.
     assert win_rate_pct([]) is None
 
 

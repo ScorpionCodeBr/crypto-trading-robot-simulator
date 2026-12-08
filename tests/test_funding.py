@@ -1,4 +1,4 @@
-"""Testes do funding dos shorts — com dados sintéticos, sem internet."""
+"""Tests of short funding — with synthetic data, no internet."""
 from unittest.mock import patch
 
 from simulador.agente import aplicar_funding, rodar_ciclo
@@ -14,8 +14,8 @@ def _carteira_com_short():
 
 
 def test_funding_positivo_short_recebe():
-    # Rate +0,01% por 8h sobre ~US$ 800: em 15 min (0,25h) recebe
-    # 800 x 0,0001 x 0,25/8 = US$ 0,0025.
+    # Rate +0.01% per 8h on ~US$ 800: in 15 min (0.25h) it receives
+    # 800 x 0.0001 x 0.25/8 = US$ 0.0025.
     carteira = _carteira_com_short()
     caixa_antes = carteira.caixa_usd
     decisoes = aplicar_funding(carteira, {"bitcoin": 40000.0},
@@ -27,8 +27,8 @@ def test_funding_positivo_short_recebe():
 
 
 def test_funding_default_1h():
-    # Sem `horas`, o funding de um ciclo é de 1h (intervalo do agente):
-    # 800 x 0,0001 x 1/8 = US$ 0,01.
+    # Without `horas`, one cycle's funding is 1h (the agent's interval):
+    # 800 x 0.0001 x 1/8 = US$ 0.01.
     carteira = _carteira_com_short()
     aplicar_funding(carteira, {"bitcoin": 40000.0}, {"bitcoin": 0.0001})
     assert abs(carteira.funding_acumulado_usd - 0.01) < 0.001
@@ -44,7 +44,7 @@ def test_funding_negativo_short_paga():
 
 
 def test_funding_acumula_em_8h():
-    # Em 8h inteiras com rate +0,01%: 800 x 0,0001 = US$ 0,08.
+    # In a full 8h with rate +0.01%: 800 x 0.0001 = US$ 0.08.
     carteira = _carteira_com_short()
     aplicar_funding(carteira, {"bitcoin": 40000.0},
                     {"bitcoin": 0.0001}, horas=8.0)
@@ -100,6 +100,6 @@ def test_buscar_funding_rates_ok():
 
 
 def test_buscar_funding_rates_falha_devolve_vazio():
-    with patch("requests.get", side_effect=Exception("bloqueado")):
+    with patch("requests.get", side_effect=Exception("blocked")):
         rates = buscar_funding_rates(["bitcoin", "ethereum"])
     assert rates == {}

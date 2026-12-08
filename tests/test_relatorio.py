@@ -10,6 +10,6 @@ def test_relatorio_gera_html(tmp_path):
     resultado = rodar_backtest(series)
     caminho = gerar_relatorio(scores, resultado, caminho=tmp_path / "relatorio.html")
     texto = caminho.read_text(encoding="utf-8")
-    assert "Simulador Trader" in texto
+    assert "Trader Simulator" in texto
     assert "bitcoin" in texto
-    assert "Não é previsão" in texto
+    assert "Not a forecast" in texto
