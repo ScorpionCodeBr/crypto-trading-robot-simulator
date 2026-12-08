@@ -1,9 +1,9 @@
-"""Coleta de preços.
+"""Price collection.
 
-Fonte 1: API pública do CoinGecko (sem chave).
-Fonte 2: dados sintéticos, só para demonstração offline.
+Source 1: CoinGecko public API (no key).
+Source 2: synthetic data, only for offline demonstration.
 
-Nunca pede chave, senha ou carteira.
+Never asks for a key, password or wallet.
 """
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ from dataclasses import dataclass
 @dataclass
 class SeriePrecos:
     moeda: str
-    precos: list[float]  # preço de fechamento por dia, em USD
+    precos: list[float]  # closing price per day, in USD
 
 
 def gerar_dados_sinteticos(moedas: list[str], dias: int = 90, seed: int = 42) -> list[SeriePrecos]:
-    """Gera séries fictícias com tendência + ruído, só para testar o simulador."""
+    """Generates fictitious series with trend + noise, only to test the simulator."""
     rng = random.Random(seed)
     series = []
     for moeda in moedas:
@@ -44,14 +44,14 @@ SIMBOLOS_BINANCE = {
 
 
 def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
-    """Busca preços reais via API pública da Binance (sem login, sem chave).
+    """Fetches real prices via Binance's public API (no login, no key).
 
-    O preço da Binance É preço real de mercado: é o preço negociado
-    na maior corretora do mundo. A CoinGecko, na verdade, calcula
-    uma média entre várias corretoras — incluindo a Binance. Para
-    tendência e momentum, a diferença entre as duas é mínima.
-    Usa o endpoint público de dados (data-api.binance.vision),
-    que aguenta muito mais chamadas que a CoinGecko gratuita.
+    Binance's price IS real market price: it is the price traded
+    on the largest exchange in the world. CoinGecko, in fact, computes
+    an average across several exchanges — including Binance. For
+    trend and momentum, the difference between the two is minimal.
+    It uses the public data endpoint (data-api.binance.vision),
+    which handles far more calls than free CoinGecko.
     """
     import time
 
@@ -70,34 +70,34 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
             )
             if resp.status_code in (429, 418):
                 espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
-                print(f"Binance limitou {moeda}, esperando {espera}s (tentativa {tentativa + 1}/3)...")
+                print(f"Binance rate-limited {moeda}, waiting {espera}s (attempt {tentativa + 1}/3)...")
                 time.sleep(min(espera, 60))
                 continue
             resp.raise_for_status()
             dados = resp.json()
             break
         if dados is None:
-            print(f"Aviso: sem preços de {moeda} na Binance neste ciclo, pulando a moeda.")
+            print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
             continue
-        precos = [round(float(v[4]), 4) for v in dados]  # v[4] = preço de fechamento
+        precos = [round(float(v[4]), 4) for v in dados]  # v[4] = closing price
         series.append(SeriePrecos(moeda=moeda, precos=precos))
         time.sleep(0.5)
     return series
 
 
 def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
-    """Busca a funding rate atual (por período de 8h) dos futuros da Binance.
+    """Fetches the current funding rate (per 8h period) of Binance futures.
 
-    Fonte: endpoint público /fapi/v1/premiumIndex (sem login, sem chave),
-    que devolve `lastFundingRate` — a taxa do último período de 8h.
-    Taxa positiva: quem está comprado (long) paga a quem está vendido
-    (short) — ou seja, short RECEBE. Taxa negativa: short PAGA.
+    Source: public endpoint /fapi/v1/premiumIndex (no login, no key),
+    which returns `lastFundingRate` — the rate of the last 8h period.
+    Positive rate: whoever is long pays whoever is short
+    — that is, the short RECEIVES. Negative rate: the short PAYS.
 
-    Limitação real: a Binance bloqueia esse endpoint por região. Se o
-    servidor onde o agente roda não conseguir alcançar a Binance
-    (como acontece nesta máquina), devolve {} e o ciclo registra
-    "funding não apurado" no histórico — nunca inventa uma taxa e
-    nunca falha o ciclo por causa disso.
+    Real limitation: Binance blocks this endpoint by region. If the
+    server where the agent runs cannot reach Binance
+    (as happens on this machine), it returns {} and the cycle records
+    "Funding not calculated" in the history — it never invents a rate and
+    never fails the cycle because of it.
     """
     import requests
 
@@ -122,16 +122,16 @@ def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
             except Exception:
                 continue
         if moeda not in rates:
-            print(f"Aviso: funding rate de {moeda} indisponível neste ciclo.")
+            print(f"Warning: funding rate for {moeda} unavailable this cycle.")
     return rates
 
 
 def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
-    """Busca preços reais via CoinGecko. Requer internet e o pacote `requests`.
+    """Fetches real prices via CoinGecko. Requires internet and the `requests` package.
 
-    A API gratuita limita chamadas (429). Por isso cada moeda tem
-    3 tentativas com espera crescente, e uma moeda que continua
-    bloqueada é pulada em vez de derrubar o ciclo inteiro.
+    The free API limits calls (429). That is why each coin gets
+    3 attempts with growing waits, and a coin that stays
+    blocked is skipped instead of bringing down the whole cycle.
     """
     import time
 
@@ -145,16 +145,16 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrec
             resp = requests.get(url, params={"vs_currency": "usd", "days": dias}, timeout=20)
             if resp.status_code == 429:
                 espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
-                print(f"CoinGecko limitou {moeda} (429), esperando {espera}s (tentativa {tentativa + 1}/3)...")
+                print(f"CoinGecko rate-limited {moeda} (429), waiting {espera}s (attempt {tentativa + 1}/3)...")
                 time.sleep(min(espera, 60))
                 continue
             resp.raise_for_status()
             dados = resp.json()["prices"]
             break
         if dados is None:
-            print(f"Aviso: sem preços de {moeda} neste ciclo (limite da CoinGecko), pulando a moeda.")
+            print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
             continue
         precos = [round(p[1], 4) for p in dados]
         series.append(SeriePrecos(moeda=moeda, precos=precos))
-        time.sleep(2)  # espaça as chamadas para não bater no limite
+        time.sleep(2)  # spaces the calls to avoid hitting the limit
     return series

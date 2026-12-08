@@ -1,13 +1,13 @@
-"""Backtest: roda a estratégia dia a dia no histórico.
+"""Backtest: runs the strategy day by day on the history.
 
-- `rodar_backtest` — compatível com a versão anterior: mesmo retorno
-  básico, agora com métricas de risco e curva de patrimônio.
-- `rodar_walk_forward` — divide o histórico em treino (70%) e teste
-  (30%). Se a estratégia funciona no treino e quebra no teste, é sinal
-  de overfitting: ela decorou o passado, não aprendeu uma regra geral.
+- `rodar_backtest` — compatible with the previous version: same basic
+  return, now with risk metrics and equity curve.
+- `rodar_walk_forward` — splits the history into train (70%) and test
+  (30%). If the strategy works in training and breaks in testing, it is a
+  sign of overfitting: it memorised the past, it did not learn a general rule.
 
-Retornos de trades fechados são usados para o win rate: quando o stop
-vende uma posição, o lucro/prejuízo daquele trade é registrado.
+Closed-trade returns are used for the win rate: when the stop
+sells a position, that trade's profit/loss is recorded.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from .scoring import pontuar
 
 
 def _executar(series: list[SeriePrecos], config: Config, inicio: int, fim: int) -> dict:
-    """Roda a estratégia do dia `inicio` até o dia `fim` (exclusivo)."""
+    """Runs the strategy from day `inicio` to day `fim` (exclusive)."""
     carteira = Carteira(config=config)
     valor_inicial = config.capital_inicial
     curva = [valor_inicial]
@@ -28,7 +28,7 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int, fim: int) 
     for dia in range(inicio, fim):
         precos = {s.moeda: s.precos[dia] for s in series}
         carteira.verificar_stop(precos)
-        # Reavalia a cada 7 dias
+        # Re-evaluates every 7 days
         if dia % 7 == 0:
             for s in series:
                 parcial = SeriePrecos(s.moeda, s.precos[: dia + 1])
@@ -37,8 +37,8 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int, fim: int) 
                     carteira.comprar(s.moeda, precos[s.moeda], resultado["score"])
         curva.append(carteira.valor_total(precos))
 
-    # Win rate: calcula a partir das vendas com o preço médio registrado
-    # nos trades de compra. Se não houver venda, fica 0.
+    # Win rate: calculated from sales against the average price recorded
+    # on the buy trades. If there is no sale, it stays 0.
     retornos_trades = _retornos_de_vendas(carteira)
     precos_finais = {s.moeda: s.precos[fim - 1] for s in series}
     valor_final = carteira.valor_total(precos_finais)
@@ -62,7 +62,7 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int, fim: int) 
 
 
 def _retornos_de_vendas(carteira: Carteira) -> list[float]:
-    """Retorno de cada venda vs. a última compra da mesma moeda."""
+    """Return of each sale vs. the last buy of the same coin."""
     retornos: list[float] = []
     ultima_compra: dict[str, float] = {}
     for trade in carteira.trades:
@@ -76,7 +76,7 @@ def _retornos_de_vendas(carteira: Carteira) -> list[float]:
 
 
 def rodar_backtest(series: list[SeriePrecos], config: Config | None = None) -> dict:
-    """Backtest completo no histórico. Mantém a interface da v0.1."""
+    """Full backtest on the history. Keeps the v0.1 interface."""
     config = config or Config()
     dias = min(len(s.precos) for s in series)
     return _executar(series, config, inicio=31, fim=dias)
@@ -87,8 +87,8 @@ def rodar_walk_forward(
     config: Config | None = None,
     treino_pct: float = 0.7,
 ) -> dict:
-    """Treino/teste cronológico. O teste começa onde o treino termina,
-    usando só dados até aquele dia para pontuar (sem olhar o futuro)."""
+    """Chronological train/test. The test starts where the train ends,
+    using only data up to that day to score (no peeking at the future)."""
     config = config or Config()
     dias = min(len(s.precos) for s in series)
     corte = max(32, round(dias * treino_pct))
@@ -101,6 +101,6 @@ def rodar_walk_forward(
         "treino": treino,
         "teste": teste,
         "diferenca_retorno_pct": diferenca,
-        # Se o teste for muito pior que o treino, desconfie de overfitting.
+        # If the test is much worse than the train, suspect overfitting.
         "aviso_overfitting": teste["retorno_pct"] < treino["retorno_pct"] - 10,
     }

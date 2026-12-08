@@ -1,11 +1,11 @@
-"""Dados de pares em exchanges descentralizadas (DEX), via DexScreener.
+"""Data for pairs on decentralized exchanges (DEX), via DexScreener.
 
-API pública e gratuita, sem chave: https://api.dexscreener.com
-- Busca:  /latest/dex/search?q=<texto>
-- Token:  /latest/dex/tokens/<endereco>
+Free public API, no key: https://api.dexscreener.com
+- Search:  /latest/dex/search?q=<text>
+- Token:  /latest/dex/tokens/<address>
 
-Só leitura de dados públicos. Nunca conecta carteira, nunca assina
-transação, nunca pede chave. Se a rede falhar, retorna lista vazia.
+Read-only access to public data. Never connects a wallet, never signs
+a transaction, never asks for a key. If the network fails, it returns an empty list.
 """
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ TIMEOUT_SEGUNDOS = 10
 
 @dataclass
 class ParDEX:
-    """Um par negociado numa DEX (ex.: SOL/USDC na Raydium)."""
+    """A pair traded on a DEX (e.g. SOL/USDC on Raydium)."""
     chain: str = ""
     dex: str = ""
-    par: str = ""  # ex.: "SOL/USDC"
+    par: str = ""  # e.g. "SOL/USDC"
     endereco_par: str = ""
     endereco_token: str = ""
     preco_usd: float = 0.0
@@ -52,7 +52,7 @@ class ParDEX:
 
 
 def _idade_dias(pair_created_at_ms) -> float | None:
-    """Converte o timestamp (ms) de criação do par em idade, em dias."""
+    """Converts the pair's creation timestamp (ms) into age, in days."""
     if not pair_created_at_ms:
         return None
     try:
@@ -85,7 +85,7 @@ def _par_de_json(item: dict) -> ParDEX:
 
 
 def _buscar(url: str, limite: int) -> list[ParDEX]:
-    """GET com timeout; qualquer erro de rede retorna lista vazia."""
+    """GET with timeout; any network error returns an empty list."""
     try:
         import requests
     except ImportError:
@@ -100,14 +100,14 @@ def _buscar(url: str, limite: int) -> list[ParDEX]:
 
 
 def buscar_pares_por_busca(consulta: str, limite: int = 5) -> list[ParDEX]:
-    """Busca pares por nome, símbolo ou endereço. Ex.: 'SOL', 'PEPE'."""
+    """Searches pairs by name, symbol or address. E.g. 'SOL', 'PEPE'."""
     if not consulta or not consulta.strip():
         return []
     return _buscar(f"{BASE_URL}/search?q={consulta.strip()}", limite)
 
 
 def buscar_pares_por_token(endereco: str, limite: int = 5) -> list[ParDEX]:
-    """Busca pares de um endereço de token. Ex.: endereço do token na Solana."""
+    """Searches pairs for a token address. E.g. the token's address on Solana."""
     if not endereco or not endereco.strip():
         return []
     return _buscar(f"{BASE_URL}/tokens/{endereco.strip()}", limite)

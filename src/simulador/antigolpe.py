@@ -1,19 +1,19 @@
-"""Filtro anti-golpe para pares de DEX.
+"""Anti-scam filter for DEX pairs.
 
-Regras explícitas e testáveis. O filtro NÃO diz que um token é seguro:
-um token pode passar em todos os filtros e mesmo assim ser um golpe.
-"aprovado" significa apenas "passou nos filtros abaixo".
+Explicit and testable rules. The filter does NOT say a token is safe:
+a token can pass every filter and still be a scam.
+"approved" only means "passed the filters below".
 
-Reprovações (qualquer uma reprova):
-- liquidez abaixo do mínimo (padrão: US$ 10.000)
-- volume em 24h abaixo do mínimo (padrão: US$ 1.000)
-- par muito novo (padrão: menos de 1 dia)
-- variação absurda em 24h (padrão: mais de 500% para cima ou para baixo)
+Rejections (any one rejects):
+- liquidity below the minimum (default: US$ 10,000)
+- 24h volume below the minimum (default: US$ 1,000)
+- pair too new (default: less than 1 day)
+- absurd 24h change (default: more than 500% up or down)
 
-Alertas (não reprovam sozinhos, mas devem ser mostrados):
-- liquidez, volume ou idade desconhecidos
-- market cap muito baixo em relação ao FDV
-- poucas transações em 24h
+Warnings (do not reject on their own, but must be shown):
+- unknown liquidity, volume or age
+- market cap far below FDV
+- few transactions in 24h
 """
 from __future__ import annotations
 
@@ -32,18 +32,18 @@ class RegrasAntiGolpe:
 
 
 def _campo(par, nome: str):
-    """Lê um campo de um ParDEX ou de um dicionário, com o mesmo nome."""
+    """Reads a field from a ParDEX or a dictionary, by the same name."""
     if isinstance(par, dict):
         return par.get(nome)
     return getattr(par, nome, None)
 
 
 def avaliar_risco(par, regras: RegrasAntiGolpe | None = None) -> dict:
-    """Avalia um par. Retorna aprovado, motivos e nível de risco.
+    """Evaluates a pair. Returns approved, reasons and risk level.
 
-    Exemplo:
+    Example:
         avaliar_risco({"liquidez_usd": 500, "volume_24h": 0, ...})
-        # {"aprovado": False, "motivos_reprovacao": ["liquidez ..."], ...}
+        # {"aprovado": False, "motivos_reprovacao": ["liquidity ..."], ...}
     """
     regras = regras or RegrasAntiGolpe()
     liquidez = _campo(par, "liquidez_usd")
@@ -58,50 +58,50 @@ def avaliar_risco(par, regras: RegrasAntiGolpe | None = None) -> dict:
     alertas: list[str] = []
 
     if liquidez is None:
-        alertas.append("liquidez desconhecida — não dá para avaliar o risco")
+        alertas.append("unknown liquidity — cannot assess the risk")
     elif liquidez < regras.liquidez_minima_usd:
         motivos.append(
-            f"liquidez baixa: US$ {liquidez:,.0f} "
-            f"(mínimo US$ {regras.liquidez_minima_usd:,.0f})"
+            f"low liquidity: US$ {liquidez:,.0f} "
+            f"(minimum US$ {regras.liquidez_minima_usd:,.0f})"
         )
 
     if volume is None:
-        alertas.append("volume em 24h desconhecido")
+        alertas.append("24h volume unknown")
     elif volume < regras.volume_minimo_24h_usd:
         motivos.append(
-            f"volume baixo em 24h: US$ {volume:,.0f} "
-            f"(mínimo US$ {regras.volume_minimo_24h_usd:,.0f})"
+            f"low 24h volume: US$ {volume:,.0f} "
+            f"(minimum US$ {regras.volume_minimo_24h_usd:,.0f})"
         )
 
     if idade is None:
-        alertas.append("idade do par desconhecida — par pode ser muito novo")
+        alertas.append("unknown pair age — pair may be very new")
     elif idade < regras.idade_minima_dias:
         motivos.append(
-            f"par muito novo: {idade} dia(s) "
-            f"(mínimo {regras.idade_minima_dias} dia(s))"
+            f"pair too new: {idade} day(s) "
+            f"(minimum {regras.idade_minima_dias} day(s))"
         )
 
     if variacao is not None and abs(variacao) > regras.variacao_maxima_24h_pct:
-        motivos.append(f"variação absurda em 24h: {variacao:.0f}% (limite ±{regras.variacao_maxima_24h_pct:.0f}%)")
+        motivos.append(f"absurd 24h change: {variacao:.0f}% (limit ±{regras.variacao_maxima_24h_pct:.0f}%)")
 
     if market_cap and fdv and fdv > 0 and market_cap / fdv < 0.1:
-        alertas.append("market cap muito menor que o FDV — muita oferta ainda por entrar")
+        alertas.append("market cap much lower than FDV — a lot of supply still to enter")
 
     if tx is not None and tx < regras.tx_minimas_24h:
-        alertas.append(f"poucas transações em 24h: {tx} (mínimo esperado {regras.tx_minimas_24h})")
+        alertas.append(f"few transactions in 24h: {tx} (expected minimum {regras.tx_minimas_24h})")
 
     aprovado = not motivos
     if motivos:
-        nivel = "alto"
+        nivel = "high"
     elif alertas:
-        nivel = "médio"
+        nivel = "medium"
     else:
-        nivel = "baixo"
+        nivel = "low"
 
     return {
         "aprovado": aprovado,
         "risco": nivel,
         "motivos_reprovacao": motivos,
         "alertas": alertas,
-        "aviso": "Passar nos filtros NÃO significa que o token é seguro.",
+        "aviso": "Passing the filters does NOT mean the token is safe.",
     }

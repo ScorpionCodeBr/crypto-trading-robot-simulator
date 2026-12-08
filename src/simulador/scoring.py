@@ -1,18 +1,18 @@
-"""Pontuação de cada moeda, de 0 a 100 — versão 2.
+"""Score for each coin, from 0 to 100 — version 2.
 
-Pesos (documentados também em STRATEGY.md):
-- Tendência: 25 pts — preço atual vs. média dos últimos 30 dias.
-- Momentum: 25 pts — variação nos últimos 7 dias, limitada a ±20%
-  para não premiar pump absurdo.
-- Volume: 15 pts — volume em 24h (quando informado). Sem volume,
-  vale 7,5 (neutro), para não punir moedas sem dado de volume.
-- Volatilidade: 20 pts — menos volatilidade = mais pontos.
-- Estabilidade: 15 pts — menos quedas bruscas nos últimos 30 dias.
-- Liquidez: ajuste de -10 a +5 pts (quando informada). Liquidez
-  abaixo de US$ 10.000 tira 10 pontos — token ilíquido é arriscado.
+Weights (also documented in STRATEGY.md):
+- Trend: 25 pts — current price vs. the average of the last 30 days.
+- Momentum: 25 pts — change over the last 7 days, capped at ±20%
+  so as not to reward an absurd pump.
+- Volume: 15 pts — 24h volume (when provided). Without volume,
+  it is worth 7.5 (neutral), so as not to punish coins with no volume data.
+- Volatility: 20 pts — less volatility = more points.
+- Stability: 15 pts — fewer sharp drops in the last 30 days.
+- Liquidity: adjustment of -10 to +5 pts (when provided). Liquidity
+  below US$ 10,000 takes 10 points off — an illiquid token is risky.
 
-Isto NÃO prevê o futuro. É só um jeito de ordenar candidatas e discutir
-a regra em público. Um score alto no passado não garante lucro.
+This does NOT predict the future. It is just a way to rank candidates and discuss
+the rule in public. A high score in the past does not guarantee profit.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import statistics
 
 from .data import SeriePrecos
 
-# Pesos em pontos (somam 100, sem contar o ajuste de liquidez).
+# Weights in points (they add up to 100, not counting the liquidity adjustment).
 PESOS = {
     "tendencia": 25.0,
     "momentum": 25.0,
@@ -39,7 +39,7 @@ def _retorno(precos: list[float], dias: int) -> float:
 
 def _pontos_volume(volume_24h: float | None) -> float:
     if volume_24h is None:
-        return PESOS["volume"] / 2  # neutro
+        return PESOS["volume"] / 2  # neutral
     if volume_24h >= 1_000_000:
         return 15.0
     if volume_24h >= 100_000:
@@ -70,10 +70,10 @@ def pontuar(
 ) -> dict:
     precos = serie.precos
     if len(precos) < 31:
-        return {"moeda": serie.moeda, "score": 0.0, "motivo": "poucos dados (<31 dias)"}
+        return {"moeda": serie.moeda, "score": 0.0, "motivo": "too little data (<31 days)"}
 
     media30 = statistics.mean(precos[-30:])
-    tendencia = (precos[-1] - media30) / media30  # >0 = acima da média
+    tendencia = (precos[-1] - media30) / media30  # >0 = above the average
     momentum7 = _retorno(precos, 7)
     retornos = [(precos[i] - precos[i - 1]) / precos[i - 1] for i in range(1, len(precos))]
     vol = statistics.pstdev(retornos) if retornos else 0.0

@@ -1,11 +1,11 @@
-"""Autoavaliação do agente — um relatório para si mesmo.
+"""Agent self-assessment — a report to itself.
 
-A cada ciclo, o agente escreve `state/autoavaliacao.md` com os números
-atuais e uma leitura honesta da tese: o que acertou, o que errou e qual
-hipótese falhou. É o relatório que o agente lê para entender a si mesmo,
-não um relatório para o usuário investir.
+Each cycle, the agent writes `state/autoavaliacao.md` with the current
+numbers and an honest reading of the thesis: what it got right, what it
+got wrong and which hypothesis failed. It is the report the agent reads
+to understand itself, not a report for the user to invest by.
 
-Tudo com dinheiro fictício. Não é recomendação de investimento.
+All with fictitious money. Not investment advice.
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 TESE = (
-    "Moedas em tendência de alta, com momentum positivo, volume relevante "
-    "e volatilidade controlada tendem a continuar subindo no curto prazo, "
-    "o suficiente para pagar as taxas (0,8% + US$ 2 por trade)."
+    "Coins in an uptrend, with positive momentum, relevant volume "
+    "and controlled volatility tend to keep rising in the short term, "
+    "enough to pay the fees (0.8% + US$ 2 per trade)."
 )
 
 
@@ -53,57 +53,57 @@ def gerar_autoavaliacao(
     acertos: list[str] = []
     erros: list[str] = []
     if not compras and not vendas:
-        acertos.append("O agente ficou parado sem sinal forte — não comprou por comprar.")
+        acertos.append("The agent stayed idle with no strong signal — it did not buy just to buy.")
     if compras:
-        acertos.append(f"{len(compras)} compra(s) só com score >= 75 e ganho esperado cobrindo as taxas.")
+        acertos.append(f"{len(compras)} buy(s) only with score >= 75 and expected gain covering the fees.")
     if vendas:
-        erros.append(f"{len(vendas)} venda(s) — cada venda é uma tese que quebrou (score < 50 ou stop). Ver os motivos no histórico.")
+        erros.append(f"{len(vendas)} sell(s) — each sale is a thesis that broke (score < 50 or stop). See the reasons in the history.")
     if retorno < 0:
-        erros.append(f"Retorno negativo até agora: {retorno}%. A tese ainda não está se pagando; o backtest real de 90 dias também perdeu 48,35%.")
+        erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.")
     else:
-        acertos.append(f"Retorno até agora: {retorno}%.")
+        acertos.append(f"Return so far: {retorno}%.")
     if taxas > 0 and not compras and not vendas:
-        erros.append("Taxas foram pagas sem nenhum trade fechado — verificar.")
+        erros.append("Fees were paid with no trade closed — check this.")
     if caixa < capital_inicial * 0.20:
-        erros.append("ERRO GRAVE: caixa em USDC abaixo da reserva mínima de 20%.")
+        erros.append("CRITICAL ERROR: USDC cash below the 20% minimum reserve.")
     else:
-        acertos.append(f"Reserva em USDC preservada: US$ {caixa:,.2f} em caixa (mínimo 20% do capital).")
+        acertos.append(f"USDC reserve preserved: US$ {caixa:,.2f} in cash (minimum 20% of capital).")
     if not acertos:
-        acertos.append("Nada a comemorar neste ciclo.")
+        acertos.append("Nothing to celebrate this cycle.")
     if not erros:
-        erros.append("Nenhum erro visível nos números deste ciclo — o que não prova que a tese está certa.")
+        erros.append("No visible error in this cycle's numbers — which does not prove the thesis is right.")
 
-    texto = f"""# Autoavaliação do agente — relatório para si mesmo
+    texto = f"""# Agent self-assessment — a report to itself
 
-Atualizado em: {datetime.now(timezone.utc).isoformat()}
-Dinheiro fictício. Não é recomendação de investimento.
+Updated at: {datetime.now(timezone.utc).isoformat()}
+Fictitious money. Not investment advice.
 
-## A tese que estou testando
+## The thesis I am testing
 
 {TESE}
 
-## Números até agora
+## Numbers so far
 
-- Ciclos registrados: {len(evolucao)}
-- Decisões: {len(historico)} (compras: {len(compras)}, vendas: {len(vendas)}, parado: {len(parado)})
-- Capital inicial: US$ {capital_inicial:,.2f} | Valor total: US$ {valor_final:,.2f}
-- Retorno: {retorno}% | Ganho/perda: US$ {valor_final - capital_inicial:,.2f}
-- Taxas acumuladas (fictícias): US$ {taxas:,.2f}
-- Caixa em USDC: US$ {caixa:,.2f}
+- Cycles recorded: {len(evolucao)}
+- Decisions: {len(historico)} (buys: {len(compras)}, sells: {len(vendas)}, idle: {len(parado)})
+- Initial capital: US$ {capital_inicial:,.2f} | Total value: US$ {valor_final:,.2f}
+- Return: {retorno}% | Gain/loss: US$ {valor_final - capital_inicial:,.2f}
+- Accumulated fees (fictitious): US$ {taxas:,.2f}
+- Cash in USDC: US$ {caixa:,.2f}
 
-## Acertos
+## Wins
 
 {chr(10).join(f"- {a}" for a in acertos)}
 
-## Erros
+## Mistakes
 
 {chr(10).join(f"- {e}" for e in erros)}
 
-## Lição deste ciclo
+## Lesson from this cycle
 
-- Se o retorno está negativo e as vendas são por stop, a hipótese H2 (momentum prevê ganho) pode estar falhando neste mercado.
-- Se estou parado há muitos ciclos, o corte de score 75 pode estar alto demais — ou o mercado está fraco e ficar em USDC é o acerto.
-- A tese completa, com hipóteses e erros históricos, está em RELATORIO_TESE.md. Este arquivo é só o retrato do momento.
+- If the return is negative and the sales are by stop, hypothesis H2 (momentum predicts gains) may be failing in this market.
+- If I have been idle for many cycles, the score cutoff of 75 may be too high — or the market is weak and staying in USDC is the right call.
+- The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
 """
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)

@@ -1,32 +1,32 @@
-"""Agente 24/7 do simulador — paper trading, sem dinheiro real.
+"""The simulator's 24/7 agent — paper trading, no real money.
 
-O agente roda em ciclo, de tempos em tempos (na nuvem, a cada 1 hora
-via GitHub Actions, grátis). Em cada ciclo ele:
+The agent runs in cycles, from time to time (in the cloud, every 1 hour
+via GitHub Actions, free). In each cycle it:
 
-1. Busca preços reais (Binance, sem chave; CoinGecko de reserva).
-2. Pontua cada moeda (score 0-100).
-3. Só compra se o score for alto E o ganho esperado superar as taxas.
-4. Vende se o score despencar ou se bater o stop.
-5. Guarda tudo em `state/estado.json` e `state/historico.csv`, para
-   acompanhar o que ele fez e por quê.
+1. Fetches real prices (Binance, no key; CoinGecko as fallback).
+2. Scores each coin (score 0-100).
+3. Only buys if the score is high AND the expected gain beats the fees.
+4. Sells if the score plummets or the stop triggers.
+5. Saves everything in `state/estado.json` and `state/historico.csv`, so
+   you can follow what it did and why.
 
-Taxas da Binance (as mesmas que o robô real vai pagar — PLANO_FUTURO.md
-seção 4). O simulador usa exatamente estas taxas, para o desempenho
-dele prever o do robô:
-- Long (spot): taker 0,1% (taxa padrão Binance spot, sem desconto BNB).
-- Short (futuros USDT): taker 0,05% (taxa padrão Binance futures).
-- Slippage: 0,05% de provisão conservadora por trade.
-- Gás: US$ 0 — na Binance não existe gás por trade (só existia na DEX).
-Ou seja, cada compra custa ~0,15% e cada short ~0,10%. Se o ganho
-esperado não cobrir isso (e o mínimo de 2%), o agente NÃO opera — fica
-parado, e isso também fica registrado no histórico.
+Binance fees (the same ones the real robot will pay — PLANO_FUTURO.md
+section 4). The simulator uses exactly these fees, so its performance
+predicts the robot's:
+- Long (spot): taker 0.1% (standard Binance spot fee, no BNB discount).
+- Short (USDT futures): taker 0.05% (standard Binance futures fee).
+- Slippage: 0.05% conservative provision per trade.
+- Gas: US$ 0 — on Binance there is no gas per trade (it only existed on the DEX).
+In other words, each buy costs ~0.15% and each short ~0.10%. If the
+expected gain does not cover that (and the 2% minimum), the agent does
+NOT trade — it stays idle, and that is also recorded in the history.
 
-O que ainda NÃO está modelado (limitação conhecida, registrada em
-RELATORIO_TESE.md): a taxa de funding do short em futuros, que é paga
-a cada 8h e varia com o mercado. Ela será buscada na API pública da
-Binance e somada ao custo do short.
+What is still NOT modelled (known limitation, recorded in
+RELATORIO_TESE.md): the funding rate of the short in futures, which is paid
+every 8h and varies with the market. It will be fetched from Binance's
+public API and added to the short's cost.
 
-Isto NÃO é consultoria financeira e NÃO promete lucro. É um laboratório.
+This is NOT financial advice and does NOT promise profit. It is a laboratory.
 """
 from __future__ import annotations
 
@@ -40,19 +40,19 @@ from .data import SeriePrecos
 from .portfolio import Carteira
 from .scoring import pontuar
 
-# Regras do agente (visíveis e mudáveis aqui, não escondidas).
-SCORE_COMPRA = 75.0       # só compra com score >= 75
-SCORE_VENDA = 50.0        # vende se o score cair abaixo de 50
-# Teses paralelas (sleeves): o mesmo ciclo roda várias teses ao mesmo
-# tempo, cada uma com sua carteira virtual própria (US$ 10.000), para
-# comparar na prática qual é melhor — em vez de apostar numa só.
-# "controle" é a tese atual, que já roda. As outras nasceram da
-# comparação de backtest de 2026-12-06 (90 dias reais): o filtro de
-# regime e a guarda de movimento esticado foram inertes no backtest
-# (resultado idêntico ao controle), por isso NÃO viraram sleeves.
-# "take_profit" foi o único trade-off real (menos retorno, menos
-# drawdown, mais acerto); "reversao" foi refutada no backtest (-9,58%),
-# mas roda ao vivo para confirmar ou refutar de vez.
+# Agent rules (visible and changeable here, not hidden).
+SCORE_COMPRA = 75.0       # only buys with score >= 75
+SCORE_VENDA = 50.0        # sells if the score falls below 50
+# Parallel theses (sleeves): the same cycle runs several theses at the
+# same time, each with its own virtual wallet (US$ 10,000), to
+# compare in practice which is best — instead of betting on just one.
+# "controle" is the current thesis, already running. The others came
+# from the 2026-12-06 backtest comparison (90 real days): the regime
+# filter and the stretched-move guard were inert in the backtest
+# (result identical to the control), so they did NOT become sleeves.
+# "take_profit" was the only real trade-off (less return, less
+# drawdown, more accuracy); "reversao" was refuted in the backtest (-9.58%),
+# but runs live to confirm or refute it for good.
 VARIANTES = {
     "controle": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                  "take_profit_pct": 0.10, "permitir_short": True},
@@ -60,39 +60,39 @@ VARIANTES = {
                     "take_profit_pct": 0.10, "permitir_short": True},
     "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
                  "take_profit_pct": 0.0, "permitir_short": False},
-    # Novas teses (06/12/2026, pedido do dono: mais 2 sleeves com o que
-    # já aprendemos). "entrada_antecipada" testa a crítica principal à
-    # tese atual — entrar tarde: compra com score >= 65 em vez de 75.
-    # "so_long" isola a pergunta "os shorts ajudam ou atrapalham?":
-    # mesmas regras do controle, mas sem nunca abrir short.
+    # New theses (06/12/2026, owner's request: 2 more sleeves with what
+    # we have learned). "entrada_antecipada" tests the main criticism of
+    # the current thesis — entering late: buys with score >= 65 instead of 75.
+    # "so_long" isolates the question "do shorts help or hurt?":
+    # same rules as the control, but never opening a short.
     "entrada_antecipada": {"score_compra": 65.0, "score_venda": 45.0, "inverter": False,
                            "take_profit_pct": 0.0, "permitir_short": True},
     "so_long": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                 "take_profit_pct": 0.0, "permitir_short": False},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long"]
-# Taxas da Binance (iguais às do robô real — ver config.py):
-TAXA_SPOT_PCT = 0.001     # 0,1% — long (spot, taker padrão)
-TAXA_FUTURES_PCT = 0.0005  # 0,05% — short (futuros USDT, taker padrão)
-SLIPPAGE_PCT = 0.0005     # 0,05% — provisão conservadora por trade
-GAS_USD = 0.0             # sem gás na Binance
-GANHO_MINIMO_PCT = 0.02   # ganho esperado mínimo: 2% (tem que cobrir as taxas)
+# Binance fees (same as the real robot — see config.py):
+TAXA_SPOT_PCT = 0.001     # 0.1% — long (spot, standard taker)
+TAXA_FUTURES_PCT = 0.0005  # 0.05% — short (USDT futures, standard taker)
+SLIPPAGE_PCT = 0.0005     # 0.05% — conservative provision per trade
+GAS_USD = 0.0             # no gas on Binance
+GANHO_MINIMO_PCT = 0.02   # minimum expected gain: 2% (must cover the fees)
 
 
 def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
                     horas: float = 1.0) -> list[dict]:
-    """Aplica o funding dos shorts abertos neste ciclo.
+    """Applies funding to the open shorts this cycle.
 
-    Funding é a taxa periódica dos futuros da Binance, cobrada a cada
-    8h sobre o valor da posição: funding = valor × rate × (horas / 8).
-    Rate positiva: o short RECEBE (long paga short) — o caixa aumenta.
-    Rate negativa: o short PAGA — o caixa diminui.
-    Um short pode ficar aberto por tempo indeterminado, e o funding
-    também: ele é cobrado/recebido para sempre, a cada 8h, enquanto
-    a posição existir. Por isso ele entra no caixa a cada ciclo, em
-    vez de só no fechamento. `horas` é o tempo desde o ciclo anterior
-    (1h, o intervalo do agente).
-    Devolve uma decisão por short (acao="funding") para o histórico.
+    Funding is Binance futures' periodic fee, charged every
+    8h on the position value: funding = value × rate × (hours / 8).
+    Positive rate: the short RECEIVES (long pays short) — the cash increases.
+    Negative rate: the short PAYS — the cash decreases.
+    A short can stay open indefinitely, and funding
+    too: it is charged/received forever, every 8h, while
+    the position exists. That is why it enters the cash every cycle, instead
+    of only at closing. `horas` is the time since the previous cycle
+    (1h, the agent's interval).
+    Returns one decision per short (acao="funding") for the history.
     """
     decisoes: list[dict] = []
     for moeda, pos in carteira.posicoes.items():
@@ -107,28 +107,28 @@ def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
         carteira.caixa_usd += funding
         carteira.funding_acumulado_usd = round(
             carteira.funding_acumulado_usd + funding, 4)
-        sentido = "recebido" if funding >= 0 else "pago"
+        sentido = "received" if funding >= 0 else "paid"
         decisoes.append({
             "quando": "", "moeda": moeda, "acao": "funding",
             "preco": preco, "score": 0.0,
-            "motivo": (f"funding de short {sentido}: rate {rate:.4%} por 8h, "
-                       f"US$ {funding:+.4f} em {horas}h"),
+            "motivo": (f"short funding {sentido}: rate {rate:.4%} per 8h, "
+                       f"US$ {funding:+.4f} over {horas}h"),
             "taxas_usd": 0.0, "valor_usd": funding})
     return decisoes
 
 
 def custo_total_trade(valor_usd: float, tipo: str = "long") -> float:
-    """Custo total de um trade, com as taxas da Binance: taxa + slippage.
+    """Total cost of a trade, with Binance fees: fee + slippage.
 
-    tipo "long" (spot): 0,1% + 0,05% = 0,15%. tipo "short" (futuros):
-    0,05% + 0,05% = 0,10%. Sem gás.
+    type "long" (spot): 0.1% + 0.05% = 0.15%. type "short" (futures):
+    0.05% + 0.05% = 0.10%. No gas.
     """
     taxa = TAXA_SPOT_PCT if tipo == "long" else TAXA_FUTURES_PCT
     return round(valor_usd * (taxa + SLIPPAGE_PCT) + GAS_USD, 2)
 
 
 def ganho_esperado_pct(score: dict) -> float:
-    """Ganho esperado (estimativa simples, não é previsão): momentum de 7 dias."""
+    """Expected gain (simple estimate, not a forecast): 7-day momentum."""
     return score.get("momentum_7d_pct", 0.0) / 100.0
 
 
@@ -156,10 +156,10 @@ def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
                        precos: dict, capital_inicial: float,
                        taxas_acumuladas: float,
                        trades_total: int | None = None) -> dict:
-    """Snapshot econômico de cada ciclo: caixa, valor total, retorno e taxas.
+    """Economic snapshot of each cycle: cash, total value, return and fees.
 
-    É este arquivo (`state/evolucao.csv`) que permite analisar perdas e
-    ganhos ao longo do tempo e emitir relatórios financeiros depois.
+    This file (`state/evolucao.csv`) is what lets you analyze gains and
+    losses over time and issue financial reports later.
     """
     valor_total = carteira.valor_total(precos)
     retorno_pct = round((valor_total - capital_inicial) / capital_inicial * 100, 2)
@@ -173,10 +173,10 @@ def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
         "taxas_acumuladas_usd": round(taxas_acumuladas, 2),
         "funding_acumulado_usd": round(carteira.funding_acumulado_usd, 4),
     }
-    # Migração de esquema: o evolucao.csv antigo não tem a coluna
-    # funding_acumulado_usd. Se ela falta no cabeçalho, reescreve o
-    # arquivo com a coluna nova (0.0 nas linhas antigas) antes de
-    # acrescentar a linha atual — sem apagar o histórico.
+    # Schema migration: the old evolucao.csv lacks the
+    # funding_acumulado_usd column. If it is missing from the header, rewrite
+    # the file with the new column (0.0 on old rows) before
+    # appending the current row — without erasing the history.
     if caminho.exists():
         linhas_antigas = caminho.read_text(encoding="utf-8").splitlines()
         if linhas_antigas and "funding_acumulado_usd" not in linhas_antigas[0]:
@@ -210,15 +210,15 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
                 funding_rates: dict | None = None,
                 variante: str = "controle") -> list[dict]:
-    """Um ciclo do agente: decide compras/vendas e devolve as decisões.
+    """One agent cycle: decides buys/sells and returns the decisions.
 
-    `funding_rates`: {moeda: rate por 8h} da Binance (ou None para
-    pular o funding neste ciclo). O funding é aplicado aos shorts
-    abertos antes das decisões de compra/venda.
+    `funding_rates`: {coin: rate per 8h} from Binance (or None to
+    skip funding this cycle). Funding is applied to open shorts
+    before the buy/sell decisions.
 
-    `variante` escolhe a tese em VARIANTES; "controle" é a tese atual.
-    Cada variante tem sua própria carteira virtual (o chamador carrega
-    e salva o estado certo); o código é o mesmo, só mudam as regras.
+    `variante` picks the thesis in VARIANTES; "controle" is the current thesis.
+    Each variant has its own virtual wallet (the caller loads
+    and saves the right state); the code is the same, only the rules change.
     """
     params = VARIANTES.get(variante, VARIANTES["controle"])
     sc_compra = params["score_compra"]
@@ -242,7 +242,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         if preco is None or score["score"] == 0.0:
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                              "preco": preco or 0.0, "score": score["score"],
-                             "motivo": "poucos dados para pontuar (<31 dias)",
+                             "motivo": "too little data to score (<31 days)",
                              "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
         valor_trade = config.capital_inicial * config.max_por_moeda_pct
@@ -250,8 +250,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         ganho_esp = ganho_esperado_pct(score)
 
         if take_profit_pct > 0 and moeda in carteira.posicoes:
-            # Take-profit: realiza o ganho em vez de esperar o score
-            # virar ou o stop bater (long +10%, short -10% no preço).
+            # Take-profit: locks in the gain instead of waiting for the score
+            # to turn or the stop to trigger (long +10%, short -10% on price).
             pos_tp = carteira.posicoes[moeda]
             if pos_tp["qtd"] > 0 and (preco - pos_tp["preco_medio"]) / pos_tp["preco_medio"] >= take_profit_pct:
                 valor = round(pos_tp["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
@@ -259,7 +259,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 del carteira.posicoes[moeda]
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"take-profit: ganho de {take_profit_pct:.0%} no long",
+                                 "motivo": f"take-profit: gain of {take_profit_pct:.0%} on the long",
                                  "taxas_usd": custo, "valor_usd": valor})
                 continue
             if pos_tp["qtd"] < 0 and (pos_tp["preco_medio"] - preco) / pos_tp["preco_medio"] >= take_profit_pct:
@@ -267,24 +267,24 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 lucro = carteira.fechar_short(moeda, preco)
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"take-profit: ganho de {take_profit_pct:.0%} no short, lucro/prejuízo US$ {lucro}",
+                                 "motivo": f"take-profit: gain of {take_profit_pct:.0%} on the short, profit/loss US$ {lucro}",
                                  "taxas_usd": custo_fechamento, "valor_usd": round(abs(lucro), 2)})
                 continue
 
         if moeda in carteira.posicoes and carteira.posicoes[moeda]["qtd"] < 0:
-            # Posição short aberta: fecha (recompra) se o score voltar a subir.
+            # Open short position: closes (buys back) if the score rises again.
             if score["score"] >= sc_venda:
                 custo_fechamento = custo_total_trade(
                     abs(carteira.posicoes[moeda]["qtd"]) * preco, "short")
                 lucro = carteira.fechar_short(moeda, preco)
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"fechamento de short: score subiu para {score['score']}, lucro/prejuízo US$ {lucro}",
+                                 "motivo": f"short closed: score rose to {score['score']}, profit/loss US$ {lucro}",
                                  "taxas_usd": custo_fechamento, "valor_usd": round(abs(lucro), 2)})
             else:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": "short aberto, aguardando queda",
+                                 "motivo": "short open, waiting for a drop",
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
 
@@ -294,8 +294,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             valor = round(pos["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
             carteira.caixa_usd += max(valor, 0.0)
             del carteira.posicoes[moeda]
-            motivo_venda = (f"score caiu para {score['score']} (< {sc_venda})" if not inverter
-                            else f"score subiu para {score['score']} (>= {sc_venda}, reversão)")
+            motivo_venda = (f"score fell to {score['score']} (< {sc_venda})" if not inverter
+                            else f"score rose to {score['score']} (>= {sc_venda}, reversal)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                              "preco": preco, "score": score["score"],
                              "motivo": motivo_venda,
@@ -305,32 +305,32 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         if (permitir_short and moeda not in carteira.posicoes and moeda in config.short_moedas
                 and score["score"] <= config.score_maximo_short
                 and score.get("momentum_7d_pct", 0) < -5.0):
-            # Short: aposta na queda, sem alavancagem, 8% do capital.
+            # Short: bet on a drop, no leverage, 8% of capital.
             valor_short = config.capital_inicial * config.short_pct
             custo_short = custo_total_trade(valor_short, "short")
             if carteira.abrir_short(moeda, preco, score["score"]):
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "short",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"short aberto: score {score['score']} <= {config.score_maximo_short}, aposta na queda sem alavancagem",
+                                 "motivo": f"short opened: score {score['score']} <= {config.score_maximo_short}, betting on a drop with no leverage",
                                  "taxas_usd": custo_short, "valor_usd": round(valor_short, 2)})
                 continue
 
         compra = score["score"] >= sc_compra if not inverter else score["score"] <= sc_compra
         if moeda not in carteira.posicoes and compra:
-            # Reserva em stablecoin: nunca deixar o caixa (USDC) abaixo
-            # da reserva mínima do valor total da carteira.
+            # Stablecoin reserve: never let the cash (USDC) fall below
+            # the minimum reserve of the wallet's total value.
             valor_total_atual = carteira.valor_total(precos)
             caixa_minimo = valor_total_atual * config.reserva_minima_stablecoin_pct
             if carteira.caixa_usd - valor_trade < caixa_minimo:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"compra pausada para preservar a reserva em stablecoin ({config.stablecoin.upper()}): caixa ficaria abaixo de {config.reserva_minima_stablecoin_pct:.0%} do total",
+                                 "motivo": f"buy paused to preserve the stablecoin reserve ({config.stablecoin.upper()}): cash would fall below {config.reserva_minima_stablecoin_pct:.0%} of the total",
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
             if not inverter and ganho_esp < GANHO_MINIMO_PCT:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"score alto, mas ganho esperado {ganho_esp:.1%} < mínimo {GANHO_MINIMO_PCT:.0%}",
+                                 "motivo": f"high score, but expected gain {ganho_esp:.1%} < minimum {GANHO_MINIMO_PCT:.0%}",
                                  "taxas_usd": custo, "valor_usd": 0.0})
                 continue
             if len(carteira.posicoes) >= config.max_moedas:
@@ -341,8 +341,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             qtd = (valor - custo) / preco
             carteira.caixa_usd -= valor
             carteira.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco}
-            motivo_compra = (f"score {score['score']} >= {sc_compra}, ganho esperado {ganho_esp:.1%} cobre taxas de US$ {custo}"
-                             if not inverter else f"reversão: score {score['score']} <= {sc_compra} (sobrevendido)")
+            motivo_compra = (f"score {score['score']} >= {sc_compra}, expected gain {ganho_esp:.1%} covers fees of US$ {custo}"
+                             if not inverter else f"reversal: score {score['score']} <= {sc_compra} (oversold)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "compra",
                              "preco": preco, "score": score["score"],
                              "motivo": motivo_compra,
@@ -351,7 +351,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
 
         decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                          "preco": preco, "score": score["score"],
-                         "motivo": "sem sinal forte para operar",
+                         "motivo": "no strong signal to trade",
                          "taxas_usd": 0.0, "valor_usd": 0.0})
 
     return decisoes

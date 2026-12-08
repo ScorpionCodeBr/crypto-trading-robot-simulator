@@ -1,10 +1,10 @@
-"""CLI do simulador — paper trading, sem dinheiro real.
+"""Simulator CLI — paper trading, no real money.
 
-Uso antigo (continua funcionando):
+Legacy usage (still works):
     python3 -m simulador.main --demo
     python3 -m simulador.main --coins bitcoin,ethereum,solana --days 90
 
-Subcomandos:
+Subcommands:
     python3 -m simulador.main score --demo
     python3 -m simulador.main backtest --demo --walk-forward
     python3 -m simulador.main dex --busca SOL
@@ -17,7 +17,7 @@ import argparse
 import sys
 from pathlib import Path
 
-# Permite rodar como `python3 -m simulador.main` a partir de src/
+# Lets it run as `python3 -m simulador.main` from src/
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from simulador.agente import (
@@ -41,40 +41,40 @@ MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink,binancecoin"
 def _carregar_series(coins: str, days: int, demo: bool):
     moedas = [c.strip() for c in coins.split(",") if c.strip()]
     if demo:
-        print("Modo DEMO — dados sintéticos, sem internet, sem dinheiro real.\n")
+        print("DEMO mode — synthetic data, no internet, no real money.\n")
         return gerar_dados_sinteticos(moedas, dias=days), moedas
-    print("Buscando preços na Binance (API pública, sem login, sem chave)...\n")
+    print("Fetching prices from Binance (public API, no login, no key)...\n")
     series = buscar_precos_binance(moedas, dias=days)
     if len(series) < len(moedas):
-        # Binance falhou para alguma moeda: CoinGecko como reserva.
+        # Binance failed for some coin: CoinGecko as fallback.
         faltando = [m for m in moedas if m not in {s.moeda for s in series}]
-        print(f"Binance não devolveu {faltando}; tentando CoinGecko como reserva...\n")
+        print(f"Binance did not return {faltando}; trying CoinGecko as fallback...\n")
         series += buscar_precos_coingecko(faltando, dias=days)
     return series, moedas
 
 
 def _mostrar_scores(series) -> list[dict]:
     scores = [pontuar(s) for s in series]
-    print("=== Scores (último dia) ===")
+    print("=== Scores (last day) ===")
     for s in scores:
         print(s)
     return scores
 
 
 def _mostrar_backtest(resultado: dict) -> None:
-    print("\n=== Backtest (dinheiro fictício) ===")
-    print(f"Capital inicial: US$ {resultado['capital_inicial']:,.2f}")
-    print(f"Valor final:     US$ {resultado['valor_final']:,.2f}")
-    print(f"Retorno:         {resultado['retorno_pct']}%")
-    print(f"Drawdown máximo: {resultado['drawdown_max_pct']}%")
+    print("\n=== Backtest (fictitious money) ===")
+    print(f"Initial capital: US$ {resultado['capital_inicial']:,.2f}")
+    print(f"Final value:     US$ {resultado['valor_final']:,.2f}")
+    print(f"Return:          {resultado['retorno_pct']}%")
+    print(f"Max drawdown:    {resultado['drawdown_max_pct']}%")
     print(f"Sharpe:          {resultado.get('sharpe')}")
     print(f"Sortino:         {resultado.get('sortino')}")
     win = resultado.get('win_rate_pct')
-    print(f"Win rate:        {f'{win}%' if win is not None else '— (nenhum trade fechado)'}")
+    print(f"Win rate:        {f'{win}%' if win is not None else '— (no closed trades)'}")
     cagr = resultado.get('cagr_pct')
-    print(f"CAGR:            {f'{cagr}%' if cagr is not None else '— (período menor que 1 ano)'}")
+    print(f"CAGR:            {f'{cagr}%' if cagr is not None else '— (period shorter than 1 year)'}")
     print(f"Trades:          {resultado['num_trades']}")
-    print(f"Posições finais: {resultado['posicoes_finais']}")
+    print(f"Final positions: {resultado['posicoes_finais']}")
 
 
 def _cmd_score(args) -> None:
@@ -88,9 +88,9 @@ def _cmd_backtest(args) -> None:
     _mostrar_backtest(resultado)
     if args.walk_forward:
         wf = rodar_walk_forward(series, Config())
-        print("\n=== Walk-forward (70% treino / 30% teste) ===")
-        print(f"Treino: {wf['treino']['retorno_pct']}% | Teste: {wf['teste']['retorno_pct']}%")
-        print(f"Aviso de overfitting: {'SIM' if wf['aviso_overfitting'] else 'não detectado'}")
+        print("\n=== Walk-forward (70% train / 30% test) ===")
+        print(f"Train: {wf['treino']['retorno_pct']}% | Test: {wf['teste']['retorno_pct']}%")
+        print(f"Overfitting warning: {'YES' if wf['aviso_overfitting'] else 'not detected'}")
 
 
 def _cmd_dex(args) -> None:
@@ -99,22 +99,22 @@ def _cmd_dex(args) -> None:
     elif args.busca:
         pares = buscar_pares_por_busca(args.busca, limite=args.limite)
     else:
-        print("Use --busca <texto> ou --token <endereco>.")
+        print("Use --busca <text> or --token <address>.")
         return
     if not pares:
-        print("Nenhum par encontrado (ou rede indisponível).")
+        print("No pair found (or network unavailable).")
         return
     for par in pares:
         risco = avaliar_risco(par.como_dicionario())
         print(f"\n{par.par} — {par.chain} / {par.dex}")
-        print(f"  Preço: US$ {par.preco_usd} | Liquidez: US$ {par.liquidez_usd:,.0f} "
-              f"| Volume 24h: US$ {par.volume_24h:,.0f}")
-        print(f"  Market cap: US$ {par.market_cap:,.0f} | Idade do par: {par.idade_par_dias} dias")
-        print(f"  Anti-golpe: aprovado={risco['aprovado']} | risco={risco['risco']}")
+        print(f"  Price: US$ {par.preco_usd} | Liquidity: US$ {par.liquidez_usd:,.0f} "
+              f"| 24h volume: US$ {par.volume_24h:,.0f}")
+        print(f"  Market cap: US$ {par.market_cap:,.0f} | Pair age: {par.idade_par_dias} days")
+        print(f"  Anti-scam: approved={risco['aprovado']} | risk={risco['risco']}")
         for motivo in risco["motivos_reprovacao"]:
-            print(f"    - REPROVADO: {motivo}")
+            print(f"    - REJECTED: {motivo}")
         for alerta in risco["alertas"]:
-            print(f"    - Alerta: {alerta}")
+            print(f"    - Warning: {alerta}")
         print(f"    {risco['aviso']}")
 
 
@@ -123,21 +123,21 @@ def _cmd_relatorio_financeiro(args) -> None:
     caminho = gerar_relatorio_financeiro(args.historico, args.evolucao, args.saida)
     r = resumir_financeiro(_ler_csv_fin(_Path(args.historico)),
                            _ler_csv_fin(_Path(args.evolucao)))
-    print(f"Relatório financeiro gerado: {caminho}")
-    print(f"Ciclos: {r['ciclos']} | Compras: {r['compras']} | Vendas: {r['vendas']} | "
-          f"Parado: {r['parado']}")
-    print(f"Capital inicial: US$ {r['capital_inicial']:,.2f} | "
-          f"Valor final: US$ {r['valor_final_usd']:,.2f} | "
-          f"Ganho/perda: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']}%) | "
-          f"Taxas totais: US$ {r['taxas_totais_usd']:,.2f}")
+    print(f"Financial report generated: {caminho}")
+    print(f"Cycles: {r['ciclos']} | Buys: {r['compras']} | Sells: {r['vendas']} | "
+          f"Idle: {r['parado']}")
+    print(f"Initial capital: US$ {r['capital_inicial']:,.2f} | "
+          f"Final value: US$ {r['valor_final_usd']:,.2f} | "
+          f"Gain/loss: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']}%) | "
+          f"Total fees: US$ {r['taxas_totais_usd']:,.2f}")
 
 
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                     variante: str, funding_rates: dict, agora: str) -> dict:
-    """Roda um ciclo de UMA tese (controle ou sleeve) e persiste seu estado.
+    """Runs one cycle of ONE thesis (controle or sleeve) and persists its state.
 
-    Cada tese tem sua própria carteira virtual e seus próprios arquivos
-    de estado/histórico/evolução — as teses nunca se misturam.
+    Each thesis has its own virtual wallet and its own
+    state/history/evolution files — the theses never mix.
     """
     estado = carregar_estado(estado_path)
     carteira = Carteira(config)
@@ -153,15 +153,15 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         for _m in shorts_abertos:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",
                              "preco": 0.0, "score": 0.0,
-                             "motivo": "funding não apurado neste ciclo (API de futuros da Binance indisponível); nada cobrado",
+                             "motivo": "Funding not calculated this cycle (Binance futures API unavailable); nothing charged",
                              "taxas_usd": 0.0, "valor_usd": 0.0})
     for d in decisoes:
         print(f"[{variante}] {d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
-              f"preço US$ {d['preco']} | taxas US$ {d['taxas_usd']} | {d['motivo']}")
+              f"price US$ {d['preco']} | fees US$ {d['taxas_usd']} | {d['motivo']}")
         registrar_historico(historico_path, d)
-    # Trades acumulados (não só do ciclo): conta as decisões de
-    # compra/venda/short de todo o histórico, para o estado e a
-    # evolução mostrarem o total real, não só o do ciclo atual.
+    # Accumulated trades (not just this cycle's): counts the
+    # buy/sell/short decisions from the whole history, so the state and the
+    # evolution show the real total, not just the current cycle's.
     trades_total = len(carteira.trades)
     if historico_path.exists():
         import csv as _csv2
@@ -172,8 +172,8 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1,
                   trades_total=trades_total)
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
-    # Histórico econômico: taxas acumuladas = soma das taxas de todas as
-    # decisões registradas no histórico até agora.
+    # Economic history: accumulated fees = sum of the fees of all
+    # decisions recorded in the history so far.
     import csv as _csv
     taxas_acumuladas = 0.0
     if historico_path.exists():
@@ -187,58 +187,58 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         evolucao_path, agora,
         carteira, precos, config.capital_inicial, taxas_acumuladas,
         trades_total=trades_total)
-    print(f"[{variante}] Caixa em stablecoin ({config.stablecoin.upper()}) fictício: US$ {carteira.caixa_usd:,.2f} | "
-          f"Valor total fictício: US$ {carteira.valor_total(precos):,.2f} | "
-          f"Retorno: {evolucao['retorno_pct']}% | Taxas acumuladas: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
-          f"Funding acumulado: US$ {carteira.funding_acumulado_usd:+.4f} | "
-          f"Posições: {list(carteira.posicoes)}")
+    print(f"[{variante}] Fictitious stablecoin cash ({config.stablecoin.upper()}): US$ {carteira.caixa_usd:,.2f} | "
+          f"Fictitious total value: US$ {carteira.valor_total(precos):,.2f} | "
+          f"Return: {evolucao['retorno_pct']}% | Accumulated fees: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
+          f"Accumulated funding: US$ {carteira.funding_acumulado_usd:+.4f} | "
+          f"Positions: {list(carteira.posicoes)}")
     return evolucao
 
 
 def _cmd_ciclo(args) -> None:
-    """Um ciclo do agente 24/7: decide, opera (fictício) e guarda o estado.
+    """One cycle of the 24/7 agent: decides, trades (fictitiously) and saves the state.
 
-    Roda a tese controle (a atual, que já roda) e, no mesmo ciclo e nos
-    mesmos preços, os sleeves definidos em SLEEVES — cada um com sua
-    carteira virtual de US$ 10.000 e seus arquivos em state/sleeves/<nome>/.
+    Runs the controle thesis (the current one, already running) and, in the
+    same cycle and at the same prices, the sleeves defined in SLEEVES — each
+    with its own virtual wallet of US$ 10,000 and its files in state/sleeves/<name>/.
     """
     from datetime import datetime, timezone as _tz
     from pathlib import Path as _Path
     from simulador.agente import SLEEVES
     series, _ = _carregar_series(args.coins, args.days, args.demo)
     if not series:
-        # CoinGecko limitou todas as moedas: não é erro do agente,
-        # é só esperar o próximo ciclo. Sai sem falhar o workflow.
-        print("Sem preços neste ciclo (limite da CoinGecko). Nada foi operado; tentando de novo no próximo ciclo.")
+        # CoinGecko rate-limited all coins: not an agent error,
+        # just wait for the next cycle. Exits without failing the workflow.
+        print("No prices this cycle (CoinGecko limit). Nothing was traded; trying again next cycle.")
         return
     config = Config()
     agora = datetime.now(_tz.utc).isoformat()
-    # Funding dos shorts abertos: taxa real da Binance (quando a região
-    # do servidor alcança a API de futuros). Short pode ficar aberto por
-    # tempo indeterminado — e o funding também é cobrado para sempre.
-    # Se a Binance não responder, nada é cobrado e o ciclo registra
-    # "funding não apurado" no histórico, em vez de inventar uma taxa.
-    # A busca é feita uma vez e compartilhada entre controle e sleeves.
+    # Funding for open shorts: real Binance rate (when the
+    # server's region can reach the futures API). A short can stay open
+    # indefinitely — and funding is also charged forever.
+    # If Binance does not respond, nothing is charged and the cycle records
+    # "Funding not calculated" in the history, instead of inventing a rate.
+    # The fetch is done once and shared between controle and the sleeves.
     from simulador.data import buscar_funding_rates as _buscar_funding
     funding_rates = _buscar_funding(list(config.short_moedas))
-    # Tese controle: os arquivos de sempre (state/estado.json etc.).
+    # Controle thesis: the usual files (state/estado.json etc.).
     _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
                     _Path("state/evolucao.csv"), "controle", funding_rates, agora)
-    # Sleeves: teses paralelas, cada uma nos seus arquivos.
+    # Sleeves: parallel theses, each in its own files.
     for nome in SLEEVES:
         base = _Path("state/sleeves") / nome
         _rodar_uma_tese(series, config, base / "estado.json", base / "historico.csv",
                         base / "evolucao.csv", nome, funding_rates, agora)
-    # Autoavaliação: o agente escreve um relatório para si mesmo,
-    # com acertos e erros da tese até aqui. Vai para state/, que o
-    # workflow commita de volta no repositório.
+    # Self-assessment: the agent writes a report to itself,
+    # with the thesis's wins and mistakes so far. It goes to state/, which the
+    # workflow commits back to the repository.
     auto = gerar_autoavaliacao(_Path(args.historico), _Path("state/evolucao.csv"))
-    print(f"Autoavaliação atualizada: {auto}")
+    print(f"Self-assessment updated: {auto}")
 
 
 def _cmd_autoavaliacao(args) -> None:
     caminho = gerar_autoavaliacao(args.historico, args.evolucao, args.saida)
-    print(f"Autoavaliação gerada: {caminho}")
+    print(f"Self-assessment generated: {caminho}")
 
 
 def _cmd_relatorio(args) -> None:
@@ -247,52 +247,52 @@ def _cmd_relatorio(args) -> None:
     resultado = rodar_backtest(series, Config())
     wf = rodar_walk_forward(series, Config()) if args.walk_forward else None
     caminho = gerar_relatorio(scores, resultado, wf, caminho=args.saida)
-    print(f"Relatório gerado: {caminho}")
+    print(f"Report generated: {caminho}")
     _mostrar_backtest(resultado)
 
 
 def _legado(args) -> None:
-    """Comportamento da v0.1: scores + backtest, sem subcomando."""
+    """v0.1 behavior: scores + backtest, no subcommand."""
     series, _ = _carregar_series(args.coins, args.days, args.demo)
     _mostrar_scores(series)
     _mostrar_backtest(rodar_backtest(series, Config()))
-    print("\n⚠️ Simulação. Não é previsão nem recomendação de investimento.")
+    print("\n⚠️ Simulation. Not a forecast or investment advice.")
 
 
 def main() -> None:
     subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao"}
-    # Compatibilidade: sem subcomando, usa a CLI antiga.
+    # Compatibility: with no subcommand, uses the legacy CLI.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
-        parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
+        parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
         parser.add_argument("--coins", default=MOEDAS_PADRAO)
         parser.add_argument("--days", type=int, default=90)
-        parser.add_argument("--demo", action="store_true", help="usa dados sintéticos")
+        parser.add_argument("--demo", action="store_true", help="uses synthetic data")
         _legado(parser.parse_args())
         return
 
-    parser = argparse.ArgumentParser(description="Simulador trader — paper trading")
+    parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
     sub = parser.add_subparsers(dest="comando", required=True)
 
-    p = sub.add_parser("score", help="mostra o score das moedas")
+    p = sub.add_parser("score", help="shows the coins' scores")
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
     p.set_defaults(func=_cmd_score)
 
-    p = sub.add_parser("backtest", help="roda o backtest")
+    p = sub.add_parser("backtest", help="runs the backtest")
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
-    p.add_argument("--walk-forward", action="store_true", help="divide em treino/teste")
+    p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
     p.set_defaults(func=_cmd_backtest)
 
-    p = sub.add_parser("dex", help="busca pares em DEX via DexScreener")
+    p = sub.add_parser("dex", help="searches DEX pairs via DexScreener")
     p.add_argument("--busca", default="")
     p.add_argument("--token", default="")
     p.add_argument("--limite", type=int, default=5)
     p.set_defaults(func=_cmd_dex)
 
-    p = sub.add_parser("relatorio", help="gera results/relatorio.html")
+    p = sub.add_parser("relatorio", help="generates results/relatorio.html")
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
@@ -300,7 +300,7 @@ def main() -> None:
     p.add_argument("--saida", default="results/relatorio.html")
     p.set_defaults(func=_cmd_relatorio)
 
-    p = sub.add_parser("ciclo", help="um ciclo do agente 24/7 (paper trading)")
+    p = sub.add_parser("ciclo", help="one cycle of the 24/7 agent (paper trading)")
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=40)
     p.add_argument("--demo", action="store_true")
@@ -308,13 +308,13 @@ def main() -> None:
     p.add_argument("--historico", default="state/historico.csv")
     p.set_defaults(func=_cmd_ciclo)
 
-    p = sub.add_parser("autoavaliacao", help="relatório do agente para si mesmo (tese, acertos e erros)")
+    p = sub.add_parser("autoavaliacao", help="the agent's report to itself (thesis, wins and mistakes)")
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="state/autoavaliacao.md")
     p.set_defaults(func=_cmd_autoavaliacao)
 
-    p = sub.add_parser("relatorio-financeiro", help="relatório financeiro do histórico")
+    p = sub.add_parser("relatorio-financeiro", help="financial report from the history")
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="results/relatorio_financeiro.html")
@@ -322,7 +322,7 @@ def main() -> None:
 
     args = parser.parse_args()
     args.func(args)
-    print("\n⚠️ Simulação. Não é previsão nem recomendação de investimento.")
+    print("\n⚠️ Simulation. Not a forecast or investment advice.")
 
 
 if __name__ == "__main__":

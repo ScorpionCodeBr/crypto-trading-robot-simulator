@@ -1,52 +1,52 @@
-"""Regras da carteira fictícia. Tudo aqui é configurável e visível.
+"""Rules for the fictitious wallet. Everything here is configurable and visible.
 
-Nada aqui executa compra real. São limites de simulação.
+Nothing here executes a real purchase. These are simulation limits.
 """
 from dataclasses import dataclass
 
 
 @dataclass
 class Config:
-    # Capital fictício, em dólares
+    # Fictitious capital, in dollars
     capital_inicial: float = 10_000.0
-    # Máximo por moeda, para não concentrar tudo numa aposta só
-    max_por_moeda_pct: float = 0.16  # 16% — 5 moedas x 16% = até 80% investido
-    # Só compra moedas com score >= este valor
+    # Maximum per coin, so as not to concentrate everything in a single bet
+    max_por_moeda_pct: float = 0.16  # 16% — 5 coins x 16% = up to 80% invested
+    # Only buys coins with score >= this value
     score_minimo: float = 60.0
-    # Vende se cair este % desde a compra (stop de simulação)
+    # Sells if it falls this % from the purchase (simulation stop)
     stop_loss_pct: float = 0.15  # 15%
-    # Modelo de taxas da Binance (o robô real vai operar na Binance, não
-    # numa DEX — PLANO_FUTURO.md seção 4). O simulador usa EXATAMENTE as
-    # mesmas taxas do robô, para o desempenho dele prever o do robô:
-    # - Long (spot): taker 0,1% (taxa padrão Binance spot, sem desconto BNB)
-    # - Short (futuros USDT): taker 0,05% (taxa padrão Binance futures)
-    # - Slippage: 0,05% de provisão conservadora (liquidez profunda da
-    #   Binance nas moedas acompanhadas; não é taxa, é impacto de preço)
-    # - Gás: US$ 0 — na Binance não existe gás por trade (só existia na DEX)
-    taxa_spot_pct: float = 0.001     # 0,1% — long (spot)
-    taxa_futures_pct: float = 0.0005  # 0,05% — short (futuros)
-    slippage_pct: float = 0.0005     # 0,05% — provisão de slippage
-    gas_usd: float = 0.0             # sem gás na Binance
-    # Quantas moedas, no máximo, na carteira
+    # Binance fee model (the real robot will trade on Binance, not
+    # on a DEX — PLANO_FUTURO.md section 4). The simulator uses EXACTLY
+    # the same fees as the robot, so its performance predicts the robot's:
+    # - Long (spot): taker 0.1% (standard Binance spot fee, no BNB discount)
+    # - Short (USDT futures): taker 0.05% (standard Binance futures fee)
+    # - Slippage: 0.05% conservative provision (Binance's deep liquidity
+    #   in the tracked coins; not a fee, it is price impact)
+    # - Gas: US$ 0 — on Binance there is no gas per trade (it only existed on the DEX)
+    taxa_spot_pct: float = 0.001     # 0.1% — long (spot)
+    taxa_futures_pct: float = 0.0005  # 0.05% — short (futures)
+    slippage_pct: float = 0.0005     # 0.05% — slippage provision
+    gas_usd: float = 0.0             # no gas on Binance
+    # Maximum number of coins in the wallet
     max_moedas: int = 5
-    # 6ª moeda: a stablecoin em dólar (USDC), que é o caixa.
-    # O caixa NÃO é pontuado nem comprado/vendido como as outras:
-    # ele é a reserva. Vendas voltam para ela.
+    # 6th coin: the dollar stablecoin (USDC), which is the cash.
+    # The cash is NOT scored or bought/sold like the others:
+    # it is the reserve. Sales return to it.
     stablecoin: str = "usdc"
-    # Reserva mínima em stablecoin: o caixa (USDC) nunca cai abaixo
-    # disso. Com 20%, até 80% pode trabalhar; US$ 2.000 ficam sempre
-    # guardados para comprar na baixa ou segurar uma queda. O caixa
-    # NÃO fica parado para sempre: quando uma moeda é vendida, o
-    # dinheiro volta para USDC e pode ser usado na próxima compra.
+    # Minimum reserve in stablecoin: the cash (USDC) never falls below
+    # this. With 20%, up to 80% can work; US$ 2,000 always stay
+    # set aside to buy the dip or ride out a drop. The cash
+    # does NOT sit idle forever: when a coin is sold, the
+    # money returns to USDC and can be used for the next purchase.
     reserva_minima_stablecoin_pct: float = 0.20  # 20%
-    # Short (aposta na queda), só para bitcoin e ethereum, sem alavancagem.
-    # É como vender emprestado: ganha se o preço cair, perde se subir.
-    # Por isso o valor é menor e o stop é mais curto que o do long.
+    # Short (bet on a drop), only for bitcoin and ethereum, no leverage.
+    # It is like selling borrowed coins: it gains if the price falls, loses if it rises.
+    # That is why the size is smaller and the stop is tighter than the long's.
     short_moedas: tuple = ("bitcoin", "ethereum", "binancecoin", "solana")
-    short_pct: float = 0.08  # 8% do capital por short
-    score_maximo_short: float = 50.0  # só abre short com score <= 50 E momentum negativo
-    stop_short_pct: float = 0.10  # 10% — se subir 10% desde a entrada, fecha
-    # Filtros anti-golpe (ver antigolpe.py — passar neles não é garantia)
+    short_pct: float = 0.08  # 8% of capital per short
+    score_maximo_short: float = 50.0  # only opens a short with score <= 50 AND negative momentum
+    stop_short_pct: float = 0.10  # 10% — if it rises 10% from entry, it closes
+    # Anti-scam filters (see antigolpe.py — passing them is no guarantee)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0
     idade_minima_par_dias: float = 1.0
