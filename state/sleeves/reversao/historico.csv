@@ -281,3 +281,9 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-08T08:13:58.872503+00:00,cardano,parado,0.1291,33.2,sem sinal forte para operar,0.0,0.0
 2026-12-08T08:13:58.872503+00:00,chainlink,parado,7.409,31.5,sem sinal forte para operar,0.0,0.0
 2026-12-08T08:13:58.872503+00:00,binancecoin,parado,449.61,31.9,compra pausada para preservar a reserva em stablecoin (USDC): caixa ficaria abaixo de 20% do total,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,bitcoin,parado,47755.19,29.1,sem sinal forte para operar,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,ethereum,parado,1447.87,33.3,sem sinal forte para operar,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,solana,parado,60.0,30.2,sem sinal forte para operar,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,cardano,parado,0.1295,33.4,sem sinal forte para operar,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,chainlink,parado,7.478,32.0,sem sinal forte para operar,0.0,0.0
+2026-12-08T09:14:39.630198+00:00,binancecoin,parado,450.01,31.9,compra pausada para preservar a reserva em stablecoin (USDC): caixa ficaria abaixo de 20% do total,0.0,0.0
