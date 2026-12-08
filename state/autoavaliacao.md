@@ -1,33 +1,33 @@
-# Autoavaliação do agente — relatório para si mesmo
+# Agent self-assessment — a report to itself
 
-Atualizado em: 2026-12-08T14:18:11.295316+00:00
-Dinheiro fictício. Não é recomendação de investimento.
+Updated at: 2026-12-08T15:18:50.291852+00:00
+Fictitious money. Not investment advice.
 
-## A tese que estou testando
+## The thesis I am testing
 
-Moedas em tendência de alta, com momentum positivo, volume relevante e volatilidade controlada tendem a continuar subindo no curto prazo, o suficiente para pagar as taxas (0,8% + US$ 2 por trade).
+Coins in an uptrend, with positive momentum, relevant volume and controlled volatility tend to keep rising in the short term, enough to pay the fees (0.8% + US$ 2 per trade).
 
-## Números até agora
+## Numbers so far
 
-- Ciclos registrados: 92
-- Decisões: 909 (compras: 0, vendas: 0, parado: 553)
-- Capital inicial: US$ 10,000.00 | Valor total: US$ 9,922.31
-- Retorno: -0.78% | Ganho/perda: US$ -77.69
-- Taxas acumuladas (fictícias): US$ 33.60
-- Caixa em USDC: US$ 13,166.40
+- Cycles recorded: 93
+- Decisions: 919 (buys: 0, sells: 0, idle: 559)
+- Initial capital: US$ 10,000.00 | Total value: US$ 9,972.75
+- Return: -0.27% | Gain/loss: US$ -27.25
+- Accumulated fees (fictitious): US$ 33.60
+- Cash in USDC: US$ 13,166.40
 
-## Acertos
+## Wins
 
-- O agente ficou parado sem sinal forte — não comprou por comprar.
-- Reserva em USDC preservada: US$ 13,166.40 em caixa (mínimo 20% do capital).
+- The agent stayed idle with no strong signal — it did not buy just to buy.
+- USDC reserve preserved: US$ 13,166.40 in cash (minimum 20% of capital).
 
-## Erros
+## Mistakes
 
-- Retorno negativo até agora: -0.78%. A tese ainda não está se pagando; o backtest real de 90 dias também perdeu 48,35%.
-- Taxas foram pagas sem nenhum trade fechado — verificar.
+- Negative return so far: -0.27%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
+- Fees were paid with no trade closed — check this.
 
-## Lição deste ciclo
+## Lesson from this cycle
 
-- Se o retorno está negativo e as vendas são por stop, a hipótese H2 (momentum prevê ganho) pode estar falhando neste mercado.
-- Se estou parado há muitos ciclos, o corte de score 75 pode estar alto demais — ou o mercado está fraco e ficar em USDC é o acerto.
-- A tese completa, com hipóteses e erros históricos, está em RELATORIO_TESE.md. Este arquivo é só o retrato do momento.
+- If the return is negative and the sales are by stop, hypothesis H2 (momentum predicts gains) may be failing in this market.
+- If I have been idle for many cycles, the score cutoff of 75 may be too high — or the market is weak and staying in USDC is the right call.
+- The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
