@@ -3,7 +3,7 @@
 > This report is written for myself, the agent. It is not for the
 > user to invest based on. It is so I don't forget what I
 > believe, what I have already proven, what I have already gotten
-> wrong, and what is still left to test. Updated on 2026-12-07. Each
+> wrong, and what is still left to test. Updated on 2026-12-09. Each
 > cycle, `state/autoavaliacao.md` is regenerated with the current
 > numbers; this file holds the thesis.
 
@@ -271,3 +271,125 @@ cash — no "venda" row reached `historico.csv`, so the trade count
 should have been US$ 35.28) missed it. `verificar_stop` now returns
 one event per stop and `rodar_ciclo` records it as a "venda"
 decision (2 regression tests).
+
+## Thesis swap — the three losing theses replaced (09/12/2026)
+
+Order from the owner (09/12/2026 ~15:53 -03): replace EVERY thesis
+that is losing money with new ideas that might generate real gains.
+
+Live state at the decision (cycle 122, 09/12/2026 18:37 UTC):
+- controle: US$ 9,775.91 (-2.24%) — LOSING, replaced.
+- take_profit: US$ 9,901.07 (-0.99%) — LOSING, replaced.
+- reversao: US$ 10,189.92 (+1.90%) — PROFITABLE, kept as is.
+- entrada_antecipada: US$ 9,850.00 (-1.50%) — LOSING, replaced.
+- so_long: US$ 10,000.00 (0.00%, no positions) — NOT losing, kept as is.
+
+Why they were losing: the shorts. The market turned up hard in 3
+days (BTC ~US$ 44.8k -> ~US$ 50.8k, +13%), and the old theses kept
+shorting into the rally — the BTC short stopped out at +10% twice
+(09/12 10:34 and 12:36, -US$ 85.81 and -US$ 80.11) and was reopened
+both times. The losses are small and the window is 3 days: that is
+NOT a verdict on the old theses by itself. The swap was ordered
+anyway, so the new theses were picked by backtest evidence — and the
+evidence is reported honestly below, including where it is weak.
+
+### How the new theses were picked — 120-day backtest, real engine
+
+NOT the old `backtest.py` (long-only, weekly, no shorts, no
+take-profit). A new harness (kept in the goal's hidden files, NOT in
+the repo) runs the REAL agent — `rodar_ciclo` + `VARIANTES` — cycle
+by cycle over real Binance daily candles (data-api.binance.vision),
+with expanding price windows, because the score needs 31+ days of
+history. 120 closed candles, 11/08–08/12/2026 (the forming candle of
+09/12 was excluded: it is not a close). The window covers both
+regimes: the rise (BTC 63.6k -> 86.6k), the crash (86.6k -> 43.1k)
+and the start of the rally (43.1k -> 47.3k). Decisions from day 30.
+Walk-forward 70/30: train days 30–83, test days 84–119, fresh
+US$ 10,000 wallet at the test start. Funding NOT modeled (Binance
+futures API region-blocked), as in the live agent. Same data, same
+fees (long 0.15%, short 0.10%) for every variant.
+
+| Variant | Full | Train | Test | Max DD | Trades | Win rate |
+|---|---|---|---|---|---|---|
+| Old controle (= old take_profit) | +4.92% | -3.09% | +8.90% | 8.97% | 53 | 60.0% (15/25) |
+| Old entrada_antecipada | -3.55% | -4.08% | +5.80% | 11.82% | 36 | 31.3% |
+| Buy-and-hold (6 coins) | -38.37% | -4.35% | -35.77% | 50.63% | 0 | — |
+| **New controle (trend60_tp_v55)** | **-0.67%** | **+0.60%** | **-1.28%** | 10.40% | 24 | 33.3% |
+| **New take_profit (hibrido)** | **-1.41%** | **+1.34%** | **-2.17%** | 11.65% | 28 | 41.7% |
+| **New entrada_antecipada (short_restrito_notp)** | **-1.74%** | **-2.11%** | **+0.37%** | 8.50% | 14 | 40.0% |
+| trend60_tp (runner-up) | -1.24% | +1.34% | -2.00% | 10.94% | 20 | 40.0% |
+| trend65_tp | -1.67% | -1.09% | 0.00% | 9.29% | 16 | 37.5% |
+| short_restrito (with take-profit) | -3.90% | -3.18% | -0.17% | 10.20% | 22 | 33.3% |
+| trend60 (no take-profit) | -5.11% | -2.53% | -2.00% | 11.11% | 12 | 16.7% |
+| Dip-buy, momentum floor -2% | 0.00% | 0.00% | 0.00% | 0.00% | 0 | — (never traded) |
+| Dip-buy, momentum floor -5% | -8.05% | 0.00% | -8.05% | 8.29% | 6 | 0.0% |
+| Dip-buy, momentum floor -8% | -10.98% | -2.18% | -11.80% | 11.42% | 8 | 0.0% |
+| Dip-buy, no momentum filter (= reversao + TP) | -10.84% | 0.00% | -10.84% | 15.72% | 12 | 0.0% |
+
+### The three new theses (exact parameters in `VARIANTES`)
+
+1. **controle — trend follower, long only.** Buy score >= 60 AND 7d
+   momentum >= +2% (the agent's minimum expected gain already
+   enforces the momentum leg), sell below 55, take-profit +10%, never
+   shorts. `{score_compra: 60, score_venda: 55, inverter: False,
+   take_profit_pct: 0.10, permitir_short: False}`. Best candidate in
+   the backtest (full -0.67%, train +0.60%). The tighter sell (55
+   instead of 50) was the best of the trend variants tested.
+2. **take_profit — trend follower + restricted short.** Same long
+   rules as the new controle (buy >= 60, sell < 50, take-profit
+   10%), but it may also short — ONLY in a strong fall: score <= 35
+   AND 7d momentum < -10%. `{score_compra: 60, score_venda: 50,
+   inverter: False, take_profit_pct: 0.10, permitir_short: True,
+   score_maximo_short: 35, momentum_minimo_short_pct: -10.0}`. Full
+   -1.41%, train +1.34%, best win rate of the candidates (41.7%).
+   This needed two new optional `VARIANTES` parameters
+   (`score_maximo_short`, `momentum_minimo_short_pct`) with defaults
+   that preserve the old behavior for the theses that do not set them.
+3. **entrada_antecipada — classic long rules + restricted short,
+   no take-profit.** Buy score >= 75, sell below 50, short only with
+   score <= 35 AND 7d momentum < -10%. `{score_compra: 75,
+   score_venda: 50, inverter: False, take_profit_pct: 0.0,
+   permitir_short: True, score_maximo_short: 35,
+   momentum_minimo_short_pct: -10.0}`. Full -1.74%, train -2.11%,
+   but the ONLY new candidate with a positive walk-forward test
+   (+0.37%) and the lowest drawdown (8.50%).
+
+The dip-buy idea (c) — buy oversold (score <= 40) when the fall is
+losing strength (7d momentum > -2%), with take-profit — was tested
+and REFUTED, so it was NOT adopted: with the -2% floor it NEVER
+traded in 120 days (score <= 40 almost never coincides with momentum
+above -2%); with looser floors (-5%, -8%) it lost -8.05% and -10.98%
+with a 0% win rate; without the filter it is just reversao +
+take-profit (-10.84%, 0% win). The momentum-floor parameter
+(`momentum_minimo_compra_pct`) stays in the code, tested, in case a
+future idea needs it. The regime filter was already tested inert in
+the 90-day backtest (the score already embeds trend) and was not
+retested.
+
+### The honest caveat — read this before trusting the swap
+
+NO candidate beat the old controle thesis in this backtest: old
+controle made +4.92% full (+8.90% in the test window, Sharpe 1.09,
+win 60%), while the best new thesis lost -0.67%. The old thesis was
+better in the backtest — it was replaced because it was losing LIVE
+in the rally, not because the backtest condemned it. The new theses
+are the best of what was tested, not proven winners: all three lost
+money in the full 120-day backtest, all three beat buy-and-hold
+(-38.37%) by a wide margin, and only one of them (entrada_antecipada)
+was positive in the walk-forward test — by +0.37%. The verdict comes
+from the LIVE comparison over the next days, not from these numbers.
+If the new theses keep losing live while reversao or so_long win,
+the next swap follows the same rule: evidence first, then decide.
+
+Mechanics of the swap (same as 07/12): only the `VARIANTES`
+parameters changed; the sleeve NAMES were kept so state and history
+continue; wallets and open positions were preserved — only future
+decisions change. The 4 open shorts in each of the three replaced
+theses are still managed: they close on score recovery (controle:
+score >= 55; take_profit and entrada_antecipada: score >= 50), on
+take-profit (controle and take_profit only), or on stop — and the
+3-cycle post-stop cooldown still applies to every thesis. No new
+short opens under the new rules unless the fall is strong (score <=
+35 and momentum < -10%). `state/` and `.github/workflows/` were not
+touched. Tests: 73 -> 92 passing (17 new in `tests/test_novas_teses.py`
+proving each new rule, 2 updated in `tests/test_sleeves.py`).
