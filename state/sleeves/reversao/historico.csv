@@ -455,3 +455,9 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-09T13:34:07.490437+00:00,cardano,parado,0.1304,35.5,no strong signal to trade,0.0,0.0
 2026-12-09T13:34:07.490437+00:00,chainlink,parado,7.482,32.3,no strong signal to trade,0.0,0.0
 2026-12-09T13:34:07.490437+00:00,binancecoin,parado,456.97,32.9,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,bitcoin,parado,49867.42,31.8,no strong signal to trade,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,ethereum,parado,1491.2,35.3,no strong signal to trade,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,solana,parado,62.2,33.4,no strong signal to trade,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,cardano,parado,0.1309,35.7,no strong signal to trade,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,chainlink,parado,7.485,32.3,no strong signal to trade,0.0,0.0
+2026-12-09T14:34:56.562720+00:00,binancecoin,parado,458.9,33.1,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
