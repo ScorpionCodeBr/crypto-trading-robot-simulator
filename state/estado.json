@@ -1,11 +1,6 @@
 {
-  "caixa_usd": 13166.4,
+  "caixa_usd": 13088.19,
   "posicoes": {
-    "bitcoin": {
-      "qtd": -0.017667,
-      "preco_medio": 44807.62,
-      "tipo": "short"
-    },
     "ethereum": {
       "qtd": -0.561538,
       "preco_medio": 1409.7,
@@ -20,10 +15,15 @@
       "qtd": -1.78602,
       "preco_medio": 443.22,
       "tipo": "short"
+    },
+    "bitcoin": {
+      "qtd": -0.016108,
+      "preco_medio": 49613.91,
+      "tipo": "short"
     }
   },
-  "ciclos": 115,
-  "trades": 4,
+  "ciclos": 116,
+  "trades": 5,
   "funding_acumulado_usd": 0.0,
-  "atualizado_em": "2026-12-09T12:33:27.012977+00:00"
+  "atualizado_em": "2026-12-09T13:34:14.698800+00:00"
 }
