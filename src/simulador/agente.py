@@ -48,27 +48,54 @@ SCORE_VENDA = 50.0        # sells if the score falls below 50
 # Parallel theses (sleeves): the same cycle runs several theses at the
 # same time, each with its own virtual wallet (US$ 10,000), to
 # compare in practice which is best — instead of betting on just one.
-# "controle" is the current thesis, already running. The others came
-# from the 2026-12-06 backtest comparison (90 real days): the regime
-# filter and the stretched-move guard were inert in the backtest
-# (result identical to the control), so they did NOT become sleeves.
-# "take_profit" was the only real trade-off (less return, less
-# drawdown, more accuracy); "reversao" was refuted in the backtest (-9.58%),
-# but runs live to confirm or refute it for good.
+# History: on 06/12/2026 the sleeves were controle (score >= 75, short),
+# take_profit (controle + 10% take-profit), reversao (mean reversion),
+# entrada_antecipada (buy >= 65, sell < 45) and so_long (no shorts).
+# On 09/12/2026 the owner ordered the three losing theses replaced:
+# live, controle was -2.24%, take_profit -0.99% and entrada_antecipada
+# -1.50% (3 days — not a verdict by itself), and the shorts were losing
+# because the market turned up sharply (BTC ~US$ 44.8k -> ~US$ 50.8k).
+# The new theses below were picked by a 120-day real-data backtest with
+# the real agent engine (harness in the goal's hidden files; numbers in
+# RELATORIO_TESE.md, "Troca de teses — 09/12/2026"). Honest caveat:
+# NO candidate beat the old controle thesis in that backtest (+4.92%);
+# the swap was ordered anyway, so the three adopted are the best of the
+# candidates tested — trend-following longs and restricted shorts —
+# while the dip-buy idea was tested and REFUTED (0% win rate) and was
+# NOT adopted. The sleeve NAMES were kept so state/history continue;
+# wallets and open positions were preserved — only future decisions change.
+# Optional per-variant parameters (defaults preserve the current
+# behavior when absent):
+# - "score_maximo_short": highest score that still opens a short
+#   (default: config.score_maximo_short, 50).
+# - "momentum_minimo_short_pct": the 7-day momentum must be BELOW
+#   this to open a short (default: -5.0).
+# - "momentum_minimo_compra_pct": the 7-day momentum must be ABOVE
+#   this to buy (default: None = no filter; the dip-buy thesis uses
+#   it to only buy the dip when the fall is losing strength).
 VARIANTES = {
-    "controle": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
-                 "take_profit_pct": 0.10, "permitir_short": True},
-    "take_profit": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
-                    "take_profit_pct": 0.10, "permitir_short": True},
+    # Trend follower, long only: buys with score >= 60 (and 7d momentum
+    # >= +2%, the agent's minimum expected gain), sells below 55, takes
+    # the gain at +10%, never shorts. Best candidate in the backtest
+    # (full -0.67%, train +0.60%, test -1.28%, 24 trades).
+    "controle": {"score_compra": 60.0, "score_venda": 55.0, "inverter": False,
+                 "take_profit_pct": 0.10, "permitir_short": False},
+    # Trend follower + restricted short: same long rules as controle
+    # (buy >= 60, sell < 50, take-profit 10%), but it may also short —
+    # ONLY in a strong fall (score <= 35 AND 7d momentum < -10%), so it
+    # never sells short into a bottom the way the old thesis did.
+    "take_profit": {"score_compra": 60.0, "score_venda": 50.0, "inverter": False,
+                    "take_profit_pct": 0.10, "permitir_short": True,
+                    "score_maximo_short": 35.0, "momentum_minimo_short_pct": -10.0},
     "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
                  "take_profit_pct": 0.0, "permitir_short": False},
-    # New theses (06/12/2026, owner's request: 2 more sleeves with what
-    # we have learned). "entrada_antecipada" tests the main criticism of
-    # the current thesis — entering late: buys with score >= 65 instead of 75.
-    # "so_long" isolates the question "do shorts help or hurt?":
-    # same rules as the control, but never opening a short.
-    "entrada_antecipada": {"score_compra": 65.0, "score_venda": 45.0, "inverter": False,
-                           "take_profit_pct": 0.0, "permitir_short": True},
+    # Classic long rules (buy >= 75, sell < 50) + restricted short only
+    # (score <= 35 AND 7d momentum < -10%), no take-profit. The only new
+    # candidate with a positive walk-forward test (+0.37%) and the lowest
+    # drawdown (8.50%) in the backtest.
+    "entrada_antecipada": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+                           "take_profit_pct": 0.0, "permitir_short": True,
+                           "score_maximo_short": 35.0, "momentum_minimo_short_pct": -10.0},
     "so_long": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                 "take_profit_pct": 0.0, "permitir_short": False},
 }
@@ -240,6 +267,9 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     inverter = params["inverter"]
     take_profit_pct = params["take_profit_pct"]
     permitir_short = params["permitir_short"]
+    sc_max_short = params.get("score_maximo_short", config.score_maximo_short)
+    mom_min_short = params.get("momentum_minimo_short_pct", -5.0)
+    mom_min_compra = params.get("momentum_minimo_compra_pct")
     agora = agora or datetime.now(timezone.utc).isoformat()
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     decisoes: list[dict] = []
@@ -339,8 +369,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             continue
 
         if (permitir_short and moeda not in carteira.posicoes and moeda in config.short_moedas
-                and score["score"] <= config.score_maximo_short
-                and score.get("momentum_7d_pct", 0) < -5.0):
+                and score["score"] <= sc_max_short
+                and score.get("momentum_7d_pct", 0) < mom_min_short):
             # Short: bet on a drop, no leverage, 8% of capital.
             valor_short = config.capital_inicial * config.short_pct
             custo_short = custo_total_trade(valor_short, "short")
@@ -353,6 +383,18 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
 
         compra = score["score"] >= sc_compra if not inverter else score["score"] <= sc_compra
         if moeda not in carteira.posicoes and compra:
+            # Optional momentum floor for the buy (dip-buy thesis): only
+            # buy the dip when the fall is losing strength — momentum
+            # above the floor — instead of catching a falling knife.
+            if mom_min_compra is not None and score.get("momentum_7d_pct", 0) < mom_min_compra:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": (f"buy paused: 7-day momentum "
+                                            f"{score.get('momentum_7d_pct', 0):.1f}% below the "
+                                            f"minimum {mom_min_compra:.1f}% — the dip is not "
+                                            f"losing strength yet"),
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
             # Stablecoin reserve: never let the cash (USDC) fall below
             # the minimum reserve of the wallet's total value.
             valor_total_atual = carteira.valor_total(precos)
