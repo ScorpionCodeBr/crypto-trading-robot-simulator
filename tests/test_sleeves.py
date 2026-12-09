@@ -25,12 +25,23 @@ def _score(valor, momentum=0.0):
 def test_variantes_definidas():
     assert set(VARIANTES) == {"controle", "take_profit", "reversao",
                               "entrada_antecipada", "so_long"}
-    assert VARIANTES["controle"]["take_profit_pct"] == 0.10  # 12/07/2026: control switched to the take_profit thesis
+    # 09/12/2026: the three losing theses were replaced (see RELATORIO_TESE.md,
+    # "Troca de teses — 09/12/2026"). Names kept, rules changed.
+    assert VARIANTES["controle"]["take_profit_pct"] == 0.10
+    assert VARIANTES["controle"]["score_compra"] == 60.0  # trend follower, long only
+    assert VARIANTES["controle"]["score_venda"] == 55.0
+    assert VARIANTES["controle"]["permitir_short"] is False
     assert VARIANTES["take_profit"]["take_profit_pct"] == 0.10
+    assert VARIANTES["take_profit"]["score_compra"] == 60.0  # trend + restricted short
+    assert VARIANTES["take_profit"]["score_maximo_short"] == 35.0
+    assert VARIANTES["take_profit"]["momentum_minimo_short_pct"] == -10.0
     assert VARIANTES["reversao"]["inverter"] is True
     assert VARIANTES["reversao"]["permitir_short"] is False
-    assert VARIANTES["entrada_antecipada"]["score_compra"] == 65.0
-    assert VARIANTES["entrada_antecipada"]["score_venda"] == 45.0
+    assert VARIANTES["entrada_antecipada"]["score_compra"] == 75.0  # restricted short
+    assert VARIANTES["entrada_antecipada"]["score_venda"] == 50.0
+    assert VARIANTES["entrada_antecipada"]["score_maximo_short"] == 35.0
+    assert VARIANTES["entrada_antecipada"]["momentum_minimo_short_pct"] == -10.0
+    assert VARIANTES["entrada_antecipada"]["take_profit_pct"] == 0.0
     assert VARIANTES["so_long"]["permitir_short"] is False
     assert VARIANTES["so_long"]["score_compra"] == 75.0
 
@@ -128,21 +139,43 @@ def test_reversao_nunca_abre_short():
     assert carteira.posicoes["bitcoin"]["qtd"] > 0
 
 
-def test_entrada_antecipada_compra_com_score_70():
+def test_entrada_antecipada_compra_com_score_80():
+    # 09/12/2026: entrada_antecipada went back to buying only with score >= 75.
     config = Config()
     carteira = Carteira(config)
     series = _serie([100.0] * 39 + [120.0])
-    with patch("simulador.agente.pontuar", return_value=_score(70.0, 8.0)):
+    with patch("simulador.agente.pontuar", return_value=_score(80.0, 8.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="entrada_antecipada")
     assert any(d["acao"] == "compra" for d in decisoes)
     assert "bitcoin" in carteira.posicoes
 
 
-def test_controle_nao_compra_com_score_70():
+def test_entrada_antecipada_nao_compra_com_score_70():
     config = Config()
     carteira = Carteira(config)
     series = _serie([100.0] * 39 + [120.0])
     with patch("simulador.agente.pontuar", return_value=_score(70.0, 8.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="entrada_antecipada")
+    assert not any(d["acao"] == "compra" for d in decisoes)
+    assert "bitcoin" not in carteira.posicoes
+
+
+def test_controle_compra_com_score_70():
+    # 09/12/2026: controle is now a trend follower that buys with score >= 60.
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [120.0])
+    with patch("simulador.agente.pontuar", return_value=_score(70.0, 8.0)):
+        decisoes = rodar_ciclo(series, carteira, config, variante="controle")
+    assert any(d["acao"] == "compra" for d in decisoes)
+    assert "bitcoin" in carteira.posicoes
+
+
+def test_controle_nao_compra_com_score_55():
+    config = Config()
+    carteira = Carteira(config)
+    series = _serie([100.0] * 39 + [120.0])
+    with patch("simulador.agente.pontuar", return_value=_score(55.0, 8.0)):
         decisoes = rodar_ciclo(series, carteira, config, variante="controle")
     assert not any(d["acao"] == "compra" for d in decisoes)
     assert "bitcoin" not in carteira.posicoes

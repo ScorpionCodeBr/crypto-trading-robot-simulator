@@ -1,4 +1,6 @@
 """Tests of the short (betting on a drop) — only bitcoin, ethereum, binancecoin and solana, no leverage."""
+from unittest.mock import patch
+
 from simulador.agente import rodar_ciclo
 from simulador.config import Config
 from simulador.data import SeriePrecos
@@ -64,9 +66,17 @@ def test_verificar_stop_devolve_evento_com_taxa_e_motivo():
 
 
 def test_agente_abre_short_com_score_baixo():
+    # 09/12/2026: only the restricted short is left (score <= 35 AND 7d
+    # momentum < -10%), so the score is mocked to a strong fall; controle
+    # itself is long-only now and never opens a short.
     series = [_serie_queda("bitcoin"), _serie_queda("ethereum")]
     carteira = Carteira(Config())
-    decisoes = rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
+    score_queda = {"score": 30.0, "momentum_7d_pct": -12.0, "tendencia": 0.0,
+                   "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
+                   "liquidez": 0.0}
+    with patch("simulador.agente.pontuar", return_value=score_queda):
+        decisoes = rodar_ciclo(series, carteira, Config(),
+                               agora="2026-12-06T00:00:00Z", variante="take_profit")
     acoes = [d["acao"] for d in decisoes]
     assert "short" in acoes
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
@@ -93,15 +103,24 @@ def test_cooldown_bloqueia_reabertura_de_short():
     carteira = Carteira(Config())
     carteira.cooldowns = {"bitcoin": 5}
     series = [_serie_queda("bitcoin")]  # would open a short without the cooldown
-    decisoes = rodar_ciclo(series, carteira, Config(),
-                           agora="2026-12-09T00:00:00Z", ciclo=5)
+    # Mocked strong fall (score 30, momentum -12%): under the restricted
+    # short rule this opens a short — unless the cooldown blocks it.
+    score_queda = {"score": 30.0, "momentum_7d_pct": -12.0, "tendencia": 0.0,
+                   "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
+                   "liquidez": 0.0}
+    with patch("simulador.agente.pontuar", return_value=score_queda):
+        decisoes = rodar_ciclo(series, carteira, Config(),
+                               agora="2026-12-09T00:00:00Z", ciclo=5,
+                               variante="take_profit")
     assert not [d for d in decisoes if d["acao"] == "short"]
     assert [d for d in decisoes if d["acao"] == "parado"
             and "cooldown" in d["motivo"]]
     assert "bitcoin" not in carteira.posicoes
     # Cooldown expired (cycle 8): the same signal opens the short again.
-    decisoes = rodar_ciclo(series, carteira, Config(),
-                           agora="2026-12-09T03:00:00Z", ciclo=8)
+    with patch("simulador.agente.pontuar", return_value=score_queda):
+        decisoes = rodar_ciclo(series, carteira, Config(),
+                               agora="2026-12-09T03:00:00Z", ciclo=8,
+                               variante="take_profit")
     assert [d for d in decisoes if d["acao"] == "short"]
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 
@@ -133,6 +152,8 @@ def test_take_profit_nao_inicia_cooldown():
 def test_cooldown_sobrevive_ao_estado(tmp_path):
     # Full path: cycle 1 opens the short, cycle 2 stops it out, and the
     # cooldown is written to estado.json for the next cycles to respect.
+    # 09/12/2026: uses take_profit (restricted short) with a mocked strong
+    # fall — controle is long-only now and never opens a short.
     import json
 
     from simulador.main import _rodar_uma_tese
@@ -140,13 +161,21 @@ def test_cooldown_sobrevive_ao_estado(tmp_path):
     estado = tmp_path / "estado.json"
     historico = tmp_path / "historico.csv"
     evolucao = tmp_path / "evolucao.csv"
-    _rodar_uma_tese([_serie_queda("bitcoin")], Config(), estado, historico,
-                    evolucao, "controle", {}, "2026-12-09T00:00:00Z")
+    score_queda = {"score": 30.0, "momentum_7d_pct": -12.0, "tendencia": 0.0,
+                   "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
+                   "liquidez": 0.0}
+    with patch("simulador.agente.pontuar", return_value=score_queda):
+        _rodar_uma_tese([_serie_queda("bitcoin")], Config(), estado, historico,
+                        evolucao, "take_profit", {}, "2026-12-09T00:00:00Z")
     assert json.loads(estado.read_text())["posicoes"]["bitcoin"]["qtd"] < 0
     serie_subida = SeriePrecos(moeda="bitcoin",
                                precos=[100.0 + i * 1.0 for i in range(40)])
-    _rodar_uma_tese([serie_subida], Config(), estado, historico,
-                    evolucao, "controle", {}, "2026-12-09T01:00:00Z")
+    score_alta = {"score": 80.0, "momentum_7d_pct": 5.0, "tendencia": 0.0,
+                  "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
+                  "liquidez": 0.0}
+    with patch("simulador.agente.pontuar", return_value=score_alta):
+        _rodar_uma_tese([serie_subida], Config(), estado, historico,
+                        evolucao, "take_profit", {}, "2026-12-09T01:00:00Z")
     salvo = json.loads(estado.read_text())
     assert salvo["cooldowns"] == {"bitcoin": 2}
     assert "bitcoin" not in salvo["posicoes"]
