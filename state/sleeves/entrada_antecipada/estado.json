@@ -17,11 +17,11 @@
       "tipo": "short"
     }
   },
-  "ciclos": 65,
+  "ciclos": 66,
   "trades": 5,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {
     "bitcoin": 64
   },
-  "atualizado_em": "2026-12-09T16:36:31.591497+00:00"
+  "atualizado_em": "2026-12-09T17:37:13.851197+00:00"
 }
