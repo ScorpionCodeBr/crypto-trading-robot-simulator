@@ -659,3 +659,13 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-09T03:26:55.292052+00:00,ethereum,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-09T03:26:55.292052+00:00,solana,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-09T03:26:55.292052+00:00,binancecoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,bitcoin,parado,47375.51,29.4,"short open, waiting for a drop",0.0,0.0
+2026-12-09T04:27:45.290428+00:00,ethereum,parado,1417.34,32.7,"short open, waiting for a drop",0.0,0.0
+2026-12-09T04:27:45.290428+00:00,solana,parado,59.47,31.1,"short open, waiting for a drop",0.0,0.0
+2026-12-09T04:27:45.290428+00:00,cardano,parado,0.127,34.0,no strong signal to trade,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,chainlink,parado,7.159,30.1,no strong signal to trade,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,binancecoin,parado,444.13,31.9,"short open, waiting for a drop",0.0,0.0
+2026-12-09T04:27:45.290428+00:00,bitcoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,ethereum,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,solana,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-09T04:27:45.290428+00:00,binancecoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
