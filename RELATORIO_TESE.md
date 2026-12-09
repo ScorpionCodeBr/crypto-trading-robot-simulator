@@ -239,3 +239,35 @@ What I expect to improve: taking the gain at +10% (long) or
 the 90-day backtest, take-profit had a 66.7% win rate (16/24) and
 maximum drawdown 6.96%, vs. 50.0% (7/14) and 8.45% for controle.
 Tests updated for the new thesis (66 tests passing).
+
+## Cooldown after a stop — 3 cycles (09/12/2026)
+
+Incident (controle cycle 116, 09/12/2026 10:34 -03): the BTC short
+opened 06/12 at US$ 44,807.62 hit its +10% stop at US$ 49,613.91
+(+10.7%), realized loss ~US$ 85.81 — and in the SAME cycle the agent
+opened a new BTC short at US$ 49,613.91, because the score was still
+low (31.6) and the 7-day momentum still negative. The stop was
+re-entered at once, 10.7% worse. That is the rule working as written,
+not an execution error — but it is a bad rule: the score uses daily
+prices, so one hour later the signal is essentially the same, and
+re-entering right after a 10% move against the position just chases
+the same move at a worse price.
+
+Rule (approved by the owner 09/12/2026): after a stop fires, the coin
+rests for **3 cycles (3 hours)** — the stop cycle plus the next two —
+before it can be traded again, long or short. The cooldown is stored
+per coin in `estado.json` (`cooldowns: {coin: cycle}`), so it survives
+across cycles, and it is recorded as a "parado" decision in
+`historico.csv` so the history shows why the agent waited.
+Take-profit closes do NOT start a cooldown, only stops do.
+Implementation: `Config.cooldown_pos_stop_ciclos = 3`,
+`Carteira.verificar_stop(precos, ciclo)` records the stop cycle,
+`Carteira.em_cooldown(moeda, ciclo)` gates every new opening in
+`rodar_ciclo`. 5 new tests, 73 passing.
+
+Same fix, same batch: the stop close itself used to move only the
+cash — no "venda" row reached `historico.csv`, so the trade count
+(4→5, should have been 6) and the accumulated fees (US$ 34.40,
+should have been US$ 35.28) missed it. `verificar_stop` now returns
+one event per stop and `rodar_ciclo` records it as a "venda"
+decision (2 regression tests).
