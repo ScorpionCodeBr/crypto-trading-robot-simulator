@@ -30,6 +30,10 @@ class Carteira:
     # A short open indefinitely pays/receives funding
     # forever — that is why it enters the cash every cycle.
     funding_acumulado_usd: float = 0.0
+    # Cooldowns after stops: coin -> cycle number when its stop fired.
+    # While the cooldown lasts, the agent does not open a new position
+    # in that coin (long or short). Persisted in estado.json.
+    cooldowns: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.caixa_usd == 0:
@@ -59,7 +63,39 @@ class Carteira:
         self.trades.append(Trade(moeda, "compra", preco, round(valor, 2), f"score {score}"))
         return True
 
-    def verificar_stop(self, precos_atuais: dict[str, float]) -> None:
+    def em_cooldown(self, moeda: str, ciclo: int) -> bool:
+        """True while the post-stop cooldown for this coin is active.
+
+        Active for `cooldown_pos_stop_ciclos` cycles counting from the
+        cycle the stop fired (that cycle included): with 3 cycles, a
+        stop at cycle N blocks re-entry in cycles N, N+1 and N+2.
+        """
+        inicio = self.cooldowns.get(moeda)
+        if inicio is None:
+            return False
+        return 0 <= ciclo - inicio < self.config.cooldown_pos_stop_ciclos
+
+    def cooldown_restante(self, moeda: str, ciclo: int) -> int:
+        """Cycles of cooldown still left for this coin (0 if none)."""
+        inicio = self.cooldowns.get(moeda)
+        if inicio is None:
+            return 0
+        return max(0, self.config.cooldown_pos_stop_ciclos - (ciclo - inicio))
+
+    def verificar_stop(self, precos_atuais: dict[str, float],
+                       ciclo: int = 0) -> list[dict]:
+        """Closes positions past their stop and returns one event per stop.
+
+        The returned events are the audit trail: the caller (rodar_ciclo)
+        records them as "venda" decisions in historico.csv, so a stop
+        close is visible in the history, counts as a trade and its fee
+        enters taxas_acumuladas — instead of silently vanishing from
+        the books while only the cash moved.
+
+        A stop also starts the cooldown for that coin (see em_cooldown):
+        no new position in it until the cooldown expires.
+        """
+        stops: list[dict] = []
         for moeda in list(self.posicoes):
             pos = self.posicoes[moeda]
             preco = precos_atuais.get(moeda)
@@ -71,21 +107,46 @@ class Carteira:
                 if variacao >= self.config.stop_short_pct:
                     taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
                     custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
+                    taxa = -pos["qtd"] * preco * taxa_fut
+                    lucro = round(-pos["qtd"] * (pos["preco_medio"] - preco), 2)
                     self.caixa_usd -= custo_recompra
                     self.trades.append(
                         Trade(moeda, "venda", preco, round(custo_recompra, 2),
                               f"short stop {variacao:.1%}")
                     )
                     del self.posicoes[moeda]
+                    self.cooldowns[moeda] = ciclo
+                    stops.append({
+                        "moeda": moeda, "preco": preco, "variacao": variacao,
+                        "tipo": "short",
+                        "taxa_usd": round(taxa, 2),
+                        "valor_usd": round(custo_recompra, 2),
+                        "motivo": (f"short stop {variacao:.1%}: price rose above the "
+                                   f"+{self.config.stop_short_pct:.0%} stop, "
+                                   f"profit/loss US$ {lucro}"),
+                    })
                 continue
             if variacao <= -self.config.stop_loss_pct:
                 taxa_spot = self.config.taxa_spot_pct + self.config.slippage_pct
                 valor = pos["qtd"] * preco * (1 - taxa_spot)
+                taxa = pos["qtd"] * preco * taxa_spot
+                lucro = round(pos["qtd"] * (preco - pos["preco_medio"]), 2)
                 self.caixa_usd += valor
                 self.trades.append(
                     Trade(moeda, "venda", preco, round(valor, 2), f"stop {variacao:.1%}")
                 )
                 del self.posicoes[moeda]
+                self.cooldowns[moeda] = ciclo
+                stops.append({
+                    "moeda": moeda, "preco": preco, "variacao": variacao,
+                    "tipo": "long",
+                    "taxa_usd": round(taxa, 2),
+                    "valor_usd": round(valor, 2),
+                    "motivo": (f"stop {variacao:.1%}: price fell below the "
+                               f"-{self.config.stop_loss_pct:.0%} stop, "
+                               f"profit/loss US$ {lucro}"),
+                })
+        return stops
 
     def abrir_short(self, moeda: str, preco: float, score: float) -> bool:
         """Opens a short with no leverage: sells borrowed coins, gains if it falls.

@@ -145,10 +145,12 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         carteira.caixa_usd = estado["caixa_usd"]
         carteira.posicoes = estado.get("posicoes", {})
         carteira.funding_acumulado_usd = estado.get("funding_acumulado_usd", 0.0)
+        carteira.cooldowns = estado.get("cooldowns", {})
     shorts_abertos = [m for m, p in carteira.posicoes.items()
                       if p.get("qtd", 0) < 0]
+    ciclo_atual = estado.get("ciclos", 0) + 1
     decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates,
-                           variante=variante, agora=agora)
+                           variante=variante, agora=agora, ciclo=ciclo_atual)
     if shorts_abertos and not funding_rates:
         for _m in shorts_abertos:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",

@@ -46,6 +46,11 @@ class Config:
     short_pct: float = 0.08  # 8% of capital per short
     score_maximo_short: float = 50.0  # only opens a short with score <= 50 AND negative momentum
     stop_short_pct: float = 0.10  # 10% — if it rises 10% from entry, it closes
+    # Cooldown after a stop: a coin whose stop fired rests this many
+    # cycles (hours) before it can be traded again — no immediate
+    # re-entry at a worse price right after the stop. Take-profit
+    # closes do NOT trigger a cooldown, only stops do.
+    cooldown_pos_stop_ciclos: int = 3
     # Anti-scam filters (see antigolpe.py — passing them is no guarantee)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0

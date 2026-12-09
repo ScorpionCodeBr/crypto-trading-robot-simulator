@@ -6,7 +6,9 @@ via GitHub Actions, free). In each cycle it:
 1. Fetches real prices (Binance, no key; CoinGecko as fallback).
 2. Scores each coin (score 0-100).
 3. Only buys if the score is high AND the expected gain beats the fees.
-4. Sells if the score plummets or the stop triggers.
+4. Sells if the score plummets or the stop triggers. A stop also
+   starts a 3-cycle cooldown for that coin: no re-entry right after
+   the stop, in either direction (long or short).
 5. Saves everything in `state/estado.json` and `state/historico.csv`, so
    you can follow what it did and why.
 
@@ -141,12 +143,19 @@ def carregar_estado(caminho: Path) -> dict:
 def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
                    trades_total: int | None = None) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
+    # Persist only cooldowns still active at this cycle; expired ones
+    # are history, not state.
+    cooldowns_ativos = {
+        moeda: inicio for moeda, inicio in carteira.cooldowns.items()
+        if 0 <= ciclos - inicio < carteira.config.cooldown_pos_stop_ciclos
+    }
     estado = {
         "caixa_usd": round(carteira.caixa_usd, 2),
         "posicoes": carteira.posicoes,
         "ciclos": ciclos,
         "trades": trades_total if trades_total is not None else len(carteira.trades),
         "funding_acumulado_usd": round(carteira.funding_acumulado_usd, 4),
+        "cooldowns": cooldowns_ativos,
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
     }
     caminho.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -209,7 +218,8 @@ def registrar_historico(caminho: Path, linha: dict) -> None:
 def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
                 funding_rates: dict | None = None,
-                variante: str = "controle") -> list[dict]:
+                variante: str = "controle",
+                ciclo: int = 0) -> list[dict]:
     """One agent cycle: decides buys/sells and returns the decisions.
 
     `funding_rates`: {coin: rate per 8h} from Binance (or None to
@@ -219,6 +229,10 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     `variante` picks the thesis in VARIANTES; "controle" is the current thesis.
     Each variant has its own virtual wallet (the caller loads
     and saves the right state); the code is the same, only the rules change.
+
+    `ciclo` is the cycle number (from the persisted state): it drives
+    the post-stop cooldown, so a stop in this cycle blocks re-entry
+    in the same coin for `config.cooldown_pos_stop_ciclos` cycles.
     """
     params = VARIANTES.get(variante, VARIANTES["controle"])
     sc_compra = params["score_compra"]
@@ -228,8 +242,16 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     permitir_short = params["permitir_short"]
     agora = agora or datetime.now(timezone.utc).isoformat()
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
-    carteira.verificar_stop(precos)
     decisoes: list[dict] = []
+    # Stops first: a stop close is a real trade — record it in the
+    # decisions so historico.csv, the trade count and the accumulated
+    # fees all see it (before this fix it only moved the cash).
+    for _stop in carteira.verificar_stop(precos, ciclo=ciclo):
+        decisoes.append({"quando": agora, "moeda": _stop["moeda"], "acao": "venda",
+                         "preco": _stop["preco"], "score": 0.0,
+                         "motivo": _stop["motivo"],
+                         "taxas_usd": _stop["taxa_usd"],
+                         "valor_usd": _stop["valor_usd"]})
     if funding_rates:
         for _d in aplicar_funding(carteira, precos, funding_rates):
             _d["quando"] = agora
@@ -300,6 +322,20 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                              "preco": preco, "score": score["score"],
                              "motivo": motivo_venda,
                              "taxas_usd": custo, "valor_usd": valor})
+            continue
+
+        # Cooldown after a stop: no new position in this coin (long or
+        # short) while it lasts — the stop fired for a reason, and the
+        # score barely changes within one hour (daily prices), so an
+        # immediate re-entry would just chase the same move at a worse
+        # price. Recorded as "parado" so the history shows why it waited.
+        if carteira.em_cooldown(moeda, ciclo):
+            restantes = carteira.cooldown_restante(moeda, ciclo)
+            decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                             "preco": preco, "score": score["score"],
+                             "motivo": (f"cooldown after stop: {restantes} cycle(s) left "
+                                        f"before trading {moeda} again"),
+                             "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
 
         if (permitir_short and moeda not in carteira.posicoes and moeda in config.short_moedas
