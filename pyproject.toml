@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "simulador-que-vira-robo-trader-de-cripto"
+name = "crypto-trading-robot-simulator"
 version = "0.2.0"
 description = "Train for free, spend nothing. When you're ready, it becomes a robot that buys and sells crypto on its own. Today: open-source paper-trading simulator, no real money."
 readme = "README.md"

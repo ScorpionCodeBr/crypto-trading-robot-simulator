@@ -1,8 +1,8 @@
 # Simulator That Becomes a Crypto Trading Robot
 
-[![CI](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/actions/workflows/ci.yml/badge.svg)](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/actions/workflows/ci.yml)
+[![CI](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto?style=social)](https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/ScorpionCodeBr/crypto-trading-robot-simulator?style=social)](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/stargazers)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
 🇧🇷 Versão em português: [README.pt-BR.md](README.pt-BR.md)
@@ -44,8 +44,8 @@ the thesis gets redone. See `ROADMAP.md`.
 ## Quickstart — under 5 minutes
 
 ```bash
-git clone https://github.com/ScorpionCodeBr/simulador-que-vira-robo-trader-de-cripto.git
-cd simulador-que-vira-robo-trader-de-cripto
+git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
+cd crypto-trading-robot-simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .[dev]
 
