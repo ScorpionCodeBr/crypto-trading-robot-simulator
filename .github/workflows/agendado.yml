@@ -1,17 +1,17 @@
-name: Simulador agendado
+name: Scheduled simulator
 
-# Agente 24/7, grátis, no GitHub Actions: roda a cada 1 hora,
-# com preços reais da Binance (CoinGecko de reserva). Em cada ciclo
-# ele só opera (fictício) se o ganho esperado superar as taxas da
-# Binance (spot 0,1% + slippage 0,05%; short 0,05% + slippage 0,05%;
-# sem gás). O estado (caixa, posições, histórico) é guardado em
-# state/ e commitado de volta no repositório, para acompanhar o que
-# ele fez. Se algo quebrar, a execução fica vermelha na aba Actions.
+# 24/7 agent, free, on GitHub Actions: runs every 1 hour,
+# with real Binance prices (CoinGecko as fallback). In each cycle
+# it only trades (fictitious) if the expected gain beats the
+# Binance fees (spot 0.1% + slippage 0.05%; short 0.05% + slippage 0.05%;
+# no gas). The state (cash, positions, history) is saved in
+# state/ and committed back to the repository, so you can follow what
+# it did. If something breaks, the run turns red in the Actions tab.
 on:
-  # Minuto 7 de cada hora (fora do pico :00/:15/:30/:45): o
-  # agendador do GitHub descarta corridas em horários de pico e o
-  # primeiro agendamento pode demorar horas para registrar.
-  # Trocar a linha do cron também re-registra o agendamento.
+  # Minute 7 of each hour (off-peak :00/:15/:30/:45): the
+  # GitHub scheduler drops runs at peak times, and the
+  # first schedule can take hours to register.
+  # Changing the cron line also re-registers the schedule.
   schedule:
     - cron: "7 * * * *"
   workflow_dispatch:
@@ -20,8 +20,8 @@ permissions:
   contents: write
   actions: write
 
-# Só uma cadeia de ciclos por vez: se o agendador do GitHub e a
-# auto-disparo dispararem juntos, o segundo espera a vez.
+# Only one cycle chain at a time: if the GitHub scheduler and the
+# self-dispatch fire together, the second one waits its turn.
 concurrency:
   group: agente-unico
   cancel-in-progress: false
@@ -34,44 +34,44 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar dependências
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e .[dev]
-      - name: Testes
+      - name: Tests
         run: PYTHONPATH=src python -m pytest tests/ -q
-      - name: Ciclo do agente (preços reais, paper trading)
+      - name: Agent cycle (real prices, paper trading)
         run: PYTHONPATH=src python -m simulador.main ciclo
-      - name: Guardar estado e histórico no repositório
+      - name: Save state and history to the repository
         run: |
           git config user.name "simulador-agente"
           git config user.email "simulador-agente@users.noreply.github.com"
           git add state/
-          git diff --cached --quiet || git commit -m "Agente: ciclo a cada 1h (paper trading)"
+          git diff --cached --quiet || git commit -m "Agent: hourly cycle (paper trading)"
           git push
-      - name: Guardar relatório
+      - name: Save report
         run: PYTHONPATH=src python -m simulador.main relatorio --walk-forward || true
-      - name: Relatório financeiro do histórico
+      - name: Financial report from history
         run: PYTHONPATH=src python -m simulador.main relatorio-financeiro || true
-      - name: Upload dos relatórios
+      - name: Upload reports
         uses: actions/upload-artifact@v4
         with:
           name: relatorios-simulador
           path: results/
           retention-days: 30
-      # Auto-disparo: o motivo de nenhum ciclo agendado ter rodado é
-      # o agendador do GitHub, que é "melhor esforço" e pode demorar
-      # horas para registrar um agendamento novo — o arquivo, a branch
-      # e o cron estão certos, e o workflow está ativo. Em vez de
-      # depender só dele, cada ciclo agenda o próximo sozinho: espera
-      # 1 hora e dispara uma nova execução via API, com o token
-      # interno do GitHub (sem chave de ninguém). O agendamento fica
-      # como reserva, caso a cadeia quebre. O passo roda mesmo se o
-      # ciclo falhar (if: always), para a cadeia não morrer por um erro.
-      - name: Agendar próximo ciclo (auto-disparo)
+      # Self-dispatch: the reason no scheduled cycle ever ran is
+      # the GitHub scheduler, which is "best effort" and can take
+      # hours to register a new schedule — the file, the branch
+      # and the cron are correct, and the workflow is active. Instead of
+      # relying on it alone, each cycle schedules the next one itself: it waits
+      # 1 hour and triggers a new run via the API, with the
+      # built-in GitHub token (nobody's key). The schedule stays
+      # as a backup, in case the chain breaks. The step runs even if the
+      # cycle fails (if: always), so the chain does not die on an error.
+      - name: Schedule next cycle (self-dispatch)
         if: ${{ always() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 3600
-          gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Próximo ciclo agendado"
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/agendado.yml/dispatches" -f ref=main && echo "Next cycle scheduled"
