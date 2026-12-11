@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-11T10:05:02.540911+00:00
+Updated at: 2026-12-11T11:05:43.079223+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,10 +9,10 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 159
-- Decisions: 1579 (buys: 0, sells: 0, idle: 954)
-- Initial capital: US$ 10,000.00 | Total value: US$ 9,958.35
-- Return: -0.42% | Gain/loss: US$ -41.65
+- Cycles recorded: 160
+- Decisions: 1589 (buys: 0, sells: 0, idle: 960)
+- Initial capital: US$ 10,000.00 | Total value: US$ 9,959.32
+- Return: -0.41% | Gain/loss: US$ -40.68
 - Accumulated fees (fictitious): US$ 34.40
 - Cash in USDC: US$ 13,088.19
 
@@ -23,7 +23,7 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Mistakes
 
-- Negative return so far: -0.42%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
+- Negative return so far: -0.41%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
 - Fees were paid with no trade closed — check this.
 
 ## Lesson from this cycle
