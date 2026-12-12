@@ -1343,3 +1343,13 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-12T15:24:44.691298+00:00,solana,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-12T15:24:44.691298+00:00,binancecoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-12T15:24:44.691298+00:00,bitcoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-12T16:25:19.490854+00:00,ethereum,funding,1471.61,0.0,"short funding received: rate 0.0019% per 8h, US$ +0.0020 over 1.0h",0.0,0.002
+2026-12-12T16:25:19.490854+00:00,solana,funding,57.97,0.0,"short funding received: rate 0.0026% per 8h, US$ +0.0025 over 1.0h",0.0,0.0025
+2026-12-12T16:25:19.490854+00:00,binancecoin,funding,452.2,0.0,"short funding received: rate 0.0000% per 8h, US$ +0.0000 over 1.0h",0.0,0.0
+2026-12-12T16:25:19.490854+00:00,bitcoin,funding,48185.01,0.0,"short funding paid: rate -0.0009% per 8h, US$ -0.0008 over 1.0h",0.0,-0.0008
+2026-12-12T16:25:19.490854+00:00,bitcoin,parado,48185.01,48.4,"short open, waiting for a drop",0.0,0.0
+2026-12-12T16:25:19.490854+00:00,ethereum,parado,1471.61,47.9,"short open, waiting for a drop",0.0,0.0
+2026-12-12T16:25:19.490854+00:00,solana,parado,57.97,42.0,"short open, waiting for a drop",0.0,0.0
+2026-12-12T16:25:19.490854+00:00,cardano,parado,0.1255,42.9,no strong signal to trade,0.0,0.0
+2026-12-12T16:25:19.490854+00:00,chainlink,parado,7.226,41.4,no strong signal to trade,0.0,0.0
+2026-12-12T16:25:19.490854+00:00,binancecoin,parado,452.2,48.2,"short open, waiting for a drop",0.0,0.0
