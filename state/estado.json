@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 11888.19,
+  "caixa_usd": 12273.79,
   "posicoes": {
     "ethereum": {
       "qtd": -0.561538,
@@ -28,15 +28,11 @@
     "tron": {
       "qtd": 1452.363636,
       "preco_medio": 0.275
-    },
-    "stellar": {
-      "qtd": 3147.360126,
-      "preco_medio": 0.1269
     }
   },
-  "ciclos": 213,
-  "trades": 8,
+  "ciclos": 214,
+  "trades": 9,
   "funding_acumulado_usd": 0.0036,
   "cooldowns": {},
-  "atualizado_em": "2026-12-13T15:46:09.409241+00:00"
+  "atualizado_em": "2026-12-13T16:47:15.941333+00:00"
 }
