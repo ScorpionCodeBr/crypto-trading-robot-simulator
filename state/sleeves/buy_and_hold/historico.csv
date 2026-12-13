@@ -1,0 +1,21 @@
+quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
+2026-12-13T04:33:23.873677+00:00,bitcoin,compra,48001.75,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,ethereum,compra,1473.15,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,solana,compra,57.8,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,cardano,compra,0.1241,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,chainlink,compra,7.19,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,binancecoin,compra,453.42,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,ripple,compra,0.786,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,dogecoin,compra,0.0482,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,avalanche-2,compra,5.788,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,polkadot,compra,0.546,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,tron,compra,0.2745,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,litecoin,compra,40.07,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,near,compra,2.493,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,sui,compra,0.5817,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,uniswap,compra,3.914,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,aptos,compra,0.3364,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,arbitrum,compra,0.0989,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,stellar,compra,0.1244,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,hedera-hashgraph,compra,0.0471,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0
+2026-12-13T04:33:23.873677+00:00,cosmos,compra,1.003,0.0,"buy-and-hold: initial equal-weight buy, never sells",0.6,400.0

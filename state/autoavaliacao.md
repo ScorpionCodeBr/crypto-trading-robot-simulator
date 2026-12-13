@@ -1,30 +1,31 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-13T03:32:29.011944+00:00
+Updated at: 2026-12-13T04:33:28.916455+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
 
-Coins in an uptrend, with positive momentum, relevant volume and controlled volatility tend to keep rising in the short term, enough to pay the fees (0.8% + US$ 2 per trade).
+Coins in an uptrend, with positive momentum, relevant volume and controlled volatility tend to keep rising in the short term, enough to pay the Binance-model fees (long: 0.1% taker + 0.05% slippage; short: 0.05% taker + 0.05% slippage).
 
 ## Numbers so far
 
-- Cycles recorded: 200
-- Decisions: 1989 (buys: 0, sells: 0, idle: 1200)
-- Initial capital: US$ 10,000.00 | Total value: US$ 9,908.39
-- Return: -0.92% | Gain/loss: US$ -91.61
-- Accumulated fees (fictitious): US$ 34.40
-- Cash in USDC: US$ 13,088.19
+- Cycles recorded: 201
+- Decisions: 2013 (buys: 1, sells: 0, shorts: 5, idle: 1219)
+- Initial capital: US$ 10,000.00 | Total value: US$ 9,911.05
+- Return: -0.89% | Gain/loss: US$ -88.95
+- Accumulated fees (fictitious): US$ 35.00
+- Cash in USDC: US$ 12,688.19
 
 ## Wins
 
-- The agent stayed idle with no strong signal — it did not buy just to buy.
-- USDC reserve preserved: US$ 13,088.19 in cash (minimum 20% of capital).
+- 1 buy(s) only with score >= 75 and expected gain covering the fees.
+- 5 short(s) opened only on a weak score with negative 7-day momentum, no leverage.
+- USDC reserve preserved: US$ 12,688.19 in cash (minimum 20% of capital).
 
 ## Mistakes
 
-- Negative return so far: -0.92%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
-- Fees were paid with no trade closed — check this.
+- Negative return so far: -0.89%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
+- Fees were paid and no trade has closed yet — open positions still have to earn them back.
 
 ## Lesson from this cycle
 

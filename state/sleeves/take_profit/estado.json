@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 13196.8,
+  "caixa_usd": 12796.8,
   "posicoes": {
     "bitcoin": {
       "qtd": -0.017109,
@@ -20,11 +20,15 @@
       "qtd": -1.729047,
       "preco_medio": 462.22,
       "tipo": "short"
+    },
+    "litecoin": {
+      "qtd": 9.967557,
+      "preco_medio": 40.07
     }
   },
-  "ciclos": 166,
-  "trades": 0,
+  "ciclos": 167,
+  "trades": 1,
   "funding_acumulado_usd": 0.0035,
   "cooldowns": {},
-  "atualizado_em": "2026-12-13T03:32:28.984677+00:00"
+  "atualizado_em": "2026-12-13T04:33:28.876572+00:00"
 }

@@ -1,0 +1,90 @@
+{
+  "caixa_usd": 9200.0,
+  "posicoes": {
+    "bitcoin": {
+      "qtd": 0.000832,
+      "preco_medio": 48001.75
+    },
+    "ethereum": {
+      "qtd": 0.027112,
+      "preco_medio": 1473.15
+    },
+    "solana": {
+      "qtd": 0.691003,
+      "preco_medio": 57.8
+    },
+    "cardano": {
+      "qtd": 321.837228,
+      "preco_medio": 0.1241
+    },
+    "chainlink": {
+      "qtd": 5.554937,
+      "preco_medio": 7.19
+    },
+    "binancecoin": {
+      "qtd": 0.088086,
+      "preco_medio": 453.42
+    },
+    "ripple": {
+      "qtd": 50.814249,
+      "preco_medio": 0.786
+    },
+    "dogecoin": {
+      "qtd": 828.630705,
+      "preco_medio": 0.0482
+    },
+    "avalanche-2": {
+      "qtd": 6.900484,
+      "preco_medio": 5.788
+    },
+    "polkadot": {
+      "qtd": 73.150183,
+      "preco_medio": 0.546
+    },
+    "tron": {
+      "qtd": 145.500911,
+      "preco_medio": 0.2745
+    },
+    "litecoin": {
+      "qtd": 0.996756,
+      "preco_medio": 40.07
+    },
+    "near": {
+      "qtd": 16.020858,
+      "preco_medio": 2.493
+    },
+    "sui": {
+      "qtd": 68.660822,
+      "preco_medio": 0.5817
+    },
+    "uniswap": {
+      "qtd": 10.204394,
+      "preco_medio": 3.914
+    },
+    "aptos": {
+      "qtd": 118.727705,
+      "preco_medio": 0.3364
+    },
+    "arbitrum": {
+      "qtd": 403.842265,
+      "preco_medio": 0.0989
+    },
+    "stellar": {
+      "qtd": 321.061093,
+      "preco_medio": 0.1244
+    },
+    "hedera-hashgraph": {
+      "qtd": 847.983015,
+      "preco_medio": 0.0471
+    },
+    "cosmos": {
+      "qtd": 39.820538,
+      "preco_medio": 1.003
+    }
+  },
+  "ciclos": 1,
+  "trades": 20,
+  "funding_acumulado_usd": 0.0,
+  "cooldowns": {},
+  "atualizado_em": "2026-12-13T04:33:28.901042+00:00"
+}
