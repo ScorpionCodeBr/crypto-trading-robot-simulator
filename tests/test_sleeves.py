@@ -24,7 +24,9 @@ def _score(valor, momentum=0.0):
 
 def test_variantes_definidas():
     assert set(VARIANTES) == {"controle", "take_profit", "reversao",
-                              "entrada_antecipada", "so_long"}
+                              "entrada_antecipada", "so_long",
+                              "buy_and_hold", "dca", "tese_antiga",
+                              "score_baixo", "momentum_forte"}
     # 09/12/2026: the three losing theses were replaced (see RELATORIO_TESE.md,
     # "Troca de teses — 09/12/2026"). Names kept, rules changed.
     assert VARIANTES["controle"]["take_profit_pct"] == 0.10

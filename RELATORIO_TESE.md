@@ -393,3 +393,78 @@ short opens under the new rules unless the fall is strong (score <=
 35 and momentum < -10%). `state/` and `.github/workflows/` were not
 touched. Tests: 73 -> 92 passing (17 new in `tests/test_novas_teses.py`
 proving each new rule, 2 updated in `tests/test_sleeves.py`).
+
+## Live-data notes — what the numbers do and do not include (09/12/2026)
+
+Verified 2026-12-09 18:06 (-03) against the live repo state (cycle 123,
+controle US$ 9,832.01, -1.68%). Three historical facts that affect how
+the 7-day sleeve comparison must be read. None of them was rewritten:
+history is history.
+
+1. **Two sleeves started with positions already open, and no entry fee
+   was charged for them.** When the sleeves were created on 06/12/2026
+   (first recorded cycle 21:12), `take_profit` already held 4 shorts
+   (BTC/ETH/SOL/BNB, US$ 800 each) and `reversao` already held 5 longs
+   (BTC/ETH/SOL/ADA/LINK, ~US$ 1,600 each) — with no `short`/`compra`
+   row in their own `historico.csv` and no fee in their accumulated
+   fees (`take_profit` taxas US$ 0.00, `reversao` US$ 0.00). At the
+   current fee model the missing entry fees are ~US$ 3.20 for
+   `take_profit` (4 x US$ 0.80) and ~US$ 12.00 for `reversao`
+   (5 x US$ 2.40) — US$ 15.20 in total. Effect on the reported returns
+   at cycle 123: `take_profit` -0.43% would read ~-0.46%, `reversao`
+   +0.47% would read ~+0.35%. The ranking does not change (`reversao`
+   is still the best sleeve), but the two sleeves are flattered by
+   ~0.03pp and ~0.12pp respectively. `entrada_antecipada` and
+   `so_long` are clean: every position they hold was opened by a
+   recorded decision with its fee (6 trades, US$ 4.88).
+2. **`take_profit` and `reversao` are missing their first 5 cycles of
+   history.** Their `evolucao.csv` files have 83 rows for 88 recorded
+   cycles, and their `historico.csv` files are short by the same 5
+   cycles (early 06/12, when cycles still ran every 15 minutes).
+   Every cycle since 07/12 is recorded (`entrada_antecipada` and
+   `so_long`: 69 rows for 69 cycles, exact).
+3. **The short-open note printed the wrong threshold until 09/12.**
+   The history note said "score <= 50.0" (the config default) even
+   when the variant only shorts at score <= 35.0 — the
+   `entrada_antecipada` re-open on 09/12 18:37 UTC reads "<= 50.0"
+   while the real gate was 35.0. Fixed 09/12 in `agente.py` (the note
+   now prints the variant's own `sc_max_short`) with a regression
+   test in `tests/test_short.py`; the old rows keep the wrong number
+   as historical fact.
+4. **Funding is still zero — not because it is free, but because it
+   cannot be measured.** Every cycle records "Funding not calculated
+   (Binance futures API unavailable); nothing charged" and
+   `funding_acumulado_usd` stays US$ 0.00. The open shorts' true cost
+   is therefore understated by whatever funding would have been; the
+   gap is recorded, never invented.
+5. **One stop-close left no row in the controle history.** The first
+   BTC short (opened 06/12 at US$ 44,807.62) stopped out on 09/12 at
+   13:34 UTC, when BTC hit US$ 49,613.91 (+10.7%, past the +10%
+   stop), and the agent reopened a new short in the SAME cycle at
+   that worse price — the bug the 3-cycle post-stop cooldown now
+   prevents. The close moved the cash (the loss, ~US$ 86, IS in the
+   return), but the stop-recording fix was not live yet at 13:34, so
+   no `venda` row was written: `trades` shows 5 instead of 6 and
+   `taxas_acumuladas` misses the ~US$ 0.80 close fee. The same gap
+   does not exist in `entrada_antecipada`, whose BTC stop at 15:35
+   the same day WAS recorded (P&L -US$ 80.11) after the fix.
+
+## Deep 5-day analysis — 11/12/2026 (LOCAL ONLY, upload frozen until 17/12)
+
+Live control (cycle 157, 11/12 07:02 UTC): US$ 9,970.48 (-0.30%),
+US$ 9,967.36 net of the ~US$ 3.12 closing fees on the 4 open shorts.
+Same period (06/12 05:55 UTC → 11/12 07:02 UTC, fees included):
+buy-and-hold 6 coins equal-weight US$ 10,066.18 (+0.66%); buy-and-hold
+of only the 4 shorted coins +1.84%; DCA (5 × US$ 2,000 daily, 6 coins)
+US$ 9,744.90 (-2.55%); staying in USDC 0.00%. Sleeves: take_profit
++0.96%, entrada_antecipada +0.42%, so_long 0.00%, reversao -3.03%.
+
+Verdict: the main thesis does NOT beat buy-and-hold in this window
+(-0.30% vs +0.66%), beats DCA only because DCA bought into the rally
+top, and loses even to idle USDC. The long leg was never tested: 0 buys
+in 157 cycles, max score 73.1 < 75. All P&L came from shorts into a
+rising market (BTC +6.76%, ETH +4.49%); the 09/12 BTC stop (~-US$ 86)
+exceeds the whole net loss. No irreversible-loss trigger: max drawdown
+-2.51%, capital floor 97.49% of initial. Full numbers in the goal
+hidden files (analise-5-dias-2026-12-11/ANALISE.md). Not uploaded:
+owner upload freeze until 17/12/2026.

@@ -40,6 +40,24 @@ SIMBOLOS_BINANCE = {
     "cardano": "ADAUSDT",
     "chainlink": "LINKUSDT",
     "binancecoin": "BNBUSDT",
+    # Added 2026-12-11 (6 -> 10 coins, PLANO_FUTURO.md expansion step):
+    # liquid, large-cap, real Binance daily klines verified before adding.
+    "ripple": "XRPUSDT",
+    "dogecoin": "DOGEUSDT",
+    "avalanche-2": "AVAXUSDT",
+    "polkadot": "DOTUSDT",
+    # Added 2026-12-11 (10 -> 20 coins, same verification; TON excluded:
+    # its last Binance spot candle was 2026-06-30, stale feed).
+    "tron": "TRXUSDT",
+    "litecoin": "LTCUSDT",
+    "near": "NEARUSDT",
+    "sui": "SUIUSDT",
+    "uniswap": "UNIUSDT",
+    "aptos": "APTUSDT",
+    "arbitrum": "ARBUSDT",
+    "stellar": "XLMUSDT",
+    "hedera-hashgraph": "HBARUSDT",
+    "cosmos": "ATOMUSDT",
 }
 
 
@@ -126,12 +144,33 @@ def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
     return rates
 
 
+def _fechamentos_diarios(pontos: list) -> list[float]:
+    """Resamples [timestamp_ms, price] points to one close per UTC day.
+
+    The fallback source changes granularity with the requested window
+    (intraday points for short windows, daily only for long ones),
+    while scoring and the backtest assume `SeriePrecos.precos` are
+    DAILY closes. Feeding intraday points through as if they were
+    days silently corrupts every score: "7-day momentum" becomes
+    7 hours, the 30-day average becomes 30 hours (adversarial review
+    2026-12-09). The last point of each UTC day is that day's close;
+    already-daily input passes through unchanged.
+    """
+    por_dia: dict[int, float] = {}
+    for ts_ms, preco in pontos:
+        por_dia[int(ts_ms) // 86_400_000] = round(float(preco), 4)
+    return [por_dia[dia] for dia in sorted(por_dia)]
+
+
 def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
     """Fetches real prices via CoinGecko. Requires internet and the `requests` package.
 
     The free API limits calls (429). That is why each coin gets
     3 attempts with growing waits, and a coin that stays
     blocked is skipped instead of bringing down the whole cycle.
+    Points are resampled to daily closes (see _fechamentos_diarios),
+    so a fallback series is directly comparable to a primary-source
+    daily series.
     """
     import time
 
@@ -154,7 +193,7 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrec
         if dados is None:
             print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
             continue
-        precos = [round(p[1], 4) for p in dados]
+        precos = _fechamentos_diarios(dados)
         series.append(SeriePrecos(moeda=moeda, precos=precos))
         time.sleep(2)  # spaces the calls to avoid hitting the limit
     return series

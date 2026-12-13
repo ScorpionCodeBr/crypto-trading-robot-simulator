@@ -16,7 +16,8 @@ from pathlib import Path
 TESE = (
     "Coins in an uptrend, with positive momentum, relevant volume "
     "and controlled volatility tend to keep rising in the short term, "
-    "enough to pay the fees (0.8% + US$ 2 per trade)."
+    "enough to pay the Binance-model fees (long: 0.1% taker + 0.05% slippage; "
+    "short: 0.05% taker + 0.05% slippage)."
 )
 
 
@@ -44,6 +45,7 @@ def gerar_autoavaliacao(
     evolucao = _ler_csv(Path(evolucao_path))
     compras = [d for d in historico if d.get("acao") == "compra"]
     vendas = [d for d in historico if d.get("acao") == "venda"]
+    shorts = [d for d in historico if d.get("acao") == "short"]
     parado = [d for d in historico if d.get("acao") == "parado"]
     taxas = sum(_num(d, "taxas_usd") for d in historico)
     valor_final = _num(evolucao[-1], "valor_total_usd") if evolucao else capital_inicial
@@ -52,18 +54,20 @@ def gerar_autoavaliacao(
 
     acertos: list[str] = []
     erros: list[str] = []
-    if not compras and not vendas:
+    if not compras and not vendas and not shorts:
         acertos.append("The agent stayed idle with no strong signal — it did not buy just to buy.")
     if compras:
         acertos.append(f"{len(compras)} buy(s) only with score >= 75 and expected gain covering the fees.")
+    if shorts:
+        acertos.append(f"{len(shorts)} short(s) opened only on a weak score with negative 7-day momentum, no leverage.")
     if vendas:
         erros.append(f"{len(vendas)} sell(s) — each sale is a thesis that broke (score < 50 or stop). See the reasons in the history.")
     if retorno < 0:
         erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.")
     else:
         acertos.append(f"Return so far: {retorno}%.")
-    if taxas > 0 and not compras and not vendas:
-        erros.append("Fees were paid with no trade closed — check this.")
+    if taxas > 0 and not vendas:
+        erros.append("Fees were paid and no trade has closed yet — open positions still have to earn them back.")
     if caixa < capital_inicial * 0.20:
         erros.append("CRITICAL ERROR: USDC cash below the 20% minimum reserve.")
     else:
@@ -85,7 +89,7 @@ Fictitious money. Not investment advice.
 ## Numbers so far
 
 - Cycles recorded: {len(evolucao)}
-- Decisions: {len(historico)} (buys: {len(compras)}, sells: {len(vendas)}, idle: {len(parado)})
+- Decisions: {len(historico)} (buys: {len(compras)}, sells: {len(vendas)}, shorts: {len(shorts)}, idle: {len(parado)})
 - Initial capital: US$ {capital_inicial:,.2f} | Total value: US$ {valor_final:,.2f}
 - Return: {retorno}% | Gain/loss: US$ {valor_final - capital_inicial:,.2f}
 - Accumulated fees (fictitious): US$ {taxas:,.2f}

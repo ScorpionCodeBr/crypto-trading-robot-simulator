@@ -98,8 +98,37 @@ VARIANTES = {
                            "score_maximo_short": 35.0, "momentum_minimo_short_pct": -10.0},
     "so_long": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                 "take_profit_pct": 0.0, "permitir_short": False},
+    # --- Parallel models added 2026-12-11 (local only, upload frozen
+    # until the 2026-12-17 decision). Two kinds: RULERS (benchmarks the
+    # theses must beat, running live instead of computed offline) and
+    # extra strategy variants testing one distinct hypothesis each.
+    # Ruler: buy every coin once at max_por_moeda_pct (20 x 4% = 80%,
+    # same envelope as the theses), never sell, no stop. Pure exposure.
+    "buy_and_hold": {"modo": "buy_and_hold"},
+    # Ruler: dollar-cost averaging — buys a fixed slice of every coin
+    # once a week regardless of score, never sells, no stop. The day-10
+    # gate requires beating DCA; now DCA exists as a live ruler.
+    "dca": {"modo": "dca"},
+    # The pre-swap controle thesis (06/12 rules: buy >= 75, sell < 50,
+    # no take-profit, short score <= 50 and 7d momentum < -5%), kept
+    # running as a frozen control so the 09/12 swap can be judged
+    # against its counterfactual live, not only in backtest.
+    "tese_antiga": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+                    "take_profit_pct": 0.0, "permitir_short": True},
+    # Loose entry: buy >= 50 (the long side barely traded at 60/75 —
+    # score max was 73.1 in the first 5 days). Tests whether entering
+    # earlier and more often beats waiting for a strong score.
+    "score_baixo": {"score_compra": 50.0, "score_venda": 45.0, "inverter": False,
+                    "take_profit_pct": 0.10, "permitir_short": False},
+    # Strong momentum only: same as controle but the 7d momentum must
+    # be >= +5% to buy. Tests whether filtering for real strength
+    # beats buying every score >= 60.
+    "momentum_forte": {"score_compra": 60.0, "score_venda": 55.0, "inverter": False,
+                       "take_profit_pct": 0.10, "permitir_short": False,
+                       "momentum_minimo_compra_pct": 5.0},
 }
-SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long"]
+SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
+           "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
 # Binance fees (same as the real robot — see config.py):
 TAXA_SPOT_PCT = 0.001     # 0.1% — long (spot, standard taker)
 TAXA_FUTURES_PCT = 0.0005  # 0.05% — short (USDT futures, standard taker)
@@ -242,6 +271,85 @@ def registrar_historico(caminho: Path, linha: dict) -> None:
         w.writerow(linha)
 
 
+# Rulers (buy_and_hold / dca): benchmarks, not strategies. They ignore
+# the score, never sell and have no stop — that is the point: they show
+# what doing nothing clever would have earned, in the same 80/20
+# envelope (20% USDC reserve) the theses trade in.
+DCA_CICLOS_ENTRE_COMPRAS = 168  # weekly (1 cycle = 1 hour)
+DCA_PCT_POR_MOEDA = 0.004       # 0.4% of capital per coin per week
+                                # (20 coins x 0.4% = 8%/week; ~10 weeks
+                                # to invest the 80%)
+
+
+def _comprar_regua(carteira: Carteira, moeda: str, preco: float,
+                   valor: float, agora: str, motivo: str) -> dict:
+    """Buys `valor` USD of a coin for a ruler, averaging into any
+    existing position (DCA). Same Binance fee model as the theses."""
+    custo = custo_total_trade(valor)
+    qtd_nova = (valor - custo) / preco
+    carteira.caixa_usd -= valor
+    pos = carteira.posicoes.get(moeda)
+    if pos and pos["qtd"] > 0:
+        qtd_total = pos["qtd"] + qtd_nova
+        preco_medio = (pos["qtd"] * pos["preco_medio"] + (valor - custo)) / qtd_total
+        carteira.posicoes[moeda] = {"qtd": round(qtd_total, 6),
+                                    "preco_medio": round(preco_medio, 6)}
+    else:
+        carteira.posicoes[moeda] = {"qtd": round(qtd_nova, 6), "preco_medio": preco}
+    return {"quando": agora, "moeda": moeda, "acao": "compra",
+            "preco": preco, "score": 0.0, "motivo": motivo,
+            "taxas_usd": custo, "valor_usd": round(valor, 2)}
+
+
+def _ciclo_regua(series: list[SeriePrecos], carteira: Carteira, config: Config,
+                 agora: str, ciclo: int, modo: str) -> list[dict]:
+    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    caixa_minimo = config.capital_inicial * config.reserva_minima_stablecoin_pct
+    decisoes: list[dict] = []
+    # DCA buys on the sleeve's cycles 1, 169, 337... (weekly).
+    dia_de_compra_dca = (ciclo - 1) % DCA_CICLOS_ENTRE_COMPRAS == 0
+    for serie in series:
+        moeda = serie.moeda
+        preco = precos.get(moeda)
+        if preco is None:
+            continue
+        if modo == "buy_and_hold":
+            if moeda in carteira.posicoes:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": 0.0,
+                                 "motivo": "buy-and-hold: holding, never sells",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
+            valor = config.capital_inicial * config.max_por_moeda_pct
+            if carteira.caixa_usd - valor < caixa_minimo:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": 0.0,
+                                 "motivo": "buy-and-hold: reserve floor reached, no cash to buy",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
+            decisoes.append(_comprar_regua(
+                carteira, moeda, preco, valor, agora,
+                "buy-and-hold: initial equal-weight buy, never sells"))
+        else:  # dca
+            if not dia_de_compra_dca:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": 0.0,
+                                 "motivo": "DCA: waiting for the weekly buy",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
+            valor = config.capital_inicial * DCA_PCT_POR_MOEDA
+            if carteira.caixa_usd - valor < caixa_minimo:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": 0.0,
+                                 "motivo": "DCA: reserve floor reached, weekly buy paused",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
+            decisoes.append(_comprar_regua(
+                carteira, moeda, preco, valor, agora,
+                "DCA: weekly fixed buy, ignores the score"))
+    return decisoes
+
+
 def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
                 funding_rates: dict | None = None,
@@ -262,6 +370,11 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     in the same coin for `config.cooldown_pos_stop_ciclos` cycles.
     """
     params = VARIANTES.get(variante, VARIANTES["controle"])
+    agora = agora or datetime.now(timezone.utc).isoformat()
+    # Rulers (buy_and_hold / dca) ignore the score and never sell:
+    # they are the benchmarks, not strategies.
+    if params.get("modo") in ("buy_and_hold", "dca"):
+        return _ciclo_regua(series, carteira, config, agora, ciclo, params["modo"])
     sc_compra = params["score_compra"]
     sc_venda = params["score_venda"]
     inverter = params["inverter"]
@@ -270,7 +383,6 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     sc_max_short = params.get("score_maximo_short", config.score_maximo_short)
     mom_min_short = params.get("momentum_minimo_short_pct", -5.0)
     mom_min_compra = params.get("momentum_minimo_compra_pct")
-    agora = agora or datetime.now(timezone.utc).isoformat()
     precos = {s.moeda: s.precos[-1] for s in series if s.precos}
     decisoes: list[dict] = []
     # Stops first: a stop close is a real trade — record it in the
@@ -377,7 +489,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             if carteira.abrir_short(moeda, preco, score["score"]):
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "short",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"short opened: score {score['score']} <= {config.score_maximo_short}, betting on a drop with no leverage",
+                                 "motivo": f"short opened: score {score['score']} <= {sc_max_short}, betting on a drop with no leverage",
                                  "taxas_usd": custo_short, "valor_usd": round(valor_short, 2)})
                 continue
 

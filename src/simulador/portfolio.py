@@ -46,20 +46,54 @@ class Carteira:
         return round(total, 2)
 
     def comprar(self, moeda: str, preco: float, score: float) -> bool:
-        if score < self.config.score_minimo:
+        """Buys up to the per-coin cap, respecting the reserve floor.
+
+        The cap is on money committed to the coin (gross, fees included),
+        not per call: re-buying a coin already at the cap is refused
+        instead of stacking another full slice on top of it. A partial
+        top-up below the cap averages into the position, updating
+        `preco_medio` (same formula as the rulers' `_comprar_regua` in
+        agente.py), so the stop is measured against the real average
+        entry, not the first buy. The cash never falls below the
+        stablecoin reserve floor (a % of the initial capital here;
+        the live agent checks the same floor against the current total
+        value, which this method cannot see without every price).
+
+        Before this fix, the weekly backtest re-bought open positions
+        at full size with a stale average price and drove the cash to
+        US$ 0.00, breaking both the per-coin cap and the reserve it
+        claimed to respect (adversarial review 2026-12-09, item C2).
+        The live agent does not call this method — it sizes buys
+        inline in rodar_ciclo — so no live thesis changes behaviour.
+        """
+        if score < self.config.score_minimo or preco <= 0:
             return False
+        pos = self.posicoes.get(moeda)
+        if pos is not None and pos["qtd"] < 0:
+            return False  # short open in this coin: never stack a long on it
         if len(self.posicoes) >= self.config.max_moedas and moeda not in self.posicoes:
             return False
-        valor = self.config.capital_inicial * self.config.max_por_moeda_pct
-        valor = min(valor, self.caixa_usd)
-        if valor <= 0:
+        taxa_pct = self.config.taxa_spot_pct + self.config.slippage_pct
+        teto = self.config.capital_inicial * self.config.max_por_moeda_pct
+        # Money already committed to this coin, gross of fees: the cost
+        # basis (qtd x preco_medio) is net of the entry fee.
+        investido = pos["qtd"] * pos["preco_medio"] / (1 - taxa_pct) if pos else 0.0
+        reserva = self.config.capital_inicial * self.config.reserva_minima_stablecoin_pct
+        valor = min(teto - investido, self.caixa_usd - reserva)
+        if valor < 1.0:
+            # At the cap, at the reserve floor, or only dust left:
+            # no trade. (US$ 1 minimum keeps weekly re-evaluation from
+            # recording cent-sized top-ups as trades.)
             return False
-        taxa = valor * (self.config.taxa_spot_pct + self.config.slippage_pct)
-        qtd = (valor - taxa) / preco
+        taxa = valor * taxa_pct
+        qtd_nova = (valor - taxa) / preco
         self.caixa_usd -= valor
-        pos = self.posicoes.get(moeda, {"qtd": 0.0, "preco_medio": preco})
-        pos["qtd"] += qtd
-        self.posicoes[moeda] = pos
+        if pos:
+            qtd_total = pos["qtd"] + qtd_nova
+            preco_medio = (pos["qtd"] * pos["preco_medio"] + (valor - taxa)) / qtd_total
+            self.posicoes[moeda] = {"qtd": qtd_total, "preco_medio": preco_medio}
+        else:
+            self.posicoes[moeda] = {"qtd": qtd_nova, "preco_medio": preco}
         self.trades.append(Trade(moeda, "compra", preco, round(valor, 2), f"score {score}"))
         return True
 

@@ -35,7 +35,7 @@ from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import gerar_relatorio
 from simulador.scoring import pontuar
 
-MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink,binancecoin"
+MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink,binancecoin,ripple,dogecoin,avalanche-2,polkadot,tron,litecoin,near,sui,uniswap,aptos,arbitrum,stellar,hedera-hashgraph,cosmos"
 
 
 def _carregar_series(coins: str, days: int, demo: bool):

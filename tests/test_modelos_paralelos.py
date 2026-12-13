@@ -1,0 +1,90 @@
+"""Parallel models added 2026-12-11: two rulers (buy_and_hold, dca)
+and three extra variants (tese_antiga, score_baixo, momentum_forte).
+Total: controle + 9 sleeves = 10 models running in parallel, each in
+its own virtual US$ 10,000 wallet."""
+from simulador.agente import SLEEVES, VARIANTES, rodar_ciclo
+from simulador.config import Config
+from simulador.data import SeriePrecos
+from simulador.portfolio import Carteira
+
+
+def _serie(moeda, precos):
+    return SeriePrecos(moeda=moeda, precos=precos)
+
+
+def test_dez_modelos_em_paralelo():
+    assert len(VARIANTES) == 10
+    assert len(SLEEVES) == 9
+    assert set(SLEEVES) == set(VARIANTES) - {"controle"}
+
+
+def test_buy_and_hold_compra_tudo_e_nunca_vende():
+    config = Config()
+    carteira = Carteira(config)
+    moedas = ["bitcoin", "ethereum", "solana"]
+    series = [_serie(m, [100.0] * 40) for m in moedas]
+    decisoes = rodar_ciclo(series, carteira, config, variante="buy_and_hold", ciclo=1)
+    assert [d["acao"] for d in decisoes] == ["compra"] * 3
+    # 3 coins x 4% of US$ 10,000 = US$ 1,200 invested
+    assert carteira.caixa_usd == 10_000.0 - 3 * 400.0
+    # Price crashes 50%: no stop, no sell — the ruler just holds.
+    series_crash = [_serie(m, [100.0] * 39 + [50.0]) for m in moedas]
+    decisoes = rodar_ciclo(series_crash, carteira, config,
+                           variante="buy_and_hold", ciclo=2)
+    assert all(d["acao"] == "parado" for d in decisoes)
+    assert len(carteira.posicoes) == 3
+
+
+def test_buy_and_hold_respeita_reserva():
+    config = Config()
+    carteira = Carteira(config)
+    from simulador.main import MOEDAS_PADRAO
+    moedas = MOEDAS_PADRAO.split(",")
+    series = [_serie(m, [100.0] * 40) for m in moedas]
+    rodar_ciclo(series, carteira, config, variante="buy_and_hold", ciclo=1)
+    # 20 coins x 4% = 80% invested, 20% reserve intact
+    assert len(carteira.posicoes) == 20
+    assert carteira.caixa_usd == 2_000.0
+
+
+def test_dca_compra_semanal_e_faz_preco_medio():
+    config = Config()
+    carteira = Carteira(config)
+    series = [_serie("bitcoin", [100.0] * 40)]
+    d1 = rodar_ciclo(series, carteira, config, variante="dca", ciclo=1)
+    assert d1[0]["acao"] == "compra"
+    qtd1 = carteira.posicoes["bitcoin"]["qtd"]
+    # Next cycle: no buy (weekly only)
+    d2 = rodar_ciclo(series, carteira, config, variante="dca", ciclo=2)
+    assert d2[0]["acao"] == "parado"
+    assert carteira.posicoes["bitcoin"]["qtd"] == qtd1
+    # One week later (cycle 169), price doubled: buys again, averages.
+    series2 = [_serie("bitcoin", [100.0] * 39 + [200.0])]
+    d3 = rodar_ciclo(series2, carteira, config, variante="dca", ciclo=169)
+    assert d3[0]["acao"] == "compra"
+    pos = carteira.posicoes["bitcoin"]
+    assert pos["qtd"] > qtd1
+    assert 100.0 < pos["preco_medio"] < 200.0
+
+
+def test_tese_antiga_abre_short_na_regra_classica():
+    # Falling series: weak score + 7d momentum below -5% opens a short
+    # under the pre-swap rules (score <= 50), which the restricted
+    # sleeves (score <= 35, momentum < -10%) would refuse more often.
+    config = Config()
+    carteira = Carteira(config)
+    precos = [200.0 - i * 2.0 for i in range(40)]
+    series = [_serie("bitcoin", precos)]
+    decisoes = rodar_ciclo(series, carteira, config, variante="tese_antiga", ciclo=1)
+    assert decisoes[0]["acao"] == "short"
+    assert carteira.posicoes["bitcoin"]["qtd"] < 0
+
+
+def test_variantes_novas_parametros():
+    assert VARIANTES["score_baixo"]["score_compra"] == 50.0
+    assert VARIANTES["score_baixo"]["permitir_short"] is False
+    assert VARIANTES["momentum_forte"]["momentum_minimo_compra_pct"] == 5.0
+    assert VARIANTES["tese_antiga"]["score_compra"] == 75.0
+    assert VARIANTES["tese_antiga"]["permitir_short"] is True
+    assert VARIANTES["buy_and_hold"]["modo"] == "buy_and_hold"
+    assert VARIANTES["dca"]["modo"] == "dca"

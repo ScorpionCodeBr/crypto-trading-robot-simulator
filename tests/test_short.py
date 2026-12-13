@@ -82,6 +82,26 @@ def test_agente_abre_short_com_score_baixo():
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 
 
+def test_motivo_do_short_mostra_o_limite_da_variante():
+    # Regression (09/12/2026): the short-open note printed the config
+    # default (score <= 50.0) even when the variant only shorts at
+    # score <= 35.0 — the live history said "<= 50.0" for the
+    # entrada_antecipada re-open on 09/12, while the real gate was 35.0.
+    # The note must show the variant's own threshold (sc_max_short).
+    series = [_serie_queda("bitcoin")]
+    carteira = Carteira(Config())
+    score_queda = {"score": 30.0, "momentum_7d_pct": -12.0, "tendencia": 0.0,
+                   "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
+                   "liquidez": 0.0}
+    with patch("simulador.agente.pontuar", return_value=score_queda):
+        decisoes = rodar_ciclo(series, carteira, Config(),
+                               agora="2026-12-06T00:00:00Z", variante="take_profit")
+    aberturas = [d for d in decisoes if d["acao"] == "short"]
+    assert len(aberturas) == 1
+    assert "score 30.0 <= 35.0" in aberturas[0]["motivo"]
+    assert "50.0" not in aberturas[0]["motivo"]
+
+
 def test_stop_inicia_cooldown_de_3_ciclos():
     # Regression (09/12/2026): the BTC short stopped out at +10% and the
     # agent reopened it in the SAME cycle, 10.7% worse. A stop now

@@ -10,7 +10,7 @@ class Config:
     # Fictitious capital, in dollars
     capital_inicial: float = 10_000.0
     # Maximum per coin, so as not to concentrate everything in a single bet
-    max_por_moeda_pct: float = 0.16  # 16% — 5 coins x 16% = up to 80% invested
+    max_por_moeda_pct: float = 0.04  # 4% — 20 coins x 4% = up to 80% invested (was 16% x 5, then 8% x 10; lowered as the list grew to 20 on 2026-12-11, per PLANO_FUTURO.md)
     # Only buys coins with score >= this value
     score_minimo: float = 60.0
     # Sells if it falls this % from the purchase (simulation stop)
@@ -27,8 +27,8 @@ class Config:
     taxa_futures_pct: float = 0.0005  # 0.05% — short (futures)
     slippage_pct: float = 0.0005     # 0.05% — slippage provision
     gas_usd: float = 0.0             # no gas on Binance
-    # Maximum number of coins in the wallet
-    max_moedas: int = 5
+    # Maximum number of coins in the wallet (20 monitored since 2026-12-11)
+    max_moedas: int = 20
     # 6th coin: the dollar stablecoin (USDC), which is the cash.
     # The cash is NOT scored or bought/sold like the others:
     # it is the reserve. Sales return to it.

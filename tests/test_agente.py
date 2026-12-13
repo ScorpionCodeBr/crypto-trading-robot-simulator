@@ -47,14 +47,15 @@ def test_ganho_minimo_e_maior_que_zero():
 def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():
     # Even with all coins rising, the agent keeps 20% in USDC
     # — but it can invest up to 80%, so the cash does not sit idle.
+    # 20 coins x 4% = 80% invested (list grew 6 -> 20 on 2026-12-11).
     from simulador.data import SeriePrecos
+    from simulador.main import MOEDAS_PADRAO
+    moedas = MOEDAS_PADRAO.split(",")
     precos = [100.0 + i * 2.0 for i in range(40)]
-    series = [SeriePrecos(moeda=m, precos=precos) for m in
-              ["bitcoin", "ethereum", "solana", "cardano", "chainlink"]]
+    series = [SeriePrecos(moeda=m, precos=precos) for m in moedas]
     carteira = Carteira(Config())
     rodar_ciclo(series, carteira, Config(), agora="2026-12-06T00:00:00Z")
-    total = carteira.valor_total({m: precos[-1] for m in
-                                  ["bitcoin", "ethereum", "solana", "cardano", "chainlink"]})
+    total = carteira.valor_total({m: precos[-1] for m in moedas})
     assert carteira.caixa_usd >= total * 0.20 - 1.0  # rounding margin
     assert carteira.caixa_usd < total * 0.50  # invested more than 50%: the cash rotates
     assert Config().stablecoin == "usdc"

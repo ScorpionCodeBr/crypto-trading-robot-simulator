@@ -35,3 +35,19 @@ def test_retorno_negativo_vira_erro_registrado(tmp_path: Path):
                     encoding="utf-8")
     saida = gerar_autoavaliacao(tmp_path / "h.csv", evol, tmp_path / "autoavaliacao.md")
     assert "Negative return" in saida.read_text(encoding="utf-8")
+
+
+def test_shorts_contam_e_taxas_nao_sao_modelo_antigo(tmp_path: Path):
+    hist = tmp_path / "historico.csv"
+    hist.write_text("quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd\n"
+                    "2026-12-06T00:00:00Z,bitcoin,short,100.0,30.0,ok,0.8,800.0\n",
+                    encoding="utf-8")
+    evol = tmp_path / "evolucao.csv"
+    evol.write_text("quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumuladas_usd\n"
+                    "2026-12-06T00:00:00Z,10799.2,9999.2,-0.01,bitcoin,1,0.8\n",
+                    encoding="utf-8")
+    texto = gerar_autoavaliacao(hist, evol, tmp_path / "autoavaliacao.md").read_text(encoding="utf-8")
+    assert "shorts: 1" in texto
+    assert "stayed idle" not in texto.lower()
+    assert "0.8% + US$ 2" not in texto
+    assert "Binance-model fees" in texto

@@ -37,3 +37,29 @@ def test_pula_moeda_se_limite_persistir():
     ):
         series = buscar_precos_coingecko(["bitcoin"], dias=2)
     assert series == []
+
+
+def test_pontos_intradiarios_viram_fechamentos_diarios():
+    # Regression (adversarial review 2026-12-09): the fallback returns
+    # intraday points for short windows; scoring them as daily closes
+    # turned "7-day momentum" into 7 hours. Hourly points over 3 UTC
+    # days must collapse to 3 daily closes (last point of each day).
+    from simulador.data import _fechamentos_diarios
+
+    hora_ms = 3_600_000
+    pontos = [[d * 24 * hora_ms + h * hora_ms, 100.0 + d + h / 100]
+              for d in range(3) for h in range(24)]
+    assert _fechamentos_diarios(pontos) == [100.23, 101.23, 102.23]
+    # Already-daily input passes through unchanged.
+    diarios = [[d * 86_400_000, 50.0 + d] for d in range(5)]
+    assert _fechamentos_diarios(diarios) == [50.0, 51.0, 52.0, 53.0, 54.0]
+
+
+def test_fallback_entrega_serie_diaria():
+    hora_ms = 3_600_000
+    pontos = [[h * hora_ms, 100.0 + h] for h in range(72)]  # 3 days hourly
+    with patch("requests.get", return_value=_Resp(200, prices=pontos)), patch(
+        "time.sleep", return_value=None
+    ):
+        series = buscar_precos_coingecko(["bitcoin"], dias=3)
+    assert series[0].precos == [123.0, 147.0, 171.0]
