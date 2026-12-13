@@ -165,3 +165,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-13T06:35:43.708898+00:00,12396.8,10008.83,0.09,binancecoin;bitcoin;ethereum;litecoin;solana;tron,2,1.2,0.0035
 2026-12-13T07:36:49.352505+00:00,12396.8,10004.91,0.05,binancecoin;bitcoin;ethereum;litecoin;solana;tron,2,1.2,0.0035
 2026-12-13T08:37:54.655642+00:00,11996.8,10016.74,0.17,binancecoin;bitcoin;ethereum;litecoin;solana;stellar;tron,3,1.8,0.0035
+2026-12-13T09:39:05.458891+00:00,11996.8,10027.52,0.28,binancecoin;bitcoin;ethereum;litecoin;solana;stellar;tron,3,1.8,0.0035
