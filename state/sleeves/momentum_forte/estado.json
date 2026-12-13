@@ -1,14 +1,18 @@
 {
-  "caixa_usd": 9600.0,
+  "caixa_usd": 9200.0,
   "posicoes": {
     "litecoin": {
       "qtd": 9.967557,
       "preco_medio": 40.07
+    },
+    "stellar": {
+      "qtd": 3147.360126,
+      "preco_medio": 0.1269
     }
   },
-  "ciclos": 4,
-  "trades": 1,
+  "ciclos": 5,
+  "trades": 2,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-13T07:36:55.219376+00:00"
+  "atualizado_em": "2026-12-13T08:38:02.247654+00:00"
 }
