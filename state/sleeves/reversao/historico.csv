@@ -1165,3 +1165,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-13T13:43:38.669936+00:00,stellar,parado,0.1252,58.4,no strong signal to trade,0.0,0.0
 2026-12-13T13:43:38.669936+00:00,hedera-hashgraph,parado,0.0477,39.4,no strong signal to trade,0.0,0.0
 2026-12-13T13:43:38.669936+00:00,cosmos,parado,0.982,36.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,bitcoin,parado,47940.04,43.2,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,ethereum,parado,1482.98,45.7,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,solana,parado,57.57,37.0,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,cardano,parado,0.1241,38.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,chainlink,parado,7.235,39.3,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,binancecoin,parado,451.13,43.3,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,ripple,parado,0.7848,39.7,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,dogecoin,parado,0.0479,38.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,avalanche-2,parado,5.819,44.2,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,polkadot,parado,0.555,43.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,tron,parado,0.2763,60.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,litecoin,parado,39.75,59.3,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,near,parado,2.517,27.8,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,sui,parado,0.5822,37.4,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,uniswap,parado,3.938,34.2,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,aptos,parado,0.3345,30.7,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,arbitrum,parado,0.0998,34.5,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,stellar,parado,0.1242,56.9,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,hedera-hashgraph,parado,0.0476,39.1,no strong signal to trade,0.0,0.0
+2026-12-13T14:44:50.109279+00:00,cosmos,parado,0.984,37.0,no strong signal to trade,0.0,0.0
