@@ -468,3 +468,126 @@ exceeds the whole net loss. No irreversible-loss trigger: max drawdown
 -2.51%, capital floor 97.49% of initial. Full numbers in the goal
 hidden files (analise-5-dias-2026-12-11/ANALISE.md). Not uploaded:
 owner upload freeze until 17/12/2026.
+
+## 7-day final report — 13/12/2026 (first cycle)
+
+Window 06/12 05:55 UTC to 13/12 06:35 UTC, controle cycle 203.
+**Total value first: US$ 9,883.26 (-1.17%, -US$ 116.74)** on US$ 10,000;
+closing everything now costs ~US$ 4.41 more in closing fees
+(US$ 9,878.85, -1.21%). Fees already paid: US$ 35.60. Week minimum
+US$ 9,749.43 (-2.51%), maximum US$ 10,031.37 (+0.31%). No irreversible
+loss. Rulers over the same window, from the history's own prices with
+spot entry+exit fees: buy-and-hold of the 6 original coins (80%
+invested, 20% USDC) +2.61%; buy-and-hold of only the 4 shorted coins
++3.81%; daily DCA in 7 slices +0.31%; staying in USDC 0.00%. Controle
+lost to every ruler, 3.78pp behind buy-and-hold. Older sleeves:
+take_profit +0.09%, so_long 0.00% (never traded), entrada_antecipada
+-0.46%, reversao -1.24% (entry fees never recorded, see 09/12 notes).
+The five sleeves added on 13/12 have 3 cycles each and are not
+comparable with 7 days.
+
+Reading warning: the week mixes three regimes — the old thesis until
+09/12, the 09/12 swap (controle becomes a long-only trend follower,
+buy >= 60, sell < 55, take-profit 10%, no new shorts) with the 4 legacy
+shorts still open, and the 13/12 expansion from 6 to 20 coins with
+per-coin size cut from 16% to 4% (US$ 400 per buy). The -1.17% is not
+the result of one single thesis.
+
+### 1) Reasons for the loss — H1 to H6
+
+Decomposition: the BTC short stop on 09/12 (44,807.62 -> 49,613.91,
++10.7%) realized -US$ 85.81, 73% of the whole net loss. Open positions
+mark -US$ 29.75 vs average price (ETH short -45.97, BNB short -24.90,
+SOL short +20.95, reopened BTC short +17.08, LTC long +3.09, TRX long
+0.00). Of the fees paid, US$ 33.60 came from the old fee model on the
+first 4 shorts (US$ 8.40 each; the current model would charge
+US$ 3.20) — US$ 30.40 of historical excess, 26% of the loss. Without
+that excess the result would be about -0.86%: still negative.
+
+- H1 (score >= 75 separates strong from weak): NOT TESTED live. Zero
+  buys at score >= 75 in 203 cycles; maximum score seen 73.1 (SOL,
+  06/12). The long leg only traded on 13/12, already under the new 60
+  cutoff (LTC 60.8, TRX 60.1, US$ 400 each, hours old).
+- H2 (7-day momentum predicts gain): FAILED on the short leg this
+  week. The 4 shorts opened at score ~30 with negative momentum and
+  the market rose (BTC +10.61%, ETH +7.64% over the window). On the
+  long leg it is still untested (expected gains of 15.4% on LTC and
+  4.1% on TRX have not materialized). Momentum predicted the fall
+  would continue; it reversed.
+- H3 (modeled fees are the real cost): FAILED historically, fine in
+  current code. The US$ 30.40 old-model excess above; funding was
+  "not calculated" in 792 of 796 rows (futures API region-blocked),
+  with only 4 rows measured on 12/12 for a net +US$ 0.0036, so the
+  shorts' true cost is understated by an unknown amount; closing fees
+  (US$ 4.41) are not in the total value.
+- H4 (15% stop and selling below score 50 cap the loss): PARTIAL.
+  The short stop (+10%) capped BTC at -US$ 85.81, but the same-cycle
+  re-entry 10.7% higher undid the protection — fixed by the 3-cycle
+  cooldown on 09/12. No long stop or score-sell has been tested. The
+  -2.51% maximum drawdown owes more to position size and the reserve
+  than to H4.
+- H5 (20% in USDC protects without leaving money idle): IT PROTECTED,
+  BUT IT SAT IDLE. Net exposure stayed small all week; so_long
+  (0.00%) and even pure USDC beat controle, and buy-and-hold made
+  +2.61%. Cash rotation is untested: zero recorded sales in controle,
+  buys only arrived on 13/12.
+- H6 (daily price is enough to decide hourly): NOT PROVEN. 203 cycles
+  produced 7 trades. The score uses the forming daily candle, so it
+  moves a little intraday, but no intraday-vs-daily comparison exists.
+
+Extra error found: `state/autoavaliacao.md` is stale relative to the
+rules — it says buys happened "only with score >= 75" (they were 60.8
+and 60.1), "no trade has closed yet" (the BTC stop closed, with no
+sale row in the history), and cites the old -48.35% backtest already
+corrected above as not comparable. The generator must read the current
+variant.
+
+### Backtest + walk-forward before proposing any swap
+
+Real agent engine, 120 cached closed daily candles (11/08-08/12,
+6 coins), decisions on days 30-119, walk-forward train 30-83 / test
+84-119 with a fresh wallet in the test, CURRENT config (4% per coin —
+not 1:1 comparable with the 09/12 numbers at 16% per coin), funding
+not modeled. Full: tese_antiga +6.71% (train -1.34%, test +8.53%,
+32 trades/14 closed, win 50.0%); controle -0.08% (+0.24% / -0.32%,
+28/14, win 35.7%); momentum_forte -0.15%; take_profit -0.40%;
+entrada_antecipada -1.20%; so_long -1.56%; reversao -2.77% (win 0%);
+score_baixo -3.37%; buy-and-hold 6 coins -38.37%. The backtest window
+is dominated by the fall, which is why tese_antiga (which shorts) wins
+in it — and it is exactly the thesis that lost live in this week's
+rise. Swapping back on this evidence would chase the past regime.
+score_baixo is the worst: loosening entry further does not help. No
+long-only variant makes money convincingly; current controle is the
+least bad of them, near zero.
+
+### 2) What to change, in priority order
+
+1. Freeze the rules and accumulate evidence: judge or swap a thesis
+   only after >= 14 days under the same rule and >= 30 closed trades
+   (pre-registered criterion). Today: 4 days under the 09/12 rule,
+   0 closed long trades.
+2. Fix the self-assessment generator to read the current variant
+   (cutoff, closed trades including stops, corrected backtest).
+3. Resolve funding or stop shorting: with funding unmeasured, every
+   result containing shorts is understated.
+4. Backtest on the new 20-coin universe before concluding anything
+   about the 4% size; the cached data only covers 6 coins.
+5. Close the accounting gaps: record the 09/12 stop sale as a
+   historical note (without rewriting the past) and include eventual
+   closing fees in the reported value.
+6. Only then test one hypothesis at a time, always in a new sleeve,
+   never by changing controle mid-window.
+
+### 3) New version of the thesis?
+
+No hypothesis was definitively refuted — H2 failed on the short leg
+this week and H3 failed historically, but H1/H5/H6 remain untested and
+the sample is 1 closed trade. So NO thesis swap is proposed now. The
+current thesis stands: long-only trend follower, buy at score >= 60
+with 7-day momentum >= +2%, sell below 55, take-profit 10%, no new
+shorts (the 4 legacy shorts close on score >= 55, take-profit, or
+stop), 20 coins at up to 4% each, minimum 20% USDC reserve. What it
+expects to improve: finally test the long leg, without repeating the
+short into a rising market. The swap decision, when the evidence in
+item 1 exists, belongs to the owner, with backtest + walk-forward
+presented first.
