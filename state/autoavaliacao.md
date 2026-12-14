@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-14T10:07:10.092002+00:00
+Updated at: 2026-12-14T11:08:20.422563+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,10 +9,10 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 230
-- Decisions: 2709 (buys: 3, sells: 1, shorts: 5, idle: 1796)
-- Initial capital: US$ 10,000.00 | Total value: US$ 9,935.46
-- Return: -0.65% | Gain/loss: US$ -64.54
+- Cycles recorded: 231
+- Decisions: 2733 (buys: 3, sells: 1, shorts: 5, idle: 1816)
+- Initial capital: US$ 10,000.00 | Total value: US$ 9,934.70
+- Return: -0.65% | Gain/loss: US$ -65.30
 - Accumulated fees (fictitious): US$ 36.80
 - Cash in USDC: US$ 12,273.79
 
