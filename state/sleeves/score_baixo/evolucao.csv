@@ -24,3 +24,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-14T02:58:59.888072+00:00,8800.0,10000.93,0.01,litecoin;stellar;tron,3,1.8,0.0
 2026-12-14T04:00:14.895487+00:00,8800.0,9997.3,-0.03,litecoin;stellar;tron,3,1.8,0.0
 2026-12-14T05:01:19.643817+00:00,8400.0,10000.29,0.0,litecoin;polkadot;stellar;tron,4,2.4,0.0
+2026-12-14T06:02:28.396139+00:00,8400.0,9992.22,-0.08,litecoin;polkadot;stellar;tron,4,2.4,0.0
