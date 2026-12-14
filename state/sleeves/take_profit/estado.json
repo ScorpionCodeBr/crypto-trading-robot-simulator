@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 12372.97,
+  "caixa_usd": 11655.61,
   "posicoes": {
     "bitcoin": {
       "qtd": -0.017109,
@@ -9,11 +9,6 @@
     "ethereum": {
       "qtd": -0.549754,
       "preco_medio": 1453.74,
-      "tipo": "short"
-    },
-    "solana": {
-      "qtd": -12.879936,
-      "preco_medio": 62.05,
       "tipo": "short"
     },
     "binancecoin": {
@@ -30,9 +25,9 @@
       "preco_medio": 0.275
     }
   },
-  "ciclos": 208,
-  "trades": 4,
+  "ciclos": 209,
+  "trades": 5,
   "funding_acumulado_usd": 0.0035,
   "cooldowns": {},
-  "atualizado_em": "2026-12-14T22:22:00.407032+00:00"
+  "atualizado_em": "2026-12-14T23:23:17.198014+00:00"
 }
