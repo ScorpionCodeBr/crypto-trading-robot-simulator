@@ -51,3 +51,22 @@ def test_shorts_contam_e_taxas_nao_sao_modelo_antigo(tmp_path: Path):
     assert "stayed idle" not in texto.lower()
     assert "0.8% + US$ 2" not in texto
     assert "Binance-model fees" in texto
+
+
+def test_take_profit_e_acerto_e_limiar_nao_e_fixo(tmp_path: Path):
+    hist = tmp_path / "historico.csv"
+    hist.write_text(
+        "quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd\n"
+        "2026-12-13T00:00:00Z,litecoin,compra,40.07,60.8,score 60.8 >= 60.0,0.6,400.0\n"
+        "2026-12-15T00:00:00Z,bitcoin,venda,44568.99,0.0,take-profit: gain of 10% on the short,0.72,81.26\n"
+        "2026-12-13T16:47:10Z,stellar,venda,0.1227,54.7,score fell to 54.7 (< 55.0),0.6,385.6\n",
+        encoding="utf-8")
+    evol = tmp_path / "evolucao.csv"
+    evol.write_text("quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumuladas_usd\n"
+                    "2026-12-15T00:00:00Z,11555.15,10092.77,0.93,litecoin,3,1.92\n",
+                    encoding="utf-8")
+    texto = gerar_autoavaliacao(hist, evol, tmp_path / "autoavaliacao.md").read_text(encoding="utf-8")
+    assert "score >= 75" not in texto
+    assert "cutoff of 75" not in texto
+    assert "1 sell(s) by take-profit" in texto
+    assert "1 sell(s) — each is a thesis that broke" in texto

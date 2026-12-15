@@ -57,11 +57,18 @@ def gerar_autoavaliacao(
     if not compras and not vendas and not shorts:
         acertos.append("The agent stayed idle with no strong signal — it did not buy just to buy.")
     if compras:
-        acertos.append(f"{len(compras)} buy(s) only with score >= 75 and expected gain covering the fees.")
+        acertos.append(f"{len(compras)} buy(s) opened under the thesis rules in force at the time; the score and reason of each are in the history.")
     if shorts:
         acertos.append(f"{len(shorts)} short(s) opened only on a weak score with negative 7-day momentum, no leverage.")
-    if vendas:
-        erros.append(f"{len(vendas)} sell(s) — each sale is a thesis that broke (score < 50 or stop). See the reasons in the history.")
+    # A take-profit sale is a win, not a broken thesis; only the other
+    # sales (score fell, stop) count as mistakes. The thresholds vary by
+    # thesis and over time, so the history's reasons are the record.
+    vendas_tp = [v for v in vendas if "take-profit" in (v.get("motivo") or "")]
+    vendas_outras = [v for v in vendas if v not in vendas_tp]
+    if vendas_tp:
+        acertos.append(f"{len(vendas_tp)} sell(s) by take-profit — the target gain was reached. See the reasons in the history.")
+    if vendas_outras:
+        erros.append(f"{len(vendas_outras)} sell(s) — each is a thesis that broke (score fell or stop). See the reasons in the history.")
     if retorno < 0:
         erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.")
     else:
@@ -106,7 +113,7 @@ Fictitious money. Not investment advice.
 ## Lesson from this cycle
 
 - If the return is negative and the sales are by stop, hypothesis H2 (momentum predicts gains) may be failing in this market.
-- If I have been idle for many cycles, the score cutoff of 75 may be too high — or the market is weak and staying in USDC is the right call.
+- If I have been idle for many cycles, the buy score cutoff may be too high — or the market is weak and staying in USDC is the right call.
 - The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
 """
     caminho = Path(caminho)
