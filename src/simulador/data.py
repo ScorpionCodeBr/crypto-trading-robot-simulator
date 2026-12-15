@@ -1,7 +1,16 @@
 """Price collection.
 
-Source 1: CoinGecko public API (no key).
-Source 2: synthetic data, only for offline demonstration.
+Source 1: Binance public API (no key).
+Source 2: CoinGecko public API (no key) — whole-cycle fallback only.
+Source 3: synthetic data, only for offline demonstration.
+
+Gate P0.2 (PORTAO.md): every series carries its source (`fonte`), a
+cycle never mixes sources (see main._carregar_series), and the
+source is recorded per coin per cycle in historico.csv
+(`fonte_preco`), so any number can be traced to where its prices
+came from. A series built by hand (tests, recorded data without
+provenance) is honestly labelled "desconhecida" (unknown) — never
+silently attributed to a real source.
 
 Never asks for a key, password or wallet.
 """
@@ -16,6 +25,9 @@ from dataclasses import dataclass
 class SeriePrecos:
     moeda: str
     precos: list[float]  # closing price per day, in USD
+    # Provenance (gate P0.2): "binance", "coingecko", "sintetico" or
+    # "desconhecida" when the caller does not know / did not record it.
+    fonte: str = "desconhecida"
 
 
 def gerar_dados_sinteticos(moedas: list[str], dias: int = 90, seed: int = 42) -> list[SeriePrecos]:
@@ -29,7 +41,7 @@ def gerar_dados_sinteticos(moedas: list[str], dias: int = 90, seed: int = 42) ->
         for _ in range(dias):
             preco *= math.exp(tendencia + rng.gauss(0, 0.03))
             precos.append(round(max(preco, 0.01), 2))
-        series.append(SeriePrecos(moeda=moeda, precos=precos))
+        series.append(SeriePrecos(moeda=moeda, precos=precos, fonte="sintetico"))
     return series
 
 
@@ -98,7 +110,7 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
             print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
             continue
         precos = [round(float(v[4]), 4) for v in dados]  # v[4] = closing price
-        series.append(SeriePrecos(moeda=moeda, precos=precos))
+        series.append(SeriePrecos(moeda=moeda, precos=precos, fonte="binance"))
         time.sleep(0.5)
     return series
 
@@ -194,6 +206,6 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrec
             print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
             continue
         precos = _fechamentos_diarios(dados)
-        series.append(SeriePrecos(moeda=moeda, precos=precos))
+        series.append(SeriePrecos(moeda=moeda, precos=precos, fonte="coingecko"))
         time.sleep(2)  # spaces the calls to avoid hitting the limit
     return series

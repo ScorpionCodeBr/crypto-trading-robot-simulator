@@ -274,13 +274,59 @@ def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
 
 
 def registrar_historico(caminho: Path, linha: dict) -> None:
+    """Appends one row, migrating the schema when columns change.
+
+    The header is the union of the existing columns (in their order)
+    and any new keys in `linha` (appended at the end); old rows get
+    blank cells for new columns, and a row missing an old column
+    writes a blank there. Without this, adding a column (e.g.
+    `fonte_preco`, gate P0.2) would append wider rows under a
+    narrower header and every later DictReader would misalign.
+    History is never erased by a migration.
+    """
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    novo = not caminho.exists()
+    campos = list(linha.keys())
+    registros: list[dict] = []
+    migrar = False
+    if caminho.exists() and caminho.stat().st_size > 0:
+        with caminho.open(encoding="utf-8", newline="") as f:
+            leitor = csv.DictReader(f)
+            campos_antigos = [c for c in (leitor.fieldnames or []) if c]
+            if campos_antigos:
+                campos = campos_antigos + [c for c in campos
+                                           if c not in campos_antigos]
+                if campos != campos_antigos:
+                    migrar = True
+                    registros = [{c: (r.get(c) or "") for c in campos}
+                                 for r in leitor]
+    if migrar:
+        with caminho.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(registros)
+            w.writerow(linha)
+        return
+    novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(linha.keys()))
+        w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
         if novo:
             w.writeheader()
         w.writerow(linha)
+
+
+def _carimbar_fonte(decisoes: list[dict],
+                    series: list[SeriePrecos]) -> list[dict]:
+    """Stamps each decision with its coin's price source (gate P0.2).
+
+    Recorded per coin per cycle as `fonte_preco` in historico.csv;
+    a decision about a coin with no series this cycle (e.g. a stop
+    on a coin whose price did not arrive) is stamped "sem_serie"
+    rather than guessing a source.
+    """
+    fontes = {s.moeda: s.fonte for s in series}
+    for d in decisoes:
+        d["fonte_preco"] = fontes.get(d.get("moeda", ""), "sem_serie")
+    return decisoes
 
 
 # Rulers (buy_and_hold / dca): benchmarks, not strategies. They ignore
@@ -393,7 +439,9 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     # Rulers (buy_and_hold / dca) ignore the score and never sell:
     # they are the benchmarks, not strategies.
     if params.get("modo") in ("buy_and_hold", "dca"):
-        return _ciclo_regua(series, carteira, config, agora, ciclo, params["modo"])
+        return _carimbar_fonte(
+            _ciclo_regua(series, carteira, config, agora, ciclo, params["modo"]),
+            series)
     sc_compra = params["score_compra"]
     sc_venda = params["score_venda"]
     inverter = params["inverter"]
@@ -589,4 +637,4 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                          "motivo": "no strong signal to trade",
                          "taxas_usd": 0.0, "valor_usd": 0.0})
 
-    return decisoes
+    return _carimbar_fonte(decisoes, series)

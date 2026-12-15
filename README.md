@@ -101,11 +101,16 @@ profits in the real market. It only shows that the code runs.
 
 ## How it works
 
-1. **Fetches prices** — from the Binance public API (no key or login),
-   with CoinGecko as a fallback if Binance fails. The 24/7 agent
-   uses ONLY real prices: if both sources fail, the cycle trades
-   nothing — it never uses synthetic data. Synthetic data exists only
-   for `--demo` mode and for the tests, and does not reflect the real
+1. **Fetches prices** — from the Binance public API (no key or login).
+   CoinGecko is a whole-cycle fallback only: if Binance returns
+   nothing at all, the cycle runs on CoinGecko; a coin Binance
+   missed is skipped that cycle rather than filled from another
+   source, so one cycle is always one source (gate P0.2,
+   `PORTAO.md`), and the source is recorded per coin per cycle
+   (`fonte_preco` in `historico.csv`). The 24/7 agent uses ONLY
+   real prices: if both sources fail, the cycle trades nothing —
+   it never uses synthetic data. Synthetic data exists only for
+   `--demo` mode and for the tests, and does not reflect the real
    market.
 2. **DEX pairs** — looks up pairs via DexScreener (public API, no key):
    price, liquidity, 24h volume, market cap, pair age.
@@ -143,13 +148,14 @@ The agent runs on its own in the cloud, every 1 hour, via GitHub Actions
 It is free, within the GitHub Actions free tier.
 
 In each cycle it fetches real prices from the Binance public API
-(CoinGecko as fallback), scores the coins, and only trades (paper)
+(CoinGecko only if Binance returns nothing — sources never mix
+inside a cycle), scores the coins, and only trades (paper)
 if the score is >= 75 and the expected gain beats the fees. If it
 doesn't pay off, it stays idle, and that is recorded too.
 
 State lives in `state/estado.json` (paper cash and positions) and each
 decision lives in `state/historico.csv` (date, coin, action, score,
-price, fees, and reason). The economic history lives in
+price, fees, reason, and the price source). The economic history lives in
 `state/evolucao.csv`: one snapshot per cycle with cash, total value,
 return, positions, and accumulated fees — that is what you use later
 to analyze gains and losses. The financial report
@@ -168,7 +174,7 @@ The HTML report is also kept as an artifact for 30 days.
 ```
 src/simulador/
   config.py      # portfolio rules: capital, limits, stop, filters
-  data.py        # real prices: Binance (no key), CoinGecko as fallback
+  data.py        # real prices: Binance (no key), CoinGecko whole-cycle fallback, source recorded
   dex.py         # DEX pairs via DexScreener (no key, read-only)
   antigolpe.py   # risk filters for DEX pairs
   scoring.py     # score v2, 0-100, documented weights

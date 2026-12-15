@@ -45,12 +45,21 @@ def _carregar_series(coins: str, days: int, demo: bool):
         return gerar_dados_sinteticos(moedas, dias=days), moedas
     print("Fetching prices from Binance (public API, no login, no key)...\n")
     series = buscar_precos_binance(moedas, dias=days)
-    if len(series) < len(moedas):
-        # Binance failed for some coin: CoinGecko as fallback.
+    if series:
+        # Gate P0.2: never mix price sources inside one cycle. If
+        # Binance answered for some coins, the missing ones are
+        # skipped this cycle (recorded as absent) instead of being
+        # filled from CoinGecko — a score computed on one source is
+        # not comparable to a score computed on another, and a
+        # mixed cycle could never be re-run or audited as one
+        # measurement. CoinGecko is a whole-cycle fallback only.
         faltando = [m for m in moedas if m not in {s.moeda for s in series}]
-        print(f"Binance did not return {faltando}; trying CoinGecko as fallback...\n")
-        series += buscar_precos_coingecko(faltando, dias=days)
-    return series, moedas
+        if faltando:
+            print(f"Binance did not return {faltando}; skipping those coins "
+                  "this cycle (no source mixing, gate P0.2).\n")
+        return series, moedas
+    print("Binance returned nothing; CoinGecko as whole-cycle fallback...\n")
+    return buscar_precos_coingecko(moedas, dias=days), moedas
 
 
 def _mostrar_scores(series) -> list[dict]:
@@ -90,6 +99,7 @@ def _cmd_backtest(args) -> None:
     resultado = comp["tese"]
     print(f"Variant: {resultado['variante']} ({resultado['versao']}) | "
           f"engine: {resultado['motor']} | period: {comp['periodo_dias']} days")
+    print(f"Price sources (gate P0.2): {resultado['fontes_preco']}")
     _mostrar_backtest(resultado)
     print("\n=== Three numbers, same period (gate P0.4) ===")
     for nome, r in (("Thesis", comp["tese"]),
@@ -176,16 +186,19 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates,
                            variante=variante, agora=agora, ciclo=ciclo_atual,
                            governador=governador)
+    _fontes = {s.moeda: s.fonte for s in series}
     for _alerta in governador["alertas"]:
         decisoes.append({"quando": agora, "moeda": "", "acao": "alerta",
                          "preco": 0.0, "score": 0.0, "motivo": _alerta,
-                         "taxas_usd": 0.0, "valor_usd": 0.0})
+                         "taxas_usd": 0.0, "valor_usd": 0.0,
+                         "fonte_preco": "sem_serie"})
     if shorts_abertos and not funding_rates:
         for _m in shorts_abertos:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",
                              "preco": 0.0, "score": 0.0,
                              "motivo": "Funding not calculated this cycle (Binance futures API unavailable); nothing charged",
-                             "taxas_usd": 0.0, "valor_usd": 0.0})
+                             "taxas_usd": 0.0, "valor_usd": 0.0,
+                             "fonte_preco": _fontes.get(_m, "sem_serie")})
     for d in decisoes:
         print(f"[{variante}] {d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
               f"price US$ {d['preco']} | fees US$ {d['taxas_usd']} | {d['motivo']}")

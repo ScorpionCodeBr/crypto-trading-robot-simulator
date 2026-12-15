@@ -70,7 +70,8 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
     retornos_fechados: list[float] = []
 
     for dia in range(inicio, fim):
-        parcial = [SeriePrecos(s.moeda, s.precos[: dia + 1]) for s in series]
+        parcial = [SeriePrecos(s.moeda, s.precos[: dia + 1], fonte=s.fonte)
+                   for s in series]
         precos = {s.moeda: s.precos[dia] for s in series}
         agora_dt = _EPOCA + timedelta(days=dia)
         # Governor judged exactly as live: value history before the
@@ -110,6 +111,10 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
         "variante": variante,
         "versao": VARIANTES[variante].get("versao", variante),
         "motor": "agente.rodar_ciclo (same as live)",
+        # Gate P0.2: which source each coin's prices came from, so a
+        # headline number names its provenance ("desconhecida" when
+        # the recorded data does not say).
+        "fontes_preco": {s.moeda: s.fonte for s in series},
         "capital_inicial": valor_inicial,
         "valor_final": valor_final,
         "retorno_pct": metricas["retorno_total_pct"],
