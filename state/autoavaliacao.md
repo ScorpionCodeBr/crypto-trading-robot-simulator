@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-15T07:32:43.984040+00:00
+Updated at: 2026-12-15T08:33:59.609021+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,26 +9,27 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 251
-- Decisions: 3211 (buys: 3, sells: 2, shorts: 5, idle: 2215)
-- Initial capital: US$ 10,000.00 | Total value: US$ 10,088.45
-- Return: 0.88% | Gain/loss: US$ 88.45
+- Cycles recorded: 252
+- Decisions: 3234 (buys: 3, sells: 2, shorts: 5, idle: 2235)
+- Initial capital: US$ 10,000.00 | Total value: US$ 10,091.81
+- Return: 0.92% | Gain/loss: US$ 91.81
 - Accumulated fees (fictitious): US$ 37.52
 - Cash in USDC: US$ 11,555.15
 
 ## Wins
 
-- 3 buy(s) only with score >= 75 and expected gain covering the fees.
+- 3 buy(s) opened under the thesis rules in force at the time; the score and reason of each are in the history.
 - 5 short(s) opened only on a weak score with negative 7-day momentum, no leverage.
-- Return so far: 0.88%.
+- 1 sell(s) by take-profit — the target gain was reached. See the reasons in the history.
+- Return so far: 0.92%.
 - USDC reserve preserved: US$ 11,555.15 in cash (minimum 20% of capital).
 
 ## Mistakes
 
-- 2 sell(s) — each sale is a thesis that broke (score < 50 or stop). See the reasons in the history.
+- 1 sell(s) — each is a thesis that broke (score fell or stop). See the reasons in the history.
 
 ## Lesson from this cycle
 
 - If the return is negative and the sales are by stop, hypothesis H2 (momentum predicts gains) may be failing in this market.
-- If I have been idle for many cycles, the score cutoff of 75 may be too high — or the market is weak and staying in USDC is the right call.
+- If I have been idle for many cycles, the buy score cutoff may be too high — or the market is weak and staying in USDC is the right call.
 - The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
