@@ -31,3 +31,47 @@ def test_backtest_nunca_zera_caixa_nem_fura_reserva():
         dias=180, seed=7)
     resultado = rodar_backtest(series)
     assert resultado["caixa_final"] >= 2_000.0
+
+
+def test_backtest_usa_motor_do_agente_e_e_deterministico():
+    # Gate P0.1: same input -> identical output, and the engine is
+    # agente.rodar_ciclo (variant rules apply: reversao inverts).
+    series = gerar_dados_sinteticos(["bitcoin", "ethereum"], dias=120, seed=3)
+    a = rodar_backtest(series, variante="controle")
+    b = rodar_backtest(series, variante="controle")
+    assert a["motor"].startswith("agente.rodar_ciclo")
+    assert a["versao"] == "controle-v2"
+    assert a["valor_final"] == b["valor_final"]
+    assert a["num_trades"] == b["num_trades"]
+    assert a["decisoes"] == b["decisoes"]
+
+
+def test_backtest_sem_funding_nao_abre_short():
+    # Gate P0.3 inside the backtest too: no verified funding, no new
+    # shorts — even for a variant allowed to short.
+    series = gerar_dados_sinteticos(
+        ["bitcoin", "ethereum", "binancecoin", "solana"], dias=180, seed=11)
+    resultado = rodar_backtest(series, variante="tese_antiga")
+    assert all(d["acao"] != "short" for d in resultado["decisoes"])
+
+
+def test_comparacao_tres_numeros_mesmo_periodo():
+    # Gate P0.4: thesis, buy-and-hold and DCA over the same period,
+    # same engine. DCA buys weekly (168 hourly cycles), B&H once.
+    from simulador.backtest import rodar_comparacao
+    series = gerar_dados_sinteticos(["bitcoin", "ethereum"], dias=120, seed=5)
+    comp = rodar_comparacao(series, variante="controle")
+    assert comp["periodo_dias"] == 120 - 31
+    for chave in ("tese", "buy_and_hold", "dca"):
+        assert comp[chave]["capital_inicial"] == 10_000.0
+        assert len(comp[chave]["curva_patrimonio"]) == comp["periodo_dias"] + 1
+    assert comp["buy_and_hold"]["num_trades"] == 2  # one buy per coin
+    # 89 days = 12 weekly DCA buys per coin (days 0,7,...,77)
+    assert comp["dca"]["num_trades"] == 2 * 13
+
+
+def test_backtest_variante_desconhecida_falha():
+    import pytest
+    series = gerar_dados_sinteticos(["bitcoin"], dias=60)
+    with pytest.raises(ValueError):
+        rodar_backtest(series, variante="nao_existe")

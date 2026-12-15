@@ -34,9 +34,12 @@ decide which idea survives.
 
 ## The honest numbers so far
 
-The current thesis backtested **+3.92% over 90 days on only 14 trades,
-in a crash window** (see `RELATORIO_TESE.md`). That is a thin result,
-not validation. The 24/7 agent and the parallel sleeves exist precisely
+An earlier thesis version backtested **+3.92% over 90 days on only 14
+trades, in a crash window** (see `RELATORIO_TESE.md`) — **unverified**:
+that number predates the unified backtest engine (2026-12-15, gate
+P0.1 in `PORTAO.md`), which now runs the exact live cycle function,
+and the frozen thesis variants. It is a thin result either way, not
+validation. The 24/7 agent and the parallel sleeves exist precisely
 to test the thesis live, on paper, before anyone trusts it. Real
 money is gated by the pre-registered P0 → P1 → P2 gate in
 `PORTAO.md` (reliable measurement, ≥ 30 live days and ≥ 30 closed

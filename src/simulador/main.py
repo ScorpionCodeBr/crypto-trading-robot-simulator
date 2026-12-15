@@ -25,7 +25,7 @@ from simulador.agente import (
 )
 from simulador.autoavaliacao import gerar_autoavaliacao
 from simulador.antigolpe import avaliar_risco
-from simulador.backtest import rodar_backtest, rodar_walk_forward
+from simulador.backtest import rodar_backtest, rodar_comparacao, rodar_walk_forward
 from simulador.config import Config
 from simulador.portfolio import Carteira
 from simulador.relatorio_financeiro import gerar_relatorio_financeiro, resumir_financeiro
@@ -84,10 +84,23 @@ def _cmd_score(args) -> None:
 
 def _cmd_backtest(args) -> None:
     series, _ = _carregar_series(args.coins, args.days, args.demo)
-    resultado = rodar_backtest(series, Config())
+    # Gate P0.1/P0.4: one engine (agente.rodar_ciclo), three numbers —
+    # thesis vs buy-and-hold vs DCA, same period, same fees.
+    comp = rodar_comparacao(series, Config(), variante=args.variante)
+    resultado = comp["tese"]
+    print(f"Variant: {resultado['variante']} ({resultado['versao']}) | "
+          f"engine: {resultado['motor']} | period: {comp['periodo_dias']} days")
     _mostrar_backtest(resultado)
+    print("\n=== Three numbers, same period (gate P0.4) ===")
+    for nome, r in (("Thesis", comp["tese"]),
+                    ("Buy-and-hold", comp["buy_and_hold"]),
+                    ("DCA (weekly)", comp["dca"])):
+        print(f"{nome:14s} final US$ {r['valor_final']:,.2f} | "
+              f"return {r['retorno_pct']}% | max drawdown "
+              f"{r['drawdown_max_pct']}% | trades {r['num_trades']} | "
+              f"fees US$ {r['taxas_total_usd']:,.2f}")
     if args.walk_forward:
-        wf = rodar_walk_forward(series, Config())
+        wf = rodar_walk_forward(series, Config(), variante=args.variante)
         print("\n=== Walk-forward (70% train / 30% test) ===")
         print(f"Train: {wf['treino']['retorno_pct']}% | Test: {wf['teste']['retorno_pct']}%")
         print(f"Overfitting warning: {'YES' if wf['aviso_overfitting'] else 'not detected'}")
@@ -302,6 +315,8 @@ def main() -> None:
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
+    p.add_argument("--variante", default="controle",
+                   help="thesis variant (agente.VARIANTES), default controle")
     p.set_defaults(func=_cmd_backtest)
 
     p = sub.add_parser("dex", help="searches DEX pairs via DexScreener")

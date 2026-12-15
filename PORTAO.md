@@ -38,7 +38,16 @@ failure — a gate whose inputs do not exist cannot pass.
   decisions". Passes when one command reproduces every headline number
   in `RELATORIO_TESE.md` from a clean checkout (difference ≤ 0.01 p.p.);
   any number that cannot be re-run is deleted or downgraded to
-  "unverified".
+  "unverified". **Engine unified 2026-12-15:** `backtest.py` no longer
+  has its own rules — every backtest day runs `agente.rodar_ciclo`
+  (same variant, fees, governor, funding suspension) on the series
+  truncated at that day's close, one cycle per daily close with the
+  cycle number advancing 24/day so cooldown/DCA timing keeps its live
+  meaning; intra-day movement is invisible to daily closes (data
+  limit, stated in the module). Headline numbers in
+  `RELATORIO_TESE.md` predate the unified engine and the frozen
+  variants: they are **unverified** until re-run with
+  `backtest --variante <name>` on recorded data.
 - **P0.2 Corrected backtest.** No re-buy stacking past the per-coin cap
   or the stablecoin reserve floor; caps applied on the current wallet
   value, in backtest and live agent; daily closes only (no hourly
@@ -56,9 +65,11 @@ failure — a gate whose inputs do not exist cannot pass.
   Already-open shorts are still managed and closed normally.
 - **P0.4 Comparisons implemented.** Buy-and-hold and DCA exist in code
   and are reported for the same period from the same command, with the
-  DCA method documented (amount and frequency). The live buy-and-hold
-  and DCA rulers already run as sleeves; the same-period report from
-  one command is the remaining piece.
+  DCA method documented (amount and frequency). **Implemented
+  2026-12-15:** `backtest.rodar_comparacao` and the `backtest` CLI
+  print the three numbers (thesis, buy-and-hold, weekly DCA of 0.4%
+  of capital per coin) over the same period from one command, same
+  engine and fees; the rulers also run live as sleeves.
 - **P0.5 Reconciled accounting, single threshold.** Fees recorded =
   fees actually deducted from cash; short-close P&L net of fees; one
   source of truth for buy/sell thresholds, with docs and code aligned;
@@ -78,12 +89,15 @@ While P0 has not passed: no thesis is evaluated, no thesis is swapped
 for performance, and testnet is not discussed.
 
 **Current status (2026-12-15): P0 has NOT passed.** The per-coin cap /
-reserve stacking defect in the wallet is fixed and the buy-and-hold and
-DCA rulers run live, new shorts are suspended in code, and the risk
-governor now runs every cycle — but the single reproducible engine,
-the same-period three-number report and the fee reconciliation are
-still open work. The project therefore stays in P0, on paper, exactly
-as this gate requires.
+reserve stacking defect in the wallet is fixed, the buy-and-hold and
+DCA rulers run live and in the same-period three-number report, new
+shorts are suspended in code, the risk governor runs every cycle, and
+the backtest now runs the live engine (P0.1) — but the headline
+numbers still have to be re-run on recorded data with that engine,
+price-source recording per coin per cycle (P0.2) and the fee
+reconciliation / single threshold source (P0.5) are still open work.
+The project therefore stays in P0, on paper, exactly as this gate
+requires.
 
 ## P1 — Thesis evidence (only after P0)
 
