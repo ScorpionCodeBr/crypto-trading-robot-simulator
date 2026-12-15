@@ -60,6 +60,15 @@ class Config:
     # re-entry at a worse price right after the stop. Take-profit
     # closes do NOT trigger a cooldown, only stops do.
     cooldown_pos_stop_ciclos: int = 3
+    # Risk governor (gate P0.5, governador.py): pause NEW buys when the
+    # wallet's total value falls more than this from its 24h peak;
+    # alert past the 72h fall, and when the value stays below the
+    # capital floor for the given number of days. Sells, stops and
+    # take-profit are never paused; the ruler sleeves are exempt.
+    governador_drawdown_dia_pct: float = 0.10    # >10% in 24h: pause buys
+    governador_drawdown_3dias_pct: float = 0.15  # >15% in 72h: alert
+    governador_capital_minimo_pct: float = 0.85  # below 85% of capital...
+    governador_dias_capital_baixo: int = 5       # ...for 5+ days: alert
     # Anti-scam filters (see antigolpe.py — passing them is no guarantee)
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0

@@ -366,7 +366,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
                 funding_rates: dict | None = None,
                 variante: str = "controle",
-                ciclo: int = 0) -> list[dict]:
+                ciclo: int = 0,
+                governador: dict | None = None) -> list[dict]:
     """One agent cycle: decides buys/sells and returns the decisions.
 
     `funding_rates`: {coin: rate per 8h} from Binance (or None to
@@ -380,6 +381,12 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     `ciclo` is the cycle number (from the persisted state): it drives
     the post-stop cooldown, so a stop in this cycle blocks re-entry
     in the same coin for `config.cooldown_pos_stop_ciclos` cycles.
+
+    `governador` is the risk governor's verdict for this wallet
+    (governador.avaliar_governador, gate P0.5): when it pauses buys,
+    no new long opens this cycle — sells, stops and take-profit run
+    normally. The ruler sleeves return above, before any governor
+    check: benchmarks are never paused.
     """
     params = VARIANTES.get(variante, VARIANTES["controle"])
     agora = agora or datetime.now(timezone.utc).isoformat()
@@ -521,6 +528,18 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
 
         compra = score["score"] >= sc_compra if not inverter else score["score"] <= sc_compra
         if moeda not in carteira.posicoes and compra:
+            # Risk governor (gate P0.5): after a >10% fall from the 24h
+            # peak, new buys pause for the cycle. The signal is recorded
+            # so the history shows what was NOT bought, and why.
+            if governador and governador.get("pausar_compras"):
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": (f"buy paused by the risk governor: total "
+                                            f"value {governador.get('drawdown_24h_pct')}% "
+                                            f"from its 24h peak (limit "
+                                            f"-{config.governador_drawdown_dia_pct:.0%})"),
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
             # Optional momentum floor for the buy (dip-buy thesis): only
             # buy the dip when the fall is losing strength — momentum
             # above the floor — instead of catching a falling knife.

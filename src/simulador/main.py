@@ -149,8 +149,24 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     shorts_abertos = [m for m, p in carteira.posicoes.items()
                       if p.get("qtd", 0) < 0]
     ciclo_atual = estado.get("ciclos", 0) + 1
+    # Risk governor (gate P0.5): judge this wallet's value history
+    # before deciding. Ruler sleeves ignore the verdict inside
+    # rodar_ciclo; alerts are recorded in the history below.
+    from datetime import datetime as _dt
+    from simulador.governador import avaliar_governador, pontos_da_evolucao
+    _precos_antes = {s.moeda: s.precos[-1] for s in series if s.precos}
+    _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
+    governador = avaliar_governador(
+        pontos_da_evolucao(_linhas_evolucao),
+        carteira.valor_total(_precos_antes),
+        _dt.fromisoformat(agora), config)
     decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates,
-                           variante=variante, agora=agora, ciclo=ciclo_atual)
+                           variante=variante, agora=agora, ciclo=ciclo_atual,
+                           governador=governador)
+    for _alerta in governador["alertas"]:
+        decisoes.append({"quando": agora, "moeda": "", "acao": "alerta",
+                         "preco": 0.0, "score": 0.0, "motivo": _alerta,
+                         "taxas_usd": 0.0, "valor_usd": 0.0})
     if shorts_abertos and not funding_rates:
         for _m in shorts_abertos:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",

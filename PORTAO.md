@@ -64,16 +64,26 @@ failure — a gate whose inputs do not exist cannot pass.
   source of truth for buy/sell thresholds, with docs and code aligned;
   risk governor in code (pause new buys on > 10% drawdown in a day,
   alerts at > 15% in 3 days and capital < 85% for 5+ days).
+  **Governor implemented 2026-12-15** (`src/simulador/governador.py`,
+  thresholds in `config.py`, tests `tests/test_governador.py`): every
+  cycle, each thesis wallet is judged on its `evolucao.csv` value
+  history before deciding; a > 10% fall from the 24h peak pauses new
+  buys for that cycle (sells, stops and take-profit still run), the
+  72h and below-85%-for-5-days alerts are recorded in the history.
+  The ruler sleeves are exempt — pausing a benchmark would corrupt
+  the comparison. Fee reconciliation and the single threshold source
+  remain open.
 
 While P0 has not passed: no thesis is evaluated, no thesis is swapped
 for performance, and testnet is not discussed.
 
 **Current status (2026-12-15): P0 has NOT passed.** The per-coin cap /
 reserve stacking defect in the wallet is fixed and the buy-and-hold and
-DCA rulers run live, and new shorts are now suspended in code — but the
-single reproducible engine, the same-period three-number report, the
-fee reconciliation and the risk governor are still open work. The
-project therefore stays in P0, on paper, exactly as this gate requires.
+DCA rulers run live, new shorts are suspended in code, and the risk
+governor now runs every cycle — but the single reproducible engine,
+the same-period three-number report and the fee reconciliation are
+still open work. The project therefore stays in P0, on paper, exactly
+as this gate requires.
 
 ## P1 — Thesis evidence (only after P0)
 
