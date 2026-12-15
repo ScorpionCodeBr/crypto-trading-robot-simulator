@@ -323,6 +323,47 @@ Explicit blocks: no swap under 14 days or 30 closed trades, however big
 the loss; no swap decided in a window of hours; no swap to a thesis
 without a corrected backtest; no swap during P0.
 
+## Candidate controle_v3_candidato — pre-registered 2026-12-15
+
+Registered here, with its parameters frozen in `agente.VARIANTES`,
+**before any backtest of this candidate was run**. Diagnosis it
+tests: in the rally diagnostic above, controle-v2 made +5.34% vs
+buy-and-hold +19.59% with 272 trades and US$ 164.11 in fees — the
+narrow 60/55 hysteresis churns and the +10% take-profit caps the
+winners, so exposure is repeatedly cut in a rising market.
+
+- **The single candidate** (`controle_v3_candidato-v1`, backtest
+  only, not in `SLEEVES`, never live, not adopted): identical to
+  controle-v2 except sell below score 45 instead of 55 and no
+  take-profit. Same entry (buy ≥ 60), long only, same per-coin cap,
+  reserve floor, fees, slippage and momentum filter. No parameter
+  grid, no variants of the candidate.
+- **Evaluation, exactly once per recorded snapshot**, all five
+  recorded regimes, same engine/fees, with walk-forward and the
+  buy-and-hold/DCA rulers: the P0.1 window
+  (`binance-20coins-121d-2026-12-15.json`), period 2
+  (`…-ate-2026-08-15.json`), and the three swept diagnostic blocks
+  (`…-ate-2026-04-16.json`, `…-ate-2025-12-16.json`,
+  `…-ate-2025-08-17.json`). Every result is reported, including
+  failures; no snapshot may be dropped after seeing results.
+- **Qualification criteria (all required)** for the candidate to be
+  eligible even to request a live sleeve comparison under the swap
+  rule above: (a) net return positive in at least two of the five
+  periods (the swap rule's candidate-evidence floor); (b) max
+  drawdown below 20% in every period; (c) in the rally block
+  (2025-04-19..2025-08-17) it beats controle-v2's +5.34% — the
+  specific failure it was designed against. If any criterion fails,
+  the candidate is discarded as registered; retuning it under this
+  registration is forbidden (a different candidate needs a new
+  pre-registration and counts as another comparison).
+- **Honest limits:** the candidate was designed after seeing
+  controle-v2's results on these same periods, so this evaluation
+  is in-sample for the design choice. Passing qualifies it only
+  for the live comparison the swap rule requires (≥ 14 days, ≥ 30
+  closed trades of the current thesis, > 2 p.p. ahead with the
+  current thesis negative); it is not P1.2 evidence, does not move
+  the P1 sample clock, and authorises no live change by itself.
+
 ## P2 — Mandatory testnet (only after P1)
 
 Testnet does not depend on any paper-trading result. It exists to test

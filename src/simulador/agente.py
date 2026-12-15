@@ -140,6 +140,20 @@ VARIANTES = {
     "momentum_forte": {"versao": "momentum_forte-v1", "score_compra": 60.0, "score_venda": 55.0, "inverter": False,
                        "take_profit_pct": 0.10, "permitir_short": False,
                        "momentum_minimo_compra_pct": 5.0},
+    # CANDIDATE ONLY — not in SLEEVES, never runs live, not adopted.
+    # Pre-registered 2026-12-15 in PORTAO.md ("Candidate
+    # controle_v3_candidato") BEFORE any backtest of it was run:
+    # same entry as controle-v2 (buy >= 60, long only, same caps,
+    # reserve, fees and momentum filter), wider exit hysteresis
+    # (sell < 45 instead of < 55) and no take-profit, testing whether
+    # churn (272 trades, US$ 164.11 fees in the rally diagnostic) and
+    # the +10% cap caused the rally undercapture (+5.34% vs
+    # buy-and-hold +19.59%). One candidate, no parameter grid; if it
+    # fails the registered criteria it is discarded, not retuned.
+    "controle_v3_candidato": {"versao": "controle_v3_candidato-v1",
+                              "score_compra": 60.0, "score_venda": 45.0,
+                              "inverter": False, "take_profit_pct": 0.0,
+                              "permitir_short": False},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]

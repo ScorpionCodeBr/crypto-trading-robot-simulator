@@ -26,7 +26,15 @@ def test_variantes_definidas():
     assert set(VARIANTES) == {"controle", "take_profit", "reversao",
                               "entrada_antecipada", "so_long",
                               "buy_and_hold", "dca", "tese_antiga",
-                              "score_baixo", "momentum_forte"}
+                              "score_baixo", "momentum_forte",
+                              "controle_v3_candidato"}
+    # Candidate only (never a live sleeve): wider exit hysteresis and
+    # no take-profit vs controle-v2, everything else identical.
+    cand = VARIANTES["controle_v3_candidato"]
+    assert cand["score_compra"] == 60.0
+    assert cand["score_venda"] == 45.0
+    assert cand["take_profit_pct"] == 0.0
+    assert cand["permitir_short"] is False
     # 09/12/2026: the three losing theses were replaced (see RELATORIO_TESE.md,
     # "Troca de teses — 09/12/2026"). Names kept, rules changed.
     assert VARIANTES["controle"]["take_profit_pct"] == 0.10
