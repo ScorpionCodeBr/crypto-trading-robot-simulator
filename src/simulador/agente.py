@@ -361,7 +361,7 @@ def _comprar_regua(carteira: Carteira, moeda: str, preco: float,
 
 def _ciclo_regua(series: list[SeriePrecos], carteira: Carteira, config: Config,
                  agora: str, ciclo: int, modo: str) -> list[dict]:
-    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     caixa_minimo = config.capital_inicial * config.reserva_minima_stablecoin_pct
     decisoes: list[dict] = []
     # DCA buys on the sleeve's cycles 1, 169, 337... (weekly).
@@ -450,7 +450,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     sc_max_short = params.get("score_maximo_short", config.score_maximo_short)
     mom_min_short = params.get("momentum_minimo_short_pct", -5.0)
     mom_min_compra = params.get("momentum_minimo_compra_pct")
-    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     decisoes: list[dict] = []
     # Stops first: a stop close is a real trade — record it in the
     # decisions so historico.csv, the trade count and the accumulated

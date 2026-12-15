@@ -12,6 +12,14 @@ came from. A series built by hand (tests, recorded data without
 provenance) is honestly labelled "desconhecida" (unknown) — never
 silently attributed to a real source.
 
+Closed-candle discipline (also P0.2): `SeriePrecos.precos` holds
+CLOSED daily closes only — the in-progress UTC day is never scored
+as if it were a finished day (its "close" moves every hour, so the
+same score would mean different things at different hours and could
+never be re-run). The live price of the open day travels separately
+in `preco_atual` and is what execution, stops and valuation use
+(`preco_execucao`); scoring reads `precos` only.
+
 Never asks for a key, password or wallet.
 """
 from __future__ import annotations
@@ -24,10 +32,24 @@ from dataclasses import dataclass
 @dataclass
 class SeriePrecos:
     moeda: str
-    precos: list[float]  # closing price per day, in USD
+    precos: list[float]  # CLOSED daily closing prices, in USD (P0.2)
     # Provenance (gate P0.2): "binance", "coingecko", "sintetico" or
     # "desconhecida" when the caller does not know / did not record it.
     fonte: str = "desconhecida"
+    # Live price of the still-open UTC day, when the source reported
+    # one. Never part of `precos`: scoring must not see it, but a
+    # stop/valuation that waited for the daily close would be up to
+    # 24h late, so execution uses it via `preco_execucao`.
+    preco_atual: float | None = None
+
+    @property
+    def preco_execucao(self) -> float | None:
+        """Price to execute/value at now: the open day's live price
+        when known, else the last closed close (recorded/hand-built
+        series, backtest days), else None."""
+        if self.preco_atual is not None:
+            return self.preco_atual
+        return self.precos[-1] if self.precos else None
 
 
 def gerar_dados_sinteticos(moedas: list[str], dias: int = 90, seed: int = 42) -> list[SeriePrecos]:
@@ -73,7 +95,26 @@ SIMBOLOS_BINANCE = {
 }
 
 
-def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
+def _separar_candle_aberto(velas: list, agora_ms: int) -> tuple[list[float], float | None]:
+    """Splits Binance daily klines into (closed closes, live price).
+
+    Kline layout: [open_time, open, high, low, close, volume,
+    close_time, ...]. Only the LAST candle can still be open; it is
+    open while its close_time has not passed. Its close field is
+    then the current price — returned separately, never scored.
+    """
+    if not velas:
+        return [], None
+    fechamentos = [round(float(v[4]), 4) for v in velas]
+    ultima = velas[-1]
+    fecha_em = int(ultima[6]) if len(ultima) > 6 and ultima[6] is not None else None
+    if fecha_em is not None and fecha_em >= agora_ms:
+        return fechamentos[:-1], fechamentos[-1]
+    return fechamentos, fechamentos[-1]
+
+
+def buscar_precos_binance(moedas: list[str], dias: int = 90,
+                          agora_ms: int | None = None) -> list[SeriePrecos]:
     """Fetches real prices via Binance's public API (no login, no key).
 
     Binance's price IS real market price: it is the price traded
@@ -82,8 +123,19 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
     trend and momentum, the difference between the two is minimal.
     It uses the public data endpoint (data-api.binance.vision),
     which handles far more calls than free CoinGecko.
+
+    Closed-candle discipline (P0.2): one extra candle is requested
+    because the last daily candle is normally still open — its
+    close field is the current traded price, not a daily close. An
+    open candle (close_time in the future) is kept out of `precos`
+    and reported as `preco_atual`; `precos` ends at the last
+    finished UTC day. A candle without a close_time (recorded data)
+    is treated as closed, as before.
     """
     import time
+
+    if agora_ms is None:
+        agora_ms = int(time.time() * 1000)
 
     import requests
 
@@ -96,7 +148,7 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
         dados = None
         for tentativa in range(3):
             resp = requests.get(
-                url, params={"symbol": simbolo, "interval": "1d", "limit": dias}, timeout=20
+                url, params={"symbol": simbolo, "interval": "1d", "limit": dias + 1}, timeout=20
             )
             if resp.status_code in (429, 418):
                 espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
@@ -109,8 +161,9 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90) -> list[SeriePrecos
         if dados is None:
             print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
             continue
-        precos = [round(float(v[4]), 4) for v in dados]  # v[4] = closing price
-        series.append(SeriePrecos(moeda=moeda, precos=precos, fonte="binance"))
+        precos, preco_atual = _separar_candle_aberto(dados, agora_ms)
+        series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
+                                  fonte="binance", preco_atual=preco_atual))
         time.sleep(0.5)
     return series
 
@@ -156,8 +209,9 @@ def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
     return rates
 
 
-def _fechamentos_diarios(pontos: list) -> list[float]:
-    """Resamples [timestamp_ms, price] points to one close per UTC day.
+def _fechamentos_e_atual(pontos: list,
+                         agora_ms: int | None = None) -> tuple[list[float], float | None]:
+    """Resamples [timestamp_ms, price] points to (closed closes, live).
 
     The fallback source changes granularity with the requested window
     (intraday points for short windows, daily only for long ones),
@@ -165,16 +219,32 @@ def _fechamentos_diarios(pontos: list) -> list[float]:
     DAILY closes. Feeding intraday points through as if they were
     days silently corrupts every score: "7-day momentum" becomes
     7 hours, the 30-day average becomes 30 hours (adversarial review
-    2026-12-09). The last point of each UTC day is that day's close;
-    already-daily input passes through unchanged.
+    2026-12-09). The last point of each finished UTC day is that
+    day's close; points from the still-open UTC day are NOT a close
+    (closed-candle discipline, P0.2) — their last price is the live
+    price, returned separately. Already-daily input from finished
+    days passes through unchanged.
     """
+    import time
+
+    if agora_ms is None:
+        agora_ms = int(time.time() * 1000)
+    hoje = agora_ms // 86_400_000
     por_dia: dict[int, float] = {}
     for ts_ms, preco in pontos:
         por_dia[int(ts_ms) // 86_400_000] = round(float(preco), 4)
-    return [por_dia[dia] for dia in sorted(por_dia)]
+    fechados = [por_dia[dia] for dia in sorted(por_dia) if dia < hoje]
+    atual = por_dia.get(hoje, fechados[-1] if fechados else None)
+    return fechados, atual
 
 
-def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrecos]:
+def _fechamentos_diarios(pontos: list, agora_ms: int | None = None) -> list[float]:
+    """Closed daily closes only (see _fechamentos_e_atual)."""
+    return _fechamentos_e_atual(pontos, agora_ms)[0]
+
+
+def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
+                            agora_ms: int | None = None) -> list[SeriePrecos]:
     """Fetches real prices via CoinGecko. Requires internet and the `requests` package.
 
     The free API limits calls (429). That is why each coin gets
@@ -193,7 +263,7 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrec
         url = f"https://api.coingecko.com/api/v3/coins/{moeda}/market_chart"
         dados = None
         for tentativa in range(3):
-            resp = requests.get(url, params={"vs_currency": "usd", "days": dias}, timeout=20)
+            resp = requests.get(url, params={"vs_currency": "usd", "days": dias + 1}, timeout=20)
             if resp.status_code == 429:
                 espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
                 print(f"CoinGecko rate-limited {moeda} (429), waiting {espera}s (attempt {tentativa + 1}/3)...")
@@ -205,7 +275,10 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90) -> list[SeriePrec
         if dados is None:
             print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
             continue
-        precos = _fechamentos_diarios(dados)
-        series.append(SeriePrecos(moeda=moeda, precos=precos, fonte="coingecko"))
+        # One extra day requested: today is still open and must not
+        # be scored as a close (P0.2); it becomes preco_atual.
+        precos, preco_atual = _fechamentos_e_atual(dados, agora_ms)
+        series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
+                                  fonte="coingecko", preco_atual=preco_atual))
         time.sleep(2)  # spaces the calls to avoid hitting the limit
     return series

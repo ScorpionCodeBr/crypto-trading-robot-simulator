@@ -64,7 +64,8 @@ def _ajuste_liquidez(liquidez_usd: float | None) -> float:
 
 
 def pontuar(
-    serie: SeriePrecos,
+    serie: SeriePrecos,  # precos = closed daily closes only (P0.2);
+    # the open day's live price (preco_atual) is never scored
     volume_24h: float | None = None,
     liquidez_usd: float | None = None,
 ) -> dict:

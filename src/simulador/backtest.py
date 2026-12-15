@@ -14,16 +14,17 @@ the same fees, the same risk governor (judged on the backtest's own
 value history, as the live governor is judged on evolucao.csv) and
 the same funding rule (no verified funding => no new shorts, P0.3).
 
-Cadence, stated honestly: the live agent cycles hourly on daily
-closes; the backtest cycles once per daily close, at a fixed hour.
+Cadence, stated honestly: the live agent cycles hourly, scoring closed
+daily closes only and executing at the open day's live price
+(P0.2); the backtest cycles once per daily close, at a fixed hour,
+scoring up to that day's (finished) close and executing at it.
 The cycle NUMBER still advances 24 per day, so time-based rules keep
 their live meaning: the 3-cycle post-stop cooldown expires within the
 day (as it does live), and the DCA ruler buys every 168 cycles =
 weekly. What the backtest cannot see is intra-day price movement —
 it only has daily closes, so a stop that would have fired mid-day
 fires at that day's close instead. That is a data limit, not a rule
-difference, and it is why P0.2 still asks for closed-candle discipline
-and a recorded price source.
+difference.
 
 - `rodar_backtest` — one thesis variant over the history.
 - `rodar_comparacao` — the three-number report (gate P0.4): the thesis

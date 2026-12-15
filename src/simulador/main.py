@@ -177,7 +177,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     # rodar_ciclo; alerts are recorded in the history below.
     from datetime import datetime as _dt
     from simulador.governador import avaliar_governador, pontos_da_evolucao
-    _precos_antes = {s.moeda: s.precos[-1] for s in series if s.precos}
+    _precos_antes = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
     governador = avaliar_governador(
         pontos_da_evolucao(_linhas_evolucao),
@@ -215,7 +215,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                 if _linha.get("acao") in ("compra", "venda", "short"))
     salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1,
                   trades_total=trades_total)
-    precos = {s.moeda: s.precos[-1] for s in series if s.precos}
+    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     # Economic history: accumulated fees = sum of the fees of all
     # decisions recorded in the history so far.
     import csv as _csv

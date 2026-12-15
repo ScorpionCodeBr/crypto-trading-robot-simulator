@@ -61,8 +61,15 @@ failure — a gate whose inputs do not exist cannot pass.
   decision is stamped `fonte_preco` in `historico.csv` (schema
   migration keeps old rows, blank where the source was not
   recorded); the backtest preserves and reports `fontes_preco`.
-  Closed-candle discipline: the live cycle scores the in-progress
-  daily candle as its last close — still open.
+  **Closed-candle discipline implemented 2026-12-15:**
+  `SeriePrecos.precos` holds closed daily closes only — Binance's
+  still-open daily candle (close_time in the future) and CoinGecko
+  points from the still-open UTC day are kept out of the scored
+  series; their live price travels in `preco_atual` and is what
+  execution, stops and valuation use (`preco_execucao`), so a stop
+  never waits up to 24h for the daily close. Scoring reads closed
+  closes only, so the same score means the same thing at any hour
+  and can be re-run from recorded closes.
 - **P0.3 Funding resolved or shorts suspended.** Either a verified
   funding source applied every cycle (7 consecutive days with funding
   obtained and applied in every cycle with an open short), or new
@@ -103,9 +110,9 @@ DCA rulers run live and in the same-period three-number report, new
 shorts are suspended in code, the risk governor runs every cycle, and
 the backtest now runs the live engine (P0.1) — but the headline
 numbers still have to be re-run on recorded data with that engine;
-price-source recording and no source mixing (P0.2) are implemented,
-but closed-candle discipline (P0.2) and the fee reconciliation /
-single threshold source (P0.5) are still open work.
+price-source recording, no source mixing and closed-candle
+discipline (P0.2) are implemented, but the fee reconciliation /
+single threshold source (P0.5) is still open work.
 The project therefore stays in P0, on paper, exactly as this gate
 requires.
 
