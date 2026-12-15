@@ -98,8 +98,22 @@ failure — a gate whose inputs do not exist cannot pass.
   buys for that cycle (sells, stops and take-profit still run), the
   72h and below-85%-for-5-days alerts are recorded in the history.
   The ruler sleeves are exempt — pausing a benchmark would corrupt
-  the comparison. Fee reconciliation and the single threshold source
-  remain open.
+  the comparison. **Fee reconciliation and single threshold source
+  implemented 2026-12-15:** fee rates and the minimum expected gain
+  live only in `config.py` (`Config.custo_trade`); the duplicated
+  agente constants and the dead global SCORE_COMPRA/SCORE_VENDA
+  (75/50, contradicting controle-v2's frozen 60/55) are removed —
+  `agente.VARIANTES` is the only buy/sell threshold source. A long
+  sell/take-profit now records the fee on the position's actual
+  value (it recorded the fixed US$ 0.60 slice fee), a buy paused
+  for low expected gain records no fee (12 phantom-fee rows had
+  inflated the live accumulated fees), and short-close P&L is net
+  of fees and equals the round-trip cash change
+  (`tests/test_reconciliacao_taxas.py`). Historical rows keep the
+  fees recorded at the time — they are history, not rewritten; the
+  phantom/slice-fee distortion in past accumulated-fee totals is
+  bounded (phantom rows total US$ 7.20 across sleeves) and stated
+  here rather than silently corrected.
 
 While P0 has not passed: no thesis is evaluated, no thesis is swapped
 for performance, and testnet is not discussed.
@@ -111,8 +125,11 @@ shorts are suspended in code, the risk governor runs every cycle, and
 the backtest now runs the live engine (P0.1) — but the headline
 numbers still have to be re-run on recorded data with that engine;
 price-source recording, no source mixing and closed-candle
-discipline (P0.2) are implemented, but the fee reconciliation /
-single threshold source (P0.5) is still open work.
+discipline (P0.2) are implemented, and fee reconciliation / the
+single threshold source (P0.5) are implemented. What still keeps
+P0 open is the headline re-run on recorded data (P0.1) — and, for
+P0.3, either verified funding or the standing suspension of new
+shorts with historical short P&L marked provisional.
 The project therefore stays in P0, on paper, exactly as this gate
 requires.
 

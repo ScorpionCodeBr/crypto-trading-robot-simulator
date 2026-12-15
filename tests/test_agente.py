@@ -1,6 +1,6 @@
 """Tests of the 24/7 agent — with synthetic data, no internet."""
 from simulador.agente import (
-    GANHO_MINIMO_PCT, SCORE_COMPRA, custo_total_trade, ganho_esperado_pct, rodar_ciclo,
+    VARIANTES, custo_total_trade, ganho_esperado_pct, rodar_ciclo,
 )
 from simulador.config import Config
 from simulador.data import gerar_dados_sinteticos
@@ -24,7 +24,7 @@ def test_ciclo_nao_opera_sem_sinal_forte():
     for d in decisoes:
         if d["acao"] == "compra":
             assert d["taxas_usd"] > 0
-            assert d["score"] >= SCORE_COMPRA
+            assert d["score"] >= VARIANTES["controle"]["score_compra"]
             assert ganho_esperado_pct({"momentum_7d_pct": 3.0}) >= 0.0
 
 
@@ -41,7 +41,7 @@ def test_ciclo_com_score_alto_e_momentum_compra():
 
 
 def test_ganho_minimo_e_maior_que_zero():
-    assert GANHO_MINIMO_PCT > 0
+    assert Config().ganho_minimo_pct > 0
 
 
 def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():

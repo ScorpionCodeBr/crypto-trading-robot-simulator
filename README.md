@@ -150,7 +150,10 @@ It is free, within the GitHub Actions free tier.
 In each cycle it fetches real prices from the Binance public API
 (CoinGecko only if Binance returns nothing — sources never mix
 inside a cycle), scores the coins, and only trades (paper)
-if the score is >= 75 and the expected gain beats the fees. If it
+when a thesis's frozen thresholds say so (`VARIANTES` in
+`src/simulador/agente.py` is the single source: the control thesis
+buys at score >= 60 with expected gain above the fees; each sleeve
+has its own frozen, versioned thresholds). If it
 doesn't pay off, it stays idle, and that is recorded too.
 
 State lives in `state/estado.json` (paper cash and positions) and each

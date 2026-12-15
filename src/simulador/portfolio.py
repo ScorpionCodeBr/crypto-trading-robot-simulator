@@ -16,6 +16,9 @@ class Trade:
     preco: float
     valor_usd: float
     motivo: str
+    # Fee actually deducted from cash for this trade (gate P0.5:
+    # recorded fees must equal deducted fees).
+    taxa_usd: float = 0.0
 
 
 @dataclass
@@ -94,7 +97,7 @@ class Carteira:
             self.posicoes[moeda] = {"qtd": qtd_total, "preco_medio": preco_medio}
         else:
             self.posicoes[moeda] = {"qtd": qtd_nova, "preco_medio": preco}
-        self.trades.append(Trade(moeda, "compra", preco, round(valor, 2), f"score {score}"))
+        self.trades.append(Trade(moeda, "compra", preco, round(valor, 2), f"score {score}", round(taxa, 2)))
         return True
 
     def em_cooldown(self, moeda: str, ciclo: int) -> bool:
@@ -142,11 +145,13 @@ class Carteira:
                     taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
                     custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
                     taxa = -pos["qtd"] * preco * taxa_fut
-                    lucro = round(-pos["qtd"] * (pos["preco_medio"] - preco), 2)
+                    # Net of the buy-back fee; the entry fee is
+                    # already embedded in qtd (gate P0.5).
+                    lucro = round(-pos["qtd"] * (pos["preco_medio"] - preco) - taxa, 2)
                     self.caixa_usd -= custo_recompra
                     self.trades.append(
                         Trade(moeda, "venda", preco, round(custo_recompra, 2),
-                              f"short stop {variacao:.1%}")
+                              f"short stop {variacao:.1%}", round(taxa, 2))
                     )
                     del self.posicoes[moeda]
                     self.cooldowns[moeda] = ciclo
@@ -157,17 +162,17 @@ class Carteira:
                         "valor_usd": round(custo_recompra, 2),
                         "motivo": (f"short stop {variacao:.1%}: price rose above the "
                                    f"+{self.config.stop_short_pct:.0%} stop, "
-                                   f"profit/loss US$ {lucro}"),
+                                   f"profit/loss net of fees US$ {lucro}"),
                     })
                 continue
             if variacao <= -self.config.stop_loss_pct:
                 taxa_spot = self.config.taxa_spot_pct + self.config.slippage_pct
                 valor = pos["qtd"] * preco * (1 - taxa_spot)
                 taxa = pos["qtd"] * preco * taxa_spot
-                lucro = round(pos["qtd"] * (preco - pos["preco_medio"]), 2)
+                lucro = round(pos["qtd"] * (preco - pos["preco_medio"]) - taxa, 2)
                 self.caixa_usd += valor
                 self.trades.append(
-                    Trade(moeda, "venda", preco, round(valor, 2), f"stop {variacao:.1%}")
+                    Trade(moeda, "venda", preco, round(valor, 2), f"stop {variacao:.1%}", round(taxa, 2))
                 )
                 del self.posicoes[moeda]
                 self.cooldowns[moeda] = ciclo
@@ -178,7 +183,7 @@ class Carteira:
                     "valor_usd": round(valor, 2),
                     "motivo": (f"stop {variacao:.1%}: price fell below the "
                                f"-{self.config.stop_loss_pct:.0%} stop, "
-                               f"profit/loss US$ {lucro}"),
+                               f"profit/loss net of exit fee US$ {lucro}"),
                 })
         return stops
 
@@ -201,17 +206,25 @@ class Carteira:
         qtd = -(valor - custo) / preco
         self.caixa_usd += valor - custo
         self.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco, "tipo": "short"}
-        self.trades.append(Trade(moeda, "short", preco, round(valor, 2), f"score {score}"))
+        self.trades.append(Trade(moeda, "short", preco, round(valor, 2), f"score {score}", round(custo, 2)))
         return True
 
     def fechar_short(self, moeda: str, preco: float) -> float:
-        """Closes a short by buying back. Returns the profit/loss in US$."""
+        """Closes a short by buying back. Returns P&L net of fees.
+
+        The entry fee is embedded in qtd (the cash received at open
+        was valor - entry fee), so net P&L = gross price P&L minus
+        the buy-back fee — and equals the round-trip cash change
+        (gate P0.5).
+        """
         pos = self.posicoes.get(moeda)
         if not pos or pos["qtd"] >= 0:
             return 0.0
         taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
+        taxa = -pos["qtd"] * preco * taxa_fut
         custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
+        lucro_liquido = round(-pos["qtd"] * (pos["preco_medio"] - preco) - taxa, 2)
         self.caixa_usd -= custo_recompra
-        self.trades.append(Trade(moeda, "venda", preco, round(custo_recompra, 2), "short closed"))
+        self.trades.append(Trade(moeda, "venda", preco, round(custo_recompra, 2), "short closed", round(taxa, 2)))
         del self.posicoes[moeda]
-        return round(-pos["qtd"] * (pos["preco_medio"] - preco), 2)
+        return lucro_liquido

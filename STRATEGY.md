@@ -17,29 +17,30 @@ they fall 15%.
 | Stability | 15 | Fewer sharp drops in 30 days |
 | Liquidity | -10 to +5 | Adjustment: below US$ 10 thousand takes 10 pts off |
 
-Only coins with score >= 60 enter the portfolio, at most 10% of
-capital per coin and at most 5 coins. Re-evaluated every 7 days in
-the backtest.
+Buy/sell thresholds are per thesis, frozen and versioned in
+`agente.VARIANTES` (the single source, gate P0.5 in PORTAO.md):
+the control thesis buys at score >= 60 and sells below 55; other
+sleeves differ on purpose, to be compared live. At most 4% of
+capital per coin, 20 coins monitored, 20% USDC reserve floor.
+The backtest runs the same cycle engine as the live agent.
 
 ## Short — betting on the fall (bitcoin, ethereum, BNB, and solana)
 
-When the score of bitcoin, ethereum, BNB (binancecoin), or solana
-falls to 50 or below AND 7-day momentum is below −5%, the agent opens
-an unleveraged short with 8% of capital. It gains if the price falls
-and loses if it rises. It closes the short if the score returns to 50
-or more, or at the +10% stop (if the price rises 10% from entry).
-With no leverage, the maximum loss on a short is limited to the amount
-invested — but it can still lose everything put into that position,
-which is why the amount is smaller than the long's (8% vs 16%).
+Shorts are currently SUSPENDED for new positions (gate P0.3): the
+futures funding rate has never been measured from the cloud region,
+so short P&L would miss its funding term. Already-open shorts are
+still managed and closed. When funding is verified, the restricted
+rule in the shorting sleeves is: score <= 35 AND 7-day momentum
+below −10%, unleveraged, 8% of capital, bitcoin/ethereum/BNB/solana
+only, +10% stop.
 
 ## The 6th coin: stablecoin (USDC)
 
-The portfolio has 6 assets: the 5 volatile coins + USDC, the
-dollar stablecoin, which is the cash. USDC is not scored or bought
-like the others — it is the reserve. The 24/7 agent's rule is: never
-let the USDC cash fall below 20% of the portfolio's total value
-(US$ 2,000 out of US$ 10,000), and at most 16% per coin — that is,
-up to 80% invested. Sales return to USDC. Buys are paused if they
+The cash is USDC, the dollar stablecoin. USDC is not scored or
+bought like the others — it is the reserve. The 24/7 agent's rule
+is: never let the USDC cash fall below 20% of the portfolio's total
+value (US$ 2,000 out of US$ 10,000), and at most 4% per coin across
+20 monitored coins — that is, up to 80% invested. Sales return to USDC. Buys are paused if they
 would threaten that reserve. The cash rotates: sale money returns to
 USDC and can be used for the next buy, so it doesn't sit idle
 forever — it waits for the next strong signal or a dip to buy cheap.
@@ -54,8 +55,10 @@ forever — it waits for the next strong signal or a dip to buy cheap.
   code runs.
 - **Fees are Binance's, the same as the real robot.** Long (spot):
   taker 0.1% + slippage 0.05%; short (futures): taker 0.05% +
-  slippage 0.05%; zero gas. The funding rate on futures shorts is
-  not yet modeled (see RELATORIO_TESE.md). In the real market, an
+  slippage 0.05%; zero gas. Rates live only in `config.py`; the fee
+  recorded in the history is the fee deducted from cash (gate
+  P0.5). The funding rate on futures shorts is not yet measured,
+  which is why new shorts are suspended (gate P0.3). In the real market, an
   illiquid token costs much more to exit.
 - **CAGR is only valid for periods of 1 year or more.** Annualizing
   90 days of gains would give an absurd number (e.g. 661%); that is

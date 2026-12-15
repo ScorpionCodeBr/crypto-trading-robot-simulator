@@ -40,12 +40,16 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 ## Como acompanhar (nuvem, 24/7, grátis)
 
 O agente roda sozinho na nuvem, a cada 1 hora, pelo GitHub Actions
-(workflow `Simulador agendado`, em `.github/workflows/agendado.yml`).
+(workflow `Scheduled simulator`, em `.github/workflows/agendado.yml`).
 É grátis, dentro do limite gratuito do GitHub Actions.
 
-Em cada ciclo ele busca preços reais na CoinGecko, pontua as moedas e
-só opera (fictício) se o score for >= 75 e o ganho esperado superar as
-taxas — swap 0,3% + slippage 0,5% + gás de US$ 2 por trade. Se não
+Em cada ciclo ele busca preços reais na Binance (CoinGecko só como
+reserva do ciclo inteiro), pontua as moedas e só opera (fictício)
+quando os limites congelados de cada tese mandam (`VARIANTES` em
+`src/simulador/agente.py` é a fonte única: a tese controle compra
+com score >= 60 e ganho esperado acima das taxas). Taxas do modelo
+Binance, fonte única em `config.py`: long 0,1% + slippage 0,05%;
+short 0,05% + slippage 0,05%; gás zero. Se não
 compensar, ele fica parado, e isso também fica registrado.
 
 O estado fica em `state/estado.json` (caixa e posições fictícias) e cada
@@ -59,7 +63,7 @@ taxas totais, compras, vendas e evolução por ciclo. O workflow commita
 os arquivos de `state/` de volta no repositório a cada ciclo.
 
 Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
-execução mais recente de **Simulador agendado**. Se uma execução ficar
+execução mais recente de **Scheduled simulator**. Se uma execução ficar
 vermelha, o log mostra o erro — é assim que os erros são observados e
 corrigidos. O relatório HTML também fica como artefato por 30 dias.
 

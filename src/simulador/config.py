@@ -11,8 +11,14 @@ class Config:
     capital_inicial: float = 10_000.0
     # Maximum per coin, so as not to concentrate everything in a single bet
     max_por_moeda_pct: float = 0.04  # 4% — 20 coins x 4% = up to 80% invested (was 16% x 5, then 8% x 10; lowered as the list grew to 20 on 2026-12-11, per PLANO_FUTURO.md)
-    # Only buys coins with score >= this value
+    # Buy/sell score thresholds are NOT here: the single source of
+    # truth is agente.VARIANTES (frozen, versioned per thesis, gate
+    # P0.5). This field only gates the generic Carteira.comprar
+    # helper, which the live agent does not call.
     score_minimo: float = 60.0
+    # Minimum expected gain (7d momentum) for a long buy: 2%, so the
+    # trade can cover the round-trip fees with room to spare.
+    ganho_minimo_pct: float = 0.02
     # Sells if it falls this % from the purchase (simulation stop)
     stop_loss_pct: float = 0.15  # 15%
     # Binance fee model (the real robot will trade on Binance, not
@@ -73,6 +79,21 @@ class Config:
     liquidez_minima_usd: float = 10_000.0
     volume_minimo_24h_usd: float = 1_000.0
     idade_minima_par_dias: float = 1.0
+
+    def taxa_pct(self, tipo: str = "long") -> float:
+        """All-in fee rate for a trade: taker + slippage (gate P0.5).
+
+        This is the single source for fee rates — agente and
+        portfolio both read them from here, never from their own
+        constants, so a fee change cannot drift between the amount
+        deducted from cash and the amount recorded in the history.
+        """
+        taker = self.taxa_spot_pct if tipo == "long" else self.taxa_futures_pct
+        return taker + self.slippage_pct
+
+    def custo_trade(self, valor_usd: float, tipo: str = "long") -> float:
+        """Fee in US$ on `valor_usd`, rounded to cents as recorded."""
+        return round(valor_usd * self.taxa_pct(tipo) + self.gas_usd, 2)
 
 
 DEFAULT_CONFIG = Config()

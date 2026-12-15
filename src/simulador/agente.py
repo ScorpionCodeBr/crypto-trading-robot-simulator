@@ -39,15 +39,17 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import Config
+from .config import DEFAULT_CONFIG, Config
 from .data import SeriePrecos
 from .portfolio import Carteira
 from .portao import shorts_novos_permitidos
 from .scoring import pontuar
 
-# Agent rules (visible and changeable here, not hidden).
-SCORE_COMPRA = 75.0       # only buys with score >= 75
-SCORE_VENDA = 50.0        # sells if the score falls below 50
+# Agent rules (visible and changeable here, not hidden). Buy/sell
+# score thresholds live ONLY in VARIANTES below (frozen per thesis,
+# gate P0.5) — there is no global SCORE_COMPRA/SCORE_VENDA; the old
+# constants (75/50) contradicted controle-v2 (60/55) and were dead
+# code that docs quoted as if they were the live rule.
 # Parallel theses (sleeves): the same cycle runs several theses at the
 # same time, each with its own virtual wallet (US$ 10,000), to
 # compare in practice which is best — instead of betting on just one.
@@ -141,12 +143,13 @@ VARIANTES = {
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
-# Binance fees (same as the real robot — see config.py):
-TAXA_SPOT_PCT = 0.001     # 0.1% — long (spot, standard taker)
-TAXA_FUTURES_PCT = 0.0005  # 0.05% — short (USDT futures, standard taker)
-SLIPPAGE_PCT = 0.0005     # 0.05% — conservative provision per trade
-GAS_USD = 0.0             # no gas on Binance
-GANHO_MINIMO_PCT = 0.02   # minimum expected gain: 2% (must cover the fees)
+# Binance fees (same as the real robot) live ONLY in config.py
+# (Config.taxa_spot_pct / taxa_futures_pct / slippage_pct / gas_usd,
+# gate P0.5): agente used to duplicate them as module constants, so
+# changing the config would have changed the cash deducted by
+# portfolio.py but not the fees recorded here — recorded fees must
+# equal deducted fees. The minimum expected gain is likewise
+# config.ganho_minimo_pct.
 
 
 def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
@@ -187,14 +190,15 @@ def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
     return decisoes
 
 
-def custo_total_trade(valor_usd: float, tipo: str = "long") -> float:
+def custo_total_trade(valor_usd: float, tipo: str = "long",
+                      config: Config | None = None) -> float:
     """Total cost of a trade, with Binance fees: fee + slippage.
 
-    type "long" (spot): 0.1% + 0.05% = 0.15%. type "short" (futures):
-    0.05% + 0.05% = 0.10%. No gas.
+    Rates come from config (the single source, gate P0.5); the
+    defaults are long (spot) 0.1% + 0.05% = 0.15%, short (futures)
+    0.05% + 0.05% = 0.10%, no gas.
     """
-    taxa = TAXA_SPOT_PCT if tipo == "long" else TAXA_FUTURES_PCT
-    return round(valor_usd * (taxa + SLIPPAGE_PCT) + GAS_USD, 2)
+    return (config or DEFAULT_CONFIG).custo_trade(valor_usd, tipo)
 
 
 def ganho_esperado_pct(score: dict) -> float:
@@ -343,7 +347,7 @@ def _comprar_regua(carteira: Carteira, moeda: str, preco: float,
                    valor: float, agora: str, motivo: str) -> dict:
     """Buys `valor` USD of a coin for a ruler, averaging into any
     existing position (DCA). Same Binance fee model as the theses."""
-    custo = custo_total_trade(valor)
+    custo = custo_total_trade(valor, config=carteira.config)
     qtd_nova = (valor - custo) / preco
     carteira.caixa_usd -= valor
     pos = carteira.posicoes.get(moeda)
@@ -477,7 +481,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                              "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
         valor_trade = config.capital_inicial * config.max_por_moeda_pct
-        custo = custo_total_trade(valor_trade)
+        custo = custo_total_trade(valor_trade, config=config)
         ganho_esp = ganho_esperado_pct(score)
 
         if take_profit_pct > 0 and moeda in carteira.posicoes:
@@ -485,20 +489,24 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             # to turn or the stop to trigger (long +10%, short -10% on price).
             pos_tp = carteira.posicoes[moeda]
             if pos_tp["qtd"] > 0 and (preco - pos_tp["preco_medio"]) / pos_tp["preco_medio"] >= take_profit_pct:
-                valor = round(pos_tp["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
+                # Fee on the position's actual value (gate P0.5) —
+                # it used to record the fixed-slice fee (US$ 0.60)
+                # whatever the position was worth.
+                taxa_saida = custo_total_trade(pos_tp["qtd"] * preco, config=config)
+                valor = round(pos_tp["qtd"] * preco - taxa_saida, 2)
                 carteira.caixa_usd += max(valor, 0.0)
                 del carteira.posicoes[moeda]
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
                                  "motivo": f"take-profit: gain of {take_profit_pct:.0%} on the long",
-                                 "taxas_usd": custo, "valor_usd": valor})
+                                 "taxas_usd": taxa_saida, "valor_usd": valor})
                 continue
             if pos_tp["qtd"] < 0 and (pos_tp["preco_medio"] - preco) / pos_tp["preco_medio"] >= take_profit_pct:
-                custo_fechamento = custo_total_trade(abs(pos_tp["qtd"]) * preco, "short")
+                custo_fechamento = custo_total_trade(abs(pos_tp["qtd"]) * preco, "short", config)
                 lucro = carteira.fechar_short(moeda, preco)
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"take-profit: gain of {take_profit_pct:.0%} on the short, profit/loss US$ {lucro}",
+                                 "motivo": f"take-profit: gain of {take_profit_pct:.0%} on the short, profit/loss net of fees US$ {lucro}",
                                  "taxas_usd": custo_fechamento, "valor_usd": round(abs(lucro), 2)})
                 continue
 
@@ -506,11 +514,11 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             # Open short position: closes (buys back) if the score rises again.
             if score["score"] >= sc_venda:
                 custo_fechamento = custo_total_trade(
-                    abs(carteira.posicoes[moeda]["qtd"]) * preco, "short")
+                    abs(carteira.posicoes[moeda]["qtd"]) * preco, "short", config)
                 lucro = carteira.fechar_short(moeda, preco)
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"short closed: score rose to {score['score']}, profit/loss US$ {lucro}",
+                                 "motivo": f"short closed: score rose to {score['score']}, profit/loss net of fees US$ {lucro}",
                                  "taxas_usd": custo_fechamento, "valor_usd": round(abs(lucro), 2)})
             else:
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
@@ -522,7 +530,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         vende_long = score["score"] < sc_venda if not inverter else score["score"] >= sc_venda
         if moeda in carteira.posicoes and vende_long:
             pos = carteira.posicoes[moeda]
-            valor = round(pos["qtd"] * preco * (1 - TAXA_SPOT_PCT - SLIPPAGE_PCT) - GAS_USD, 2)
+            taxa_saida = custo_total_trade(pos["qtd"] * preco, config=config)
+            valor = round(pos["qtd"] * preco - taxa_saida, 2)
             carteira.caixa_usd += max(valor, 0.0)
             del carteira.posicoes[moeda]
             motivo_venda = (f"score fell to {score['score']} (< {sc_venda})" if not inverter
@@ -530,7 +539,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                              "preco": preco, "score": score["score"],
                              "motivo": motivo_venda,
-                             "taxas_usd": custo, "valor_usd": valor})
+                             "taxas_usd": taxa_saida, "valor_usd": valor})
             continue
 
         # Cooldown after a stop: no new position in this coin (long or
@@ -566,7 +575,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 continue
             # Short: bet on a drop, no leverage, 8% of capital.
             valor_short = config.capital_inicial * config.short_pct
-            custo_short = custo_total_trade(valor_short, "short")
+            custo_short = custo_total_trade(valor_short, "short", config)
             if carteira.abrir_short(moeda, preco, score["score"]):
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "short",
                                  "preco": preco, "score": score["score"],
@@ -610,15 +619,20 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                                  "motivo": f"buy paused to preserve the stablecoin reserve ({config.stablecoin.upper()}): cash would fall below {config.reserva_minima_stablecoin_pct:.0%} of the total",
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
-            if not inverter and ganho_esp < GANHO_MINIMO_PCT:
+            if not inverter and ganho_esp < config.ganho_minimo_pct:
+                # No trade happens, so no fee is recorded (gate
+                # P0.5): this row used to carry the would-be fee,
+                # inflating taxas_acumuladas with phantom fees
+                # (12 such rows in the live histories by 2026-12-15).
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"high score, but expected gain {ganho_esp:.1%} < minimum {GANHO_MINIMO_PCT:.0%}",
-                                 "taxas_usd": custo, "valor_usd": 0.0})
+                                 "motivo": f"high score, but expected gain {ganho_esp:.1%} < minimum {config.ganho_minimo_pct:.0%}",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
             if len(carteira.posicoes) >= config.max_moedas:
                 continue
             valor = min(valor_trade, carteira.caixa_usd)
+            custo = custo_total_trade(valor, config=config)
             if valor <= custo:
                 continue
             qtd = (valor - custo) / preco
