@@ -363,6 +363,34 @@ winners, so exposure is repeatedly cut in a rising market.
   closed trades of the current thesis, > 2 p.p. ahead with the
   current thesis negative); it is not P1.2 evidence, does not move
   the P1 sample clock, and authorises no live change by itself.
+- **Evaluation run, 2026-12-15 — candidate DISCARDED.** Run exactly
+  as registered (pre-registration commit `70ad2c7` published before
+  the first candidate backtest; same engine/fees, walk-forward,
+  rulers). Net return / max drawdown / trades / fees / Sharpe /
+  walk-forward train→test, vs buy-and-hold and DCA:
+  P0.1 window **+3.68%** / 12.27% / 51 / US$ 31.22 / 0.71 /
+  +5.29%→−0.74% (BH −28.77%, DCA −32.29%); period 2 **−6.80%** /
+  9.96% / 58 / US$ 33.84 / −1.58 / −2.94%→−4.37% (BH −16.57%,
+  DCA −7.81%); 2025-12-17..2026-04-16 **−6.49%** / 11.83% / 63 /
+  US$ 36.17 / −1.05 / −8.04%→−0.82% (BH −24.04%, DCA −2.28%);
+  2025-08-18..2025-12-16 **−28.49%** / 28.67% / 91 / US$ 50.58 /
+  −4.07 / −20.83%→−4.73% (BH −37.32%, DCA −24.69%); rally block
+  2025-04-19..2025-08-17 **+0.91%** / 17.61% / 95 / US$ 55.66 /
+  0.28 / −7.86%→+5.95% (BH +19.59%, DCA +22.80%). Against the
+  registered criteria: (a) positive in 2 of 5 periods — met, barely;
+  (b) drawdown < 20% in every period — **failed** (28.67%);
+  (c) rally block beats controle-v2's +5.34% — **failed** (+0.91%).
+  The hypothesis is refuted as registered: churn did fall (272→95
+  trades, fees US$ 164.11→55.66 in the rally block) but returns got
+  worse, not better — holding through score 45–55 keeps losers
+  longer and removing the take-profit gives gains back. The
+  candidate is discarded, not retuned; its frozen parameters stay
+  in `VARIANTES` only as the record of what was tested, still never
+  live. What the next candidate must explain is now sharper: the
+  rally undercapture is not mainly churn/fees — entry timing or
+  position sizing, not exit width, is where the ruler's gain is
+  being missed. P1 remains open on the live sample; nothing here
+  is gate progress.
 
 ## P2 — Mandatory testnet (only after P1)
 
