@@ -214,6 +214,20 @@ def _cmd_relatorio_financeiro(args) -> None:
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
 
 
+def _cmd_portao_p1(args) -> None:
+    import json as _json
+    from simulador.evidencia_p1 import coletar_evidencia_p1
+    resultado = coletar_evidencia_p1(Path(args.state))
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+    controle = resultado["teses"]["controle"]
+    print(f"\nGate P1 (controle): {controle['dias_ao_vivo']} live days, "
+          f"{controle['trades_fechados']} closed trades since the P0 "
+          f"closure; verdict approved="
+          f"{resultado['avaliacao_controle']['aprovado']}")
+    if controle.get("marca_pnl_short"):
+        print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
+
+
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                     variante: str, funding_rates: dict, agora: str) -> dict:
     """Runs one cycle of ONE thesis (controle or sleeve) and persists its state.
@@ -372,7 +386,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1"}
     # Compatibility: with no subcommand, uses the legacy CLI.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
@@ -440,6 +454,10 @@ def main() -> None:
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="results/relatorio_financeiro.html")
     p.set_defaults(func=_cmd_relatorio_financeiro)
+
+    p = sub.add_parser("portao-p1", help="collects gate P1 live evidence from state/ and judges it")
+    p.add_argument("--state", default="state")
+    p.set_defaults(func=_cmd_portao_p1)
 
     args = parser.parse_args()
     args.func(args)

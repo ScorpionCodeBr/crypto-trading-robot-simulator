@@ -179,7 +179,20 @@ discussed after P1 + P2 with a new express decision by the owner.
 - **P1.1 Minimum live sample:** at least **30 live days** with the
   corrected engine **and** at least **30 closed trades** (not opened)
   per thesis evaluated. Evaluating earlier means the thesis stays
-  under observation, with no decision.
+  under observation, with no decision. **Sample clock and collector,
+  registered 2026-12-15 before the sample completes:** the clock
+  starts at the P0 closure instant (2026-12-15 19:16 UTC, commit
+  `3c03322`); cycles and closed trades before it ran under the
+  uncorrected engine and do not count. `python -m simulador.main
+  portao-p1` collects the evidence mechanically from `state/`
+  (`src/simulador/evidencia_p1.py`): whole 24h periods between the
+  sample start and the latest recorded cycle (silence cannot inflate
+  the count; the largest gap between recorded cycles is reported),
+  closed trades = `venda` rows in the window, live return/drawdown/
+  worst-24h-day from the first cycle in the window, the buy-and-hold
+  and DCA rulers over the same window, and whether the risk governor
+  actually paused buys. Missing files reach the gate as missing
+  evidence (failure); malformed rows fail loudly.
 - **P1.2 Out-of-sample, more than one regime:** corrected backtest in
   at least **two disjoint periods** (e.g. a falling window and a
   rally/sideways window), each with walk-forward train/test. Passes
