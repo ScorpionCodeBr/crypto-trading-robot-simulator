@@ -1,15 +1,20 @@
 {
-  "caixa_usd": 10799.2,
+  "caixa_usd": 11598.4,
   "posicoes": {
     "solana": {
       "qtd": -13.82699,
       "preco_medio": 57.8,
       "tipo": "short"
+    },
+    "bitcoin": {
+      "qtd": -0.017849,
+      "preco_medio": 44774.42,
+      "tipo": "short"
     }
   },
-  "ciclos": 47,
-  "trades": 1,
+  "ciclos": 48,
+  "trades": 2,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-15T03:28:14.872080+00:00"
+  "atualizado_em": "2026-12-15T04:29:21.513073+00:00"
 }
