@@ -56,7 +56,15 @@ PYTHONPATH=src python3 -m simulador.main backtest \
 ```
 
 (121 recorded Binance daily closes × 20 coins: 31 days of scoring
-warm-up + the 90-day period.) The older **+3.92% / 14 trades** number
+warm-up + the 90-day period.) A second disjoint window
+(2026-04-17..2026-08-15, also falling) lost **−3.66%** vs
+buy-and-hold −16.57% / DCA −7.81%, and a pre-registered diagnostic
+sweep for the first non-falling regime (2025-04-19..2025-08-17,
+chosen by the buy-and-hold ruler alone before the thesis ran)
+made **+5.34%** vs buy-and-hold **+19.59%** / DCA **+22.80%** —
+positive in a rally, but badly behind simply holding. Gate P1.2
+(two disjoint regimes beating both rulers) is **not met**; see
+`PORTAO.md`. The older **+3.92% / 14 trades** number
 in `RELATORIO_TESE.md` predates this engine and stays **unverified** —
 superseded, not validation either way. The 24/7 agent and the parallel sleeves exist precisely
 to test the thesis live, on paper, before anyone trusts it. Real

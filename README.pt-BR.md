@@ -50,7 +50,15 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 **Números honestos:** no re-run de 2026-12-15 com o motor unificado
 sobre dados gravados (portão P0.1 em `PORTAO.md`), a controle-v2 fez
 **+5,82% em 90 dias** — e ela nunca shorta (`permitir_short=False`),
-então esse número **não contém P&L de short**. Já os retornos ao vivo
+então esse número **não contém P&L de short**. Uma segunda janela
+disjunta (2026-04-17..2026-08-15, também de queda) perdeu **−3,66%**
+contra buy-and-hold −16,57% / DCA −7,81%, e uma varredura
+diagnóstica pré-registrada pelo primeiro regime de não-queda
+(2025-04-19..2025-08-17, escolhido só pela régua buy-and-hold antes
+de rodar a tese) fez **+5,34%** contra buy-and-hold **+19,59%** /
+DCA **+22,80%** — positivo na alta, mas muito atrás de simplesmente
+segurar. O portão P1.2 (dois regimes disjuntos vencendo as duas
+réguas) **não está cumprido**; ver `PORTAO.md`. Já os retornos ao vivo
 de carteiras com shorts legados são provisórios — termo de funding
 desconhecido (provisional — funding term unknown, portão P0.3).
 

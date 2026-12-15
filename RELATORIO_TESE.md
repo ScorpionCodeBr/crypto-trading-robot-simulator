@@ -20,7 +20,20 @@ train +6.74% / test −0.75%. Honest reading: a crash window where
 holding cash beats the rulers by construction, and the
 out-of-sample slice is negative. This proves the measurement is
 reproducible; it does not prove the thesis. P1 still needs 30+ live
-days, 30+ closed trades and two disjoint regimes.
+days, 30+ closed trades and two disjoint regimes. The second
+disjoint window (2026-04-17..2026-08-15, also falling) lost −3.66%
+vs buy-and-hold −16.57% / DCA −7.81% (Sharpe −1.27), so P1.2 is not
+met. A pre-registered diagnostic sweep for the first non-falling
+regime (rule in `PORTAO.md`, chosen by the buy-and-hold ruler alone
+before the thesis ran: 2025-12-17..2026-04-16 BH −24.04% and
+2025-08-18..2025-12-16 BH −37.32% rejected, 2025-04-19..2025-08-17
+BH +19.59% selected) then ran the thesis once in that rally:
++5.34% (272 trades, fees US$ 164.11, drawdown 14.05%, Sharpe 0.87,
+walk-forward train −4.71% / test +7.10%) vs buy-and-hold +19.59%
+and DCA +22.80%. Honest reading: the long leg gains in a rally but
+captures only about a quarter of the ruler — it loses less in falls
+and keeps up in neither regime. That is diagnostic input for the
+next thesis version, not gate progress; P1.2 stays unmet.
 
 **Short P&L marking (gate P0.3, 2026-12-15):** controle-v2 never
 shorts (`permitir_short=False`), so the +5.82% above contains no

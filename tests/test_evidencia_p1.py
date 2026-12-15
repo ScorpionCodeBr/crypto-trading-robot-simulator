@@ -119,5 +119,8 @@ def test_coleta_completa_julga_controle_contra_reguas(tmp_path):
     assert "P1.1 live sample: 1 days < 30" in bloqueios
     assert "0 closed trades < 30" in bloqueios
     # The recorded second P1.2 period fails honestly; it is not hidden.
+    # The third (pre-registered diagnostic rally sweep) fails the
+    # ruler conditions and is recorded too — it rescues nothing.
     assert "P1.2 backtest period 2" in bloqueios
-    assert len(PERIODOS_P1_2_REGISTRADOS) == 2
+    assert "P1.2 backtest period 3" in bloqueios
+    assert len(PERIODOS_P1_2_REGISTRADOS) == 3

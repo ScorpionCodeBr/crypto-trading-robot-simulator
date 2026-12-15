@@ -215,10 +215,74 @@ discussed after P1 + P2 with a new express decision by the owner.
   (2026-08-16..2026-12-14) passes its P1.2 conditions (+5.82% vs
   −28.77%/−32.29%, drawdown 7.88%, Sharpe 1.48, walk-forward
   difference −7.49 p.p.), but one passing crash window plus one
-  failing earlier window is not two-regime evidence, and no rally/
-  sideways window has been tested yet. Picking further windows
-  until one passes would be cherry-picking; any additional period
-  must be chosen by a rule stated before its result is seen.
+  failing earlier window is not two-regime evidence, and at that
+  point no rally/sideways window had been tested yet. Picking
+  further windows until one passes would be cherry-picking; any
+  additional period must be chosen by a rule stated before its
+  result is seen.
+  **Pre-registered diagnostic regime sweep, 2026-12-15 — stated
+  here before any new data was fetched.** Both recorded periods are
+  falling regimes, so the long leg has never been tested outside a
+  fall. This sweep is diagnostic only: a third window **cannot
+  rescue P1.2 for the current thesis** — the second period already
+  failed and stays recorded above, whatever the sweep finds. Its
+  value is to test the long leg in a non-falling regime and inform
+  the next thesis version; it is not gate progress and must not be
+  reported as such. The rule, mechanical and fixed in advance
+  (`src/simulador/regime_p1.py`, tests `tests/test_regime_p1.py`):
+  (1) Candidate blocks are the disjoint blocks of 121 closed daily
+  closes immediately preceding the second recorded period, walking
+  backwards: 2025-12-17..2026-04-16, 2025-08-18..2025-12-16,
+  2025-04-19..2025-08-17, 2024-12-19..2025-04-18,
+  2024-08-20..2024-12-18, 2024-04-21..2024-08-19 (UTC; each block
+  121 closes, disjoint from its neighbours and from both recorded
+  periods). (2) Sweep at most these 6 blocks, in that order, and no
+  others under this rule. (3) A block's regime is classified
+  **only** by the buy-and-hold ruler's net return over the traded
+  period (same engine, same fees, `buy_and_hold` variant; the
+  thesis is not run during the sweep, so its result cannot
+  influence the choice). (4) Select the **first** swept block with
+  buy-and-hold ≥ 0% (non-falling: rally/sideways). (5) Report the
+  buy-and-hold return of every swept block, including rejected
+  ones. (6) Only after selection, run the thesis (controle) on the
+  selected block exactly once, with the full comparison and
+  walk-forward, and record the result whatever it is. (7) A block
+  is incomplete if any of the 20 default coins is missing or any
+  series has other than 121 closes (a newer coin may not exist in
+  2024): nothing is invented, filled, substituted or dropped to
+  complete it; an incomplete block counts as swept, is not
+  selectable, its reason is recorded, and the sweep continues to
+  the next block within the 6-block cap. Complete swept blocks are
+  recorded as snapshots under `data/recorded/` so the
+  classification and any thesis run can be re-run exactly. (8) If
+  none of the 6 blocks is selectable (all falling or incomplete),
+  record that and stop — the thesis is run on none of them.
+  **Sweep run, 2026-12-15:** three blocks were swept before the
+  first non-falling one; every swept block was complete (20 coins ×
+  121 closes, recorded under `data/recorded/`). Buy-and-hold by
+  block, in sweep order: 2025-12-17..2026-04-16 **−24.04%**
+  (falling, rejected); 2025-08-18..2025-12-16 **−37.32%** (falling,
+  rejected); 2025-04-19..2025-08-17 **+19.59%** (non-falling,
+  selected — the sweep stopped there, as registered). The thesis
+  was then run once on the selected block from its recorded
+  snapshot (`data/recorded/binance-20coins-121d-ate-2025-08-17.json`,
+  `backtest --snapshot … --walk-forward`; controle-v2, same
+  engine/fees, no short P&L): **+5.34%** (272 trades, fees
+  US$ 164.11, max drawdown 14.05%, Sharpe 0.87, walk-forward train
+  −4.71% / test +7.10%, difference +11.81 p.p.) vs buy-and-hold
+  **+19.59%** and DCA **+22.80%**. Against the P1.2 conditions for
+  that period: positive return, drawdown < 20%, Sharpe > 0.5 and
+  the walk-forward tolerance pass; **beating buy-and-hold and DCA
+  fails, by a wide margin** — in a rally the thesis captured about
+  a quarter of the ruler's gain, with 272 trades and US$ 164.11 in
+  fees. So the diagnostic answer is negative: the long leg makes
+  money in a rally but badly underperforms simply holding or
+  DCA-ing. P1.2 remains **NOT met** (the second recorded period
+  still fails, and this third period fails the ruler conditions);
+  nothing here is gate progress. What it informs is the next
+  thesis version: whatever replaces controle-v2 must explain why
+  it would keep up with the rulers when the market rises, not only
+  lose less when it falls.
 - **P1.3 Live consistency:** over the 30+ live days, net return
   positive, better than buy-and-hold and DCA in the same period, max
   drawdown < 20%, and no day losing more than 10% without the risk

@@ -49,6 +49,11 @@ INICIO_AMOSTRA_P1 = datetime(2026, 12, 15, 19, 16, 22,
 # the snapshots under data/recorded/ re-run them exactly. The second
 # period fails the positive-return and Sharpe conditions, so P1.2
 # is NOT met; adding windows until one passes would be cherry-picking.
+# The third period is the pre-registered diagnostic regime sweep
+# (regime_p1.py): the first non-falling block walking backwards,
+# chosen by the buy-and-hold ruler alone before the thesis ran. It
+# cannot rescue P1.2 — and it fails the ruler conditions anyway
+# (+5.34% vs buy-and-hold +19.59% / DCA +22.80% in a rally).
 PERIODOS_P1_2_REGISTRADOS = [
     {"janela": "2026-08-16..2026-12-14", "retorno_pct": 5.82,
      "buy_and_hold_pct": -28.77, "dca_pct": -32.29,
@@ -58,6 +63,10 @@ PERIODOS_P1_2_REGISTRADOS = [
      "buy_and_hold_pct": -16.57, "dca_pct": -7.81,
      "drawdown_max_pct": 6.0, "sharpe": -1.27,
      "walk_forward_diferenca_pp": -2.85},
+    {"janela": "2025-04-19..2025-08-17", "retorno_pct": 5.34,
+     "buy_and_hold_pct": 19.59, "dca_pct": 22.80,
+     "drawdown_max_pct": 14.05, "sharpe": 0.87,
+     "walk_forward_diferenca_pp": 11.81},
 ]
 
 REGUAS = ("buy_and_hold", "dca")
