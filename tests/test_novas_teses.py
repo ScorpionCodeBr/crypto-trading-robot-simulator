@@ -111,11 +111,13 @@ def test_controle_mantem_short_herdado_com_score_baixo():
 # --- take_profit: trend follower + restricted short ---
 
 def test_take_profit_abre_short_so_em_queda_forte():
-    config = Config()
+    # Gate P0.3: opening a short requires verified funding + a rate.
+    config = Config(funding_verificado=True)
     carteira = Carteira(config)
     series = _serie([100.0] * 39 + [80.0])
     with patch("simulador.agente.pontuar", return_value=_score(30.0, -12.0)):
-        decisoes = rodar_ciclo(series, carteira, config, variante="take_profit")
+        decisoes = rodar_ciclo(series, carteira, config, variante="take_profit",
+                               funding_rates={"bitcoin": 0.0001})
     assert any(d["acao"] == "short" for d in decisoes)
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 
@@ -155,12 +157,13 @@ def test_take_profit_compra_tendencia_como_controle():
 # --- entrada_antecipada: classic long rules + restricted short, no take-profit ---
 
 def test_entrada_antecipada_abre_short_so_em_queda_forte():
-    config = Config()
+    config = Config(funding_verificado=True)
     carteira = Carteira(config)
     series = _serie([100.0] * 39 + [80.0])
     with patch("simulador.agente.pontuar", return_value=_score(35.0, -11.0)):
         decisoes = rodar_ciclo(series, carteira, config,
-                               variante="entrada_antecipada")
+                               variante="entrada_antecipada",
+                               funding_rates={"bitcoin": 0.0001})
     assert any(d["acao"] == "short" for d in decisoes)
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 

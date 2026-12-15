@@ -46,6 +46,15 @@ class Config:
     short_pct: float = 0.08  # 8% of capital per short
     score_maximo_short: float = 50.0  # only opens a short with score <= 50 AND negative momentum
     stop_short_pct: float = 0.10  # 10% — if it rises 10% from entry, it closes
+    # Gate P0.3 (portao.py, approved 2026-12-15): funding resolved or
+    # no new shorts. The futures funding endpoint is unreachable from
+    # the cloud region, so funding has never been measured and every
+    # historical short P&L is provisional. This stays False — new
+    # shorts suspended — until a funding source is verified applied
+    # every cycle for at least 7 consecutive days and that record is
+    # written down; only then may it flip, in a dated commit. Already
+    # open shorts are still managed and closed normally.
+    funding_verificado: bool = False
     # Cooldown after a stop: a coin whose stop fired rests this many
     # cycles (hours) before it can be traded again — no immediate
     # re-entry at a worse price right after the stop. Take-profit

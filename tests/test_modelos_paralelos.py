@@ -71,11 +71,12 @@ def test_tese_antiga_abre_short_na_regra_classica():
     # Falling series: weak score + 7d momentum below -5% opens a short
     # under the pre-swap rules (score <= 50), which the restricted
     # sleeves (score <= 35, momentum < -10%) would refuse more often.
-    config = Config()
+    config = Config(funding_verificado=True)  # gate P0.3
     carteira = Carteira(config)
     precos = [200.0 - i * 2.0 for i in range(40)]
     series = [_serie("bitcoin", precos)]
-    decisoes = rodar_ciclo(series, carteira, config, variante="tese_antiga", ciclo=1)
+    decisoes = rodar_ciclo(series, carteira, config, variante="tese_antiga",
+                           ciclo=1, funding_rates={"bitcoin": 0.0001})
     assert decisoes[0]["acao"] == "short"
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 

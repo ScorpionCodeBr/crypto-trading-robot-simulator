@@ -36,10 +36,13 @@ decide which idea survives.
 
 The current thesis backtested **+3.92% over 90 days on only 14 trades,
 in a crash window** (see `RELATORIO_TESE.md`). That is a thin result,
-not validation. The 24/7 agent and the five sleeves exist precisely
-to test the thesis live, on paper, before anyone trusts it. If the
-numbers stay bad at the day-10 checkpoint, there is no real launch —
-the thesis gets redone. See `ROADMAP.md`.
+not validation. The 24/7 agent and the parallel sleeves exist precisely
+to test the thesis live, on paper, before anyone trusts it. Real
+money is gated by the pre-registered P0 → P1 → P2 gate in
+`PORTAO.md` (reliable measurement, ≥ 30 live days and ≥ 30 closed
+trades of evidence, mandatory ≥ 14-day testnet) — day 10 decides
+nothing, and passing the gates still needs the owner's express
+decision. See `ROADMAP.md`.
 
 ## Quickstart — under 5 minutes
 
@@ -180,7 +183,8 @@ tests/           # pytest, with mocked data (no internet)
 - `ARCHITECTURE.md` — how the project is organized
 - `STRATEGY.md` — strategy, score weights, and limits
 - `RELATORIO_TESE.md` — the thesis, backtest results, and what failed
-- `ROADMAP.md` — phases, the day-10 go/no-go checkpoint, and rules
+- `PORTAO.md` — the pre-registered P0/P1/P2 gate that replaced the day-10 checkpoint
+- `ROADMAP.md` — phases, the gate, and rules
 - `PLANO_FUTURO.md` — expansion plan (more coins, real robot)
 - `PLANO_SEGURANCA.md` — security plan for a future real robot
 - `SECURITY.md` — what the project never does, and security rules

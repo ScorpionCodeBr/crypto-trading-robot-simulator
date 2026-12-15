@@ -23,10 +23,12 @@ In other words, each buy costs ~0.15% and each short ~0.10%. If the
 expected gain does not cover that (and the 2% minimum), the agent does
 NOT trade — it stays idle, and that is also recorded in the history.
 
-What is still NOT modelled (known limitation, recorded in
-RELATORIO_TESE.md): the funding rate of the short in futures, which is paid
-every 8h and varies with the market. It will be fetched from Binance's
-public API and added to the short's cost.
+Funding (gate P0.3, portao.py): the short's funding rate is paid
+every 8h and has never been measured (the futures endpoint is
+unreachable from the cloud region), so historical short P&L is
+provisional and NEW shorts are suspended in code
+(`config.funding_verificado = False`) until a funding source is
+verified applied every cycle for at least 7 consecutive days.
 
 This is NOT financial advice and does NOT promise profit. It is a laboratory.
 """
@@ -40,6 +42,7 @@ from pathlib import Path
 from .config import Config
 from .data import SeriePrecos
 from .portfolio import Carteira
+from .portao import shorts_novos_permitidos
 from .scoring import pontuar
 
 # Agent rules (visible and changeable here, not hidden).
@@ -64,6 +67,15 @@ SCORE_VENDA = 50.0        # sells if the score falls below 50
 # while the dip-buy idea was tested and REFUTED (0% win rate) and was
 # NOT adopted. The sleeve NAMES were kept so state/history continue;
 # wallets and open positions were preserved — only future decisions change.
+# FROZEN 2026-12-15 (gate portao-v1, see portao.py and PORTAO.md):
+# theses are immutable and versioned ("versao" below; the three
+# redefined on 09/12/2026 are -v2, the rest -v1). A swap never mutates
+# a variant in place and never keeps the old name over new rules: it
+# creates the next version with its own wallet, and only when
+# portao.troca_de_tese_permitida passes (>= 30 closed trades, >= 14
+# comparison days, candidate ahead by > 2 p.p. with the current thesis
+# negative, candidate backtest positive in >= 2 periods, P0 passed).
+# Until then these parameters do not change for performance reasons.
 # Optional per-variant parameters (defaults preserve the current
 # behavior when absent):
 # - "score_maximo_short": highest score that still opens a short
@@ -78,25 +90,25 @@ VARIANTES = {
     # >= +2%, the agent's minimum expected gain), sells below 55, takes
     # the gain at +10%, never shorts. Best candidate in the backtest
     # (full -0.67%, train +0.60%, test -1.28%, 24 trades).
-    "controle": {"score_compra": 60.0, "score_venda": 55.0, "inverter": False,
+    "controle": {"versao": "controle-v2", "score_compra": 60.0, "score_venda": 55.0, "inverter": False,
                  "take_profit_pct": 0.10, "permitir_short": False},
     # Trend follower + restricted short: same long rules as controle
     # (buy >= 60, sell < 50, take-profit 10%), but it may also short —
     # ONLY in a strong fall (score <= 35 AND 7d momentum < -10%), so it
     # never sells short into a bottom the way the old thesis did.
-    "take_profit": {"score_compra": 60.0, "score_venda": 50.0, "inverter": False,
+    "take_profit": {"versao": "take_profit-v2", "score_compra": 60.0, "score_venda": 50.0, "inverter": False,
                     "take_profit_pct": 0.10, "permitir_short": True,
                     "score_maximo_short": 35.0, "momentum_minimo_short_pct": -10.0},
-    "reversao": {"score_compra": 35.0, "score_venda": 65.0, "inverter": True,
+    "reversao": {"versao": "reversao-v1", "score_compra": 35.0, "score_venda": 65.0, "inverter": True,
                  "take_profit_pct": 0.0, "permitir_short": False},
     # Classic long rules (buy >= 75, sell < 50) + restricted short only
     # (score <= 35 AND 7d momentum < -10%), no take-profit. The only new
     # candidate with a positive walk-forward test (+0.37%) and the lowest
     # drawdown (8.50%) in the backtest.
-    "entrada_antecipada": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+    "entrada_antecipada": {"versao": "entrada_antecipada-v2", "score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                            "take_profit_pct": 0.0, "permitir_short": True,
                            "score_maximo_short": 35.0, "momentum_minimo_short_pct": -10.0},
-    "so_long": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+    "so_long": {"versao": "so_long-v1", "score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                 "take_profit_pct": 0.0, "permitir_short": False},
     # --- Parallel models added 2026-12-11 (local only, upload frozen
     # until the 2026-12-17 decision). Two kinds: RULERS (benchmarks the
@@ -104,26 +116,26 @@ VARIANTES = {
     # extra strategy variants testing one distinct hypothesis each.
     # Ruler: buy every coin once at max_por_moeda_pct (20 x 4% = 80%,
     # same envelope as the theses), never sell, no stop. Pure exposure.
-    "buy_and_hold": {"modo": "buy_and_hold"},
+    "buy_and_hold": {"versao": "buy_and_hold-v1", "modo": "buy_and_hold"},
     # Ruler: dollar-cost averaging — buys a fixed slice of every coin
     # once a week regardless of score, never sells, no stop. The day-10
     # gate requires beating DCA; now DCA exists as a live ruler.
-    "dca": {"modo": "dca"},
+    "dca": {"versao": "dca-v1", "modo": "dca"},
     # The pre-swap controle thesis (06/12 rules: buy >= 75, sell < 50,
     # no take-profit, short score <= 50 and 7d momentum < -5%), kept
     # running as a frozen control so the 09/12 swap can be judged
     # against its counterfactual live, not only in backtest.
-    "tese_antiga": {"score_compra": 75.0, "score_venda": 50.0, "inverter": False,
+    "tese_antiga": {"versao": "tese_antiga-v1", "score_compra": 75.0, "score_venda": 50.0, "inverter": False,
                     "take_profit_pct": 0.0, "permitir_short": True},
     # Loose entry: buy >= 50 (the long side barely traded at 60/75 —
     # score max was 73.1 in the first 5 days). Tests whether entering
     # earlier and more often beats waiting for a strong score.
-    "score_baixo": {"score_compra": 50.0, "score_venda": 45.0, "inverter": False,
+    "score_baixo": {"versao": "score_baixo-v1", "score_compra": 50.0, "score_venda": 45.0, "inverter": False,
                     "take_profit_pct": 0.10, "permitir_short": False},
     # Strong momentum only: same as controle but the 7d momentum must
     # be >= +5% to buy. Tests whether filtering for real strength
     # beats buying every score >= 60.
-    "momentum_forte": {"score_compra": 60.0, "score_venda": 55.0, "inverter": False,
+    "momentum_forte": {"versao": "momentum_forte-v1", "score_compra": 60.0, "score_venda": 55.0, "inverter": False,
                        "take_profit_pct": 0.10, "permitir_short": False,
                        "momentum_minimo_compra_pct": 5.0},
 }
@@ -483,6 +495,20 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
         if (permitir_short and moeda not in carteira.posicoes and moeda in config.short_moedas
                 and score["score"] <= sc_max_short
                 and score.get("momentum_7d_pct", 0) < mom_min_short):
+            # Gate P0.3 (portao.py): funding resolved or no new shorts.
+            # While the funding source is not verified, the signal is
+            # recorded but no short opens — its P&L would miss the
+            # funding term entirely. Open shorts still close normally.
+            if not shorts_novos_permitidos(config.funding_verificado,
+                                           funding_rates, moeda):
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": ("short suspended by the gate (P0.3): "
+                                            "funding is not verified, so no new "
+                                            "short opens and historical short "
+                                            "P&L stays provisional"),
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
             # Short: bet on a drop, no leverage, 8% of capital.
             valor_short = config.capital_inicial * config.short_pct
             custo_short = custo_total_trade(valor_short, "short")

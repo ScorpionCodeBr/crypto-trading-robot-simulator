@@ -62,9 +62,10 @@ before the first trade with real money:
 4. **Hard limits:** maximum per trade, maximum per day, maximum
    loss per day — and an emergency button (kill switch)
    that stops everything and returns everything to USDC.
-5. **Testnet first:** weeks operating on testnet, with fake money,
-   before any real value. Then, start with a small amount the owner
-   can afford to lose.
+5. **Testnet first, mandatory (gate P2, `PORTAO.md`):** at least
+   14 days operating on testnet, with fake money, before any real
+   value — whatever the paper-trading result was. Then, start with a
+   small amount the owner can afford to lose in full.
 6. **Audit:** every decision recorded (which we already do in
    `state/historico.csv`), plus a log of who approved what.
 7. **Separate money from code:** the robot never has direct access
@@ -130,17 +131,24 @@ deep liquidity, native short in futures, stable API. DEX stays as a
 future second front (e.g. perpetuals on Hyperliquid), not as a
 replacement.
 
-Condition to start: the simulator proving it wins on paper,
-consistently, for weeks, beating buy-and-hold and DCA. Until that
-happens, nothing here leaves the paper.
+Condition to start: the pre-registered gate (`PORTAO.md`, approved
+2026-12-15) passing in sequence — P0 reliable measurement, P1 thesis
+evidence (≥ 30 live days and ≥ 30 closed trades, beating buy-and-hold
+and DCA live and in at least two backtest regimes), P2 mandatory
+testnet (≥ 14 days) — plus a new express decision by the owner.
+Until that happens, nothing here leaves the paper, and day 10 decides
+nothing: it is only a P0 progress review.
 
 Roadmap, in order:
 
 1. **Account and key:** Binance account + KYC; generate an API key
    only for trading (Spot & Margin / Futures), with withdrawals OFF
    and an IP whitelist for the server.
-2. **Testnet first:** weeks operating on the Binance testnet,
-   with fake money, proving that orders, stops, and shorts work.
+2. **Testnet first (gate P2):** at least 14 days operating on the
+   exchange testnet, with fake money, proving that orders, stops and
+   execution work with no unexplained failure and a tested kill
+   switch. Shorts additionally require verified funding (gate P0.3);
+   while funding is unverified, new shorts stay suspended.
 3. **Adapt the code:** switch the price source (CoinGecko →
    Binance) and the execution (pretend → send real orders, with
    `ccxt` or `python-binance`). The buy, sell, short, and stop rules

@@ -5,17 +5,25 @@
 > agent has only done 1 real cycle so far. Nothing here is a promise
 > of profit.
 >
-> **Deadline decided by the owner on 06/12/2026: everything ready in
-> at most 10 days, real version (Phase 3) on day 11, Phase 4 right
-> after.**
+> **Gate approved by the owner on 2026-12-15 (`PORTAO.md`,
+> `src/simulador/portao.py`): the old day-10 go/no-go checkpoint is
+> revoked.** It could have authorised real money on ~10 days of paper
+> trading, a DCA benchmark that did not exist in code, numbers nobody
+> could re-run from this repository, short P&L missing its funding
+> term, and theses redefined in place without a registered swap
+> criterion. In its place, three sequential pre-registered gates:
+> **P0** reliable measurement → **P1** thesis evidence (≥ 30 live days
+> and ≥ 30 closed trades, beating buy-and-hold and DCA in more than
+> one regime) → **P2** mandatory testnet (≥ 14 days, whatever the
+> paper result was). Day 10 is only a P0 progress review; no
+> real-money decision is taken that day. The earliest real money
+> could even be discussed is P0 + 30 live days + 14 testnet days, and
+> only with a new express decision by the owner.
 >
 > ⚠️ **Honest warning, kept on record:** a deadline does not change
-> numbers. If on day 10 the strategy is still losing on paper,
-> launching with real money on day 11 is expected to lose real money.
-> That is why day 10 has a go/no-go checkpoint (below): if the numbers
-> are bad, Phase 3 starts on testnet and with a minimum amount, and
-> only grows once it proves it wins. The owner decides on day 10,
-> with the numbers in hand.
+> numbers. If the strategy is still losing on paper, launching with
+> real money is expected to lose real money — which is why the gate,
+> not the calendar, decides.
 
 ## Phase 0 — Alpha (now, day 0) — 75% of the simulator ready
 
@@ -59,24 +67,29 @@ buy-and-hold and DCA over the same period, with maximum drawdown below
 - [ ] News as a secondary brake (pause buys on grave news)
 - [ ] 7-day final report becoming routine, with the thesis updated
 
-**Go/no-go checkpoint — day 10:** with 10 days of simulated
-operation, the owner decides with the numbers in hand: if the return
-is positive and better than buy-and-hold and DCA, Phase 3 launches.
-If it is negative, Phase 3 starts only on testnet and with a minimum
-amount.
+**Day 10 is a P0 progress review, not a decision** (gate approved
+2026-12-15, `PORTAO.md`): what measurement defects are fixed, what
+remains. No real-money decision is taken on day 10, whatever the
+10-day return is — 10 days cannot distinguish skill from luck.
 
-## Phase 3 — Real robot on Binance (right after, IF the simulator succeeds)
+## Phase 3 — Real robot (only after the gate: P0 → P1 → P2)
 
 **Goal:** trade with real money, starting small.
-Details in `PLANO_FUTURO.md` (section 4) and `PLANO_SEGURANCA.md`.
+Details in `PORTAO.md`, `PLANO_FUTURO.md` (section 4) and
+`PLANO_SEGURANCA.md`.
 
-If the simulator succeeds at the day-10 checkpoint (positive return,
-better than buy-and-hold and DCA, with a good probability of being
-right), Phase 3 starts right away, without waiting: Binance account +
-KYC, trade-only key, withdrawals off, validated testnet, swapping
-paper execution for real orders (ccxt/python-binance) keeping the
-same rules, cloud server, hard daily loss limits, kill switch,
-starting with a small amount the owner accepts losing.
+Phase 3 starts only after **all three gates pass in sequence** and
+the owner records a new express decision: P0 (reliable, reproducible
+measurement; funding resolved or shorts suspended), P1 (≥ 30 live
+days and ≥ 30 closed trades, positive net return beating buy-and-hold
+and DCA live and in backtests over at least two regimes, drawdown
+< 20%, Sharpe > 0.5), and P2 (≥ 14 days of mandatory testnet with no
+unexplained execution failure and a tested kill switch). Only then:
+exchange account + identity verification by the owner, trade-only
+key, withdrawals off, swapping paper execution for real orders
+keeping the same rules, cloud server, hard daily loss limits, kill
+switch, starting with a small amount the owner accepts losing in
+full. Passing the gates alone authorises nothing.
 
 **Criterion to increase the amount:** keep winning in real trading,
 with the same behavior as the simulation. If it loses 3 days in a
@@ -84,14 +97,14 @@ row, back to the testnet and the thesis is redone.
 
 ## If the simulator fails — keep testing
 
-If at the checkpoint the simulator is losing, there is NO real
-launch. The work goes back to the simulator and keeps testing until
-it is ready: redo the thesis, test other strategies in the backtest
-(mean reversion, grid), adjust parameters, and only leave this cycle
-when it generates paper gains with a very good probability of being
-right — positive and consistent return, better than buy-and-hold and
-DCA, over more than one test period. Only then, right after, does
-Phase 3 begin.
+If any gate fails, there is NO real launch and no shortcut around
+the failed gate. The work goes back to the simulator and keeps
+testing: fix the measurement (P0), redo the thesis under the
+pre-registered swap rule (≥ 30 closed trades, ≥ 14 comparison days,
+candidate ahead by > 2 p.p. with the current thesis negative,
+candidate backtest positive in ≥ 2 periods, new immutable version —
+never an in-place mutation), and only leave this cycle when P1's
+evidence bar is met. Testnet (P2) is mandatory even then.
 
 ## Phase 4 — Expansion (right after Phase 3, if it succeeds)
 
@@ -108,3 +121,8 @@ Phase 3 begin.
    simulated operation, always comparing with buy-and-hold and DCA.
 4. The owner decides the coins and the amounts; the agent decides the
    rest on its own and notifies when it needs a decision from him.
+5. The gate (`PORTAO.md`) is pre-registered: thresholds change only in
+   a new dated version, never retroactively. Theses are frozen and
+   versioned; new shorts stay suspended while funding is unverified;
+   testnet is mandatory before any real money, whatever the paper
+   result was.

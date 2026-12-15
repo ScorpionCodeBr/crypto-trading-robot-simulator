@@ -1,0 +1,159 @@
+# The gate — pre-registered go/no-go (portao-v1, approved 2026-12-15)
+
+> This replaces the old day-10 checkpoint, which could have authorised
+> real money on ~10 days of paper trading, a DCA benchmark that did not
+> exist in code, headline numbers nobody could re-run from this
+> repository, short P&L missing its funding term, and theses redefined
+> in place days earlier without any registered swap criterion.
+>
+> The criteria below were registered **before** the evaluation they
+> will judge, in `src/simulador/portao.py` (tests:
+> `tests/test_portao.py`). Changing a threshold requires a new dated
+> version of the registration — never a retroactive edit to justify a
+> decision already taken.
+>
+> **Day 10 is not a decision date.** It is only a P0 progress review.
+> The earliest real money could even be discussed is
+> **P0 + 30 live days + 14 testnet days**, and only with a new express
+> decision by the owner. Passing every gate authorises nothing by
+> itself. Until then: paper trading only, no real money, no mainnet.
+
+## Three sequential gates
+
+Failing any gate blocks the next phase. There is no shortcut and no
+conditional approval that skips a gate. Missing evidence counts as
+failure — a gate whose inputs do not exist cannot pass.
+
+| Gate | Question it answers | When |
+|---|---|---|
+| **P0 — Reliable measurement** | Are the numbers we would decide on true and reproducible? | First; no fixed date — closes when every item passes |
+| **P1 — Thesis evidence** | Does the thesis win consistently, out of sample, in more than one regime? | After P0; minimum 30 live days + corrected backtest |
+| **P2 — Mandatory testnet** | Does the real robot execute correctly with fake exchange money, under the real safety rules? | After P1; minimum 14 days, whatever the paper result was |
+
+## P0 — Reliable measurement (all items mandatory)
+
+- **P0.1 One reproducible engine.** The backtest runs the same code as
+  the live agent (same cycle function, same thesis variants); the old
+  long-only weekly engine is removed or explicitly marked "not for
+  decisions". Passes when one command reproduces every headline number
+  in `RELATORIO_TESE.md` from a clean checkout (difference ≤ 0.01 p.p.);
+  any number that cannot be re-run is deleted or downgraded to
+  "unverified".
+- **P0.2 Corrected backtest.** No re-buy stacking past the per-coin cap
+  or the stablecoin reserve floor; caps applied on the current wallet
+  value, in backtest and live agent; daily closes only (no hourly
+  points scored as daily), never mixing price sources inside a cycle,
+  price source recorded per coin per cycle, backtest on closed candles
+  only.
+- **P0.3 Funding resolved or shorts suspended.** Either a verified
+  funding source applied every cycle (7 consecutive days with funding
+  obtained and applied in every cycle with an open short), or new
+  shorts suspended and all historical short P&L marked **provisional —
+  funding term unknown**. No middle ground: shorts never open with
+  funding "not measured". **Implemented in code:** new shorts are
+  suspended by default (`config.funding_verificado = False`); a short
+  may open only with verified funding and a rate present that cycle.
+  Already-open shorts are still managed and closed normally.
+- **P0.4 Comparisons implemented.** Buy-and-hold and DCA exist in code
+  and are reported for the same period from the same command, with the
+  DCA method documented (amount and frequency). The live buy-and-hold
+  and DCA rulers already run as sleeves; the same-period report from
+  one command is the remaining piece.
+- **P0.5 Reconciled accounting, single threshold.** Fees recorded =
+  fees actually deducted from cash; short-close P&L net of fees; one
+  source of truth for buy/sell thresholds, with docs and code aligned;
+  risk governor in code (pause new buys on > 10% drawdown in a day,
+  alerts at > 15% in 3 days and capital < 85% for 5+ days).
+
+While P0 has not passed: no thesis is evaluated, no thesis is swapped
+for performance, and testnet is not discussed.
+
+**Current status (2026-12-15): P0 has NOT passed.** The per-coin cap /
+reserve stacking defect in the wallet is fixed and the buy-and-hold and
+DCA rulers run live, and new shorts are now suspended in code — but the
+single reproducible engine, the same-period three-number report, the
+fee reconciliation and the risk governor are still open work. The
+project therefore stays in P0, on paper, exactly as this gate requires.
+
+## P1 — Thesis evidence (only after P0)
+
+- **P1.1 Minimum live sample:** at least **30 live days** with the
+  corrected engine **and** at least **30 closed trades** (not opened)
+  per thesis evaluated. Evaluating earlier means the thesis stays
+  under observation, with no decision.
+- **P1.2 Out-of-sample, more than one regime:** corrected backtest in
+  at least **two disjoint periods** (e.g. a falling window and a
+  rally/sideways window), each with walk-forward train/test. Passes
+  when, **in each period**: net-of-fees return positive; better than
+  buy-and-hold **and** DCA in the same period; max drawdown < 20%;
+  Sharpe > 0.5; walk-forward test no more than 10 p.p. worse than
+  train.
+- **P1.3 Live consistency:** over the 30+ live days, net return
+  positive, better than buy-and-hold and DCA in the same period, max
+  drawdown < 20%, and no day losing more than 10% without the risk
+  governor having paused new buys.
+- **What does not count as evidence:** 10 days of paper trading; any
+  window under 30 days / 30 closed trades; beating buy-and-hold only by
+  sitting in cash through a crash; numbers from the old backtest
+  engine; short P&L without funding; the "best sleeve" picked after
+  seeing the results without a multiple-comparisons correction.
+
+## Thesis swaps — pre-registered rule
+
+The old rule ("a thesis the analysis shows losing must be discarded and
+replaced") is revoked: with no minimum sample it ordered swaps on days
+of noise. A swap is allowed only when **all** of these hold
+(`portao.troca_de_tese_permitida`):
+
+1. **Minimum sample:** the thesis to discard has ≥ 30 closed trades
+   **and** ≥ 14 days of live comparison against the candidate(s), same
+   period, same coins.
+2. **Significant difference:** the candidate beats the current thesis
+   by **more than 2 p.p.** of net return in the period **and** the
+   current thesis is net negative in that period.
+3. **Candidate evidence:** the candidate has a corrected (P0) backtest
+   positive in at least two periods — never a candidate that lost its
+   backtest.
+4. **Frozen, versioned theses:** a swap creates a **new version**
+   (`controle-v2` → `controle-v3`), never an in-place mutation. The old
+   version's name, wallet and open positions stay intact in the
+   history; the new version starts with its own wallet; open positions
+   of the old version are managed by the old rules until they close.
+   Current versions are frozen in `agente.VARIANTES` (`versao` field).
+5. **Record:** every swap records date, sample (trades, days), both
+   theses' numbers, the test applied and the reason — without erasing
+   the previous version.
+
+Explicit blocks: no swap under 14 days or 30 closed trades, however big
+the loss; no swap decided in a window of hours; no swap to a thesis
+without a corrected backtest; no swap during P0.
+
+## P2 — Mandatory testnet (only after P1)
+
+Testnet does not depend on any paper-trading result. It exists to test
+real execution — orders, partial fills, rejections, exchange downtime,
+keys, limits — which the simulator by construction cannot test.
+
+- **Minimum duration:** 14 days on the exchange testnet with fake
+  money, running the same decision code as the simulator, adapted only
+  in the execution layer.
+- **Safety prerequisites** (see `PLANO_SEGURANCA.md` and
+  `PLANO_FUTURO.md`): account + identity verification done by the
+  owner; trade-only API key with withdrawals off; IP whitelist;
+  sub-wallet only for trading; hard limits (per-coin caps, reserve
+  floor, stops, daily loss limit, kill switch); pinned dependencies;
+  tests gating deploys.
+- **Passes when:** 14 days with no unexplained execution failure; testnet
+  behaviour replicates the simulator (same decisions and sizes, within
+  real fill/slippage tolerance); no day above the daily loss limit;
+  kill switch tested and working.
+- **Fails when:** any execution failure without an identified, fixed
+  cause; systematic divergence from the simulator; or a kill-switch
+  trip on loss — then it is back to the simulator and the thesis is
+  reviewed.
+
+Only after P2 passes may real money be discussed — starting with the
+minimum amount the owner accepts losing in full, growing only with
+consistent wins (3 losing days in a row → back to testnet, thesis
+redone). That decision is the owner's, express and new; this gate
+never takes it.

@@ -75,8 +75,10 @@ def test_agente_abre_short_com_score_baixo():
                    "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
                    "liquidez": 0.0}
     with patch("simulador.agente.pontuar", return_value=score_queda):
-        decisoes = rodar_ciclo(series, carteira, Config(),
-                               agora="2026-12-06T00:00:00Z", variante="take_profit")
+        decisoes = rodar_ciclo(series, carteira,
+                               Config(funding_verificado=True),
+                               agora="2026-12-06T00:00:00Z", variante="take_profit",
+                               funding_rates={"bitcoin": 0.0001, "ethereum": 0.0001})
     acoes = [d["acao"] for d in decisoes]
     assert "short" in acoes
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
@@ -94,8 +96,10 @@ def test_motivo_do_short_mostra_o_limite_da_variante():
                    "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
                    "liquidez": 0.0}
     with patch("simulador.agente.pontuar", return_value=score_queda):
-        decisoes = rodar_ciclo(series, carteira, Config(),
-                               agora="2026-12-06T00:00:00Z", variante="take_profit")
+        decisoes = rodar_ciclo(series, carteira,
+                               Config(funding_verificado=True),
+                               agora="2026-12-06T00:00:00Z", variante="take_profit",
+                               funding_rates={"bitcoin": 0.0001})
     aberturas = [d for d in decisoes if d["acao"] == "short"]
     assert len(aberturas) == 1
     assert "score 30.0 <= 35.0" in aberturas[0]["motivo"]
@@ -138,9 +142,11 @@ def test_cooldown_bloqueia_reabertura_de_short():
     assert "bitcoin" not in carteira.posicoes
     # Cooldown expired (cycle 8): the same signal opens the short again.
     with patch("simulador.agente.pontuar", return_value=score_queda):
-        decisoes = rodar_ciclo(series, carteira, Config(),
+        decisoes = rodar_ciclo(series, carteira,
+                               Config(funding_verificado=True),
                                agora="2026-12-09T03:00:00Z", ciclo=8,
-                               variante="take_profit")
+                               variante="take_profit",
+                               funding_rates={"bitcoin": 0.0001})
     assert [d for d in decisoes if d["acao"] == "short"]
     assert carteira.posicoes["bitcoin"]["qtd"] < 0
 
@@ -185,8 +191,10 @@ def test_cooldown_sobrevive_ao_estado(tmp_path):
                    "volume": 0.0, "volatilidade": 0.0, "estabilidade": 0.0,
                    "liquidez": 0.0}
     with patch("simulador.agente.pontuar", return_value=score_queda):
-        _rodar_uma_tese([_serie_queda("bitcoin")], Config(), estado, historico,
-                        evolucao, "take_profit", {}, "2026-12-09T00:00:00Z")
+        _rodar_uma_tese([_serie_queda("bitcoin")],
+                        Config(funding_verificado=True), estado, historico,
+                        evolucao, "take_profit", {"bitcoin": 0.0001},
+                        "2026-12-09T00:00:00Z")
     assert json.loads(estado.read_text())["posicoes"]["bitcoin"]["qtd"] < 0
     serie_subida = SeriePrecos(moeda="bitcoin",
                                precos=[100.0 + i * 1.0 for i in range(40)])
