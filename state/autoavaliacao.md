@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-15T13:39:57.931140+00:00
+Updated at: 2026-12-15T14:41:12.172871+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,10 +9,10 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 257
-- Decisions: 3349 (buys: 3, sells: 2, shorts: 5, idle: 2335)
-- Initial capital: US$ 10,000.00 | Total value: US$ 10,044.71
-- Return: 0.45% | Gain/loss: US$ 44.71
+- Cycles recorded: 258
+- Decisions: 3372 (buys: 3, sells: 2, shorts: 5, idle: 2355)
+- Initial capital: US$ 10,000.00 | Total value: US$ 10,063.68
+- Return: 0.64% | Gain/loss: US$ 63.68
 - Accumulated fees (fictitious): US$ 37.52
 - Cash in USDC: US$ 11,555.15
 
@@ -21,7 +21,7 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 - 3 buy(s) opened under the thesis rules in force at the time; the score and reason of each are in the history.
 - 5 short(s) opened only on a weak score with negative 7-day momentum, no leverage.
 - 1 sell(s) by take-profit — the target gain was reached. See the reasons in the history.
-- Return so far: 0.45%.
+- Return so far: 0.64%.
 - USDC reserve preserved: US$ 11,555.15 in cash (minimum 20% of capital).
 
 ## Mistakes
