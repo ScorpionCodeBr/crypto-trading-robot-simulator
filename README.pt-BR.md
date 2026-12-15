@@ -31,11 +31,28 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    estabilidade e ajuste de liquidez). Não é previsão mágica.
 5. **Monta uma carteira fictícia** — capital inicial fictício de
    US$ 10.000, no máximo 10% por moeda, com stop e rebalanceamento.
-6. **Backtest + walk-forward** — roda a estratégia no passado e divide
+6. **Shorts sem alavancagem — novos shorts SUSPENSOS (portão P0.3)** —
+   só BTC, ETH, BNB e SOL, e só nas sleeves que shortam, sob regra
+   restrita (score ≤ 35 e momentum de 7 dias abaixo de −10%, stop de
+   +10%) quando reabrirem. Estão suspensos porque o endpoint de
+   funding de futuros da Binance é bloqueado por região a partir do
+   runner na nuvem: o funding **nunca foi medido nem aplicado**,
+   então nenhum short novo pode abrir até uma fonte de funding ser
+   verificada (shorts legados já abertos continuam sendo gerenciados
+   e fechados). O P&L histórico de shorts é provisório — termo de
+   funding desconhecido (provisional — funding term unknown).
+7. **Backtest + walk-forward** — roda a estratégia no passado e divide
    em treino (70%) e teste (30%) para evidenciar overfitting. Mostra
    retorno, drawdown, Sharpe, Sortino, win rate e CAGR.
-7. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
+8. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
    externas.
+
+**Números honestos:** no re-run de 2026-12-15 com o motor unificado
+sobre dados gravados (portão P0.1 em `PORTAO.md`), a controle-v2 fez
+**+5,82% em 90 dias** — e ela nunca shorta (`permitir_short=False`),
+então esse número **não contém P&L de short**. Já os retornos ao vivo
+de carteiras com shorts legados são provisórios — termo de funding
+desconhecido (provisional — funding term unknown, portão P0.3).
 
 ## Como acompanhar (nuvem, 24/7, grátis)
 

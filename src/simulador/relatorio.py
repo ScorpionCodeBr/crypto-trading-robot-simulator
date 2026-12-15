@@ -8,6 +8,8 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
+from .portao import MARCA_PNL_SHORT_PROVISORIO
+
 
 def _esc(valor) -> str:
     return html.escape(str(valor))
@@ -54,15 +56,35 @@ def gerar_relatorio(
     cagr = metricas.get("cagr_pct")
     win_txt = f"{win}%" if win is not None else "— (no closed trades)"
     cagr_txt = f"{cagr}%" if cagr is not None else "— (period shorter than 1 year)"
+    # Gate P0.3: mark the return/final value when they contain
+    # short P&L — via the backtest flag, a short trade in the list,
+    # or either walk-forward slice (older result dicts may lack the
+    # flag, so the trades are checked too).
+    pnl_short_provisorio = bool(
+        resultado_backtest.get("pnl_short_provisorio")
+        or any(getattr(t, "tipo", None) == "short"
+               for t in resultado_backtest.get("trades", []))
+        or (walk_forward and (
+            walk_forward.get("pnl_short_provisorio")
+            or walk_forward["treino"].get("pnl_short_provisorio")
+            or walk_forward["teste"].get("pnl_short_provisorio"))))
+    marca_html = (f'<div class="aviso"><strong>⚠️ '
+                  f'{_esc(MARCA_PNL_SHORT_PROVISORIO)}</strong></div>'
+                  if pnl_short_provisorio else "")
     wf_html = ""
     if walk_forward:
         treino = walk_forward["treino"]
         teste = walk_forward["teste"]
+        wf_marca = (f'<div class="aviso"><strong>⚠️ '
+                    f'{_esc(MARCA_PNL_SHORT_PROVISORIO)}</strong></div>'
+                    if (treino.get("pnl_short_provisorio")
+                        or teste.get("pnl_short_provisorio")) else "")
         wf_html = (
             "<h2>Walk-forward (train/test)</h2>"
             f"<p>Train: {treino['retorno_pct']}% | Test: {teste['retorno_pct']}% | "
             f"Difference: {walk_forward['diferenca_retorno_pct']}%</p>"
-            f"<p><strong>Overfitting warning:</strong> "
+            + wf_marca
+            + f"<p><strong>Overfitting warning:</strong> "
             f"{'YES — test much worse than train' if walk_forward['aviso_overfitting'] else 'not detected'}</p>"
         )
     pagina = f"""<!DOCTYPE html>
@@ -80,6 +102,7 @@ Past results do not guarantee future results.</div>
 <p>Initial capital: US$ {resultado_backtest['capital_inicial']:,.2f} |
 Final value: US$ {resultado_backtest['valor_final']:,.2f} |
 Return: {resultado_backtest['retorno_pct']}%</p>
+{marca_html}
 <p>Max drawdown: {resultado_backtest.get('drawdown_max_pct')}% |
 Sharpe: {metricas.get('sharpe')} | Sortino: {metricas.get('sortino')} |
 Win rate: {win_txt} | CAGR: {cagr_txt} |

@@ -49,6 +49,7 @@ from .data import SeriePrecos
 from .governador import avaliar_governador
 from .metricas import calcular_metricas
 from .portfolio import Carteira, Trade
+from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 # Fixed synthetic epoch for backtest timestamps: deterministic output
 # for deterministic input (reproducibility is the whole point, P0.1).
@@ -108,6 +109,11 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
         Trade(d["moeda"], d["acao"], d["preco"], d["valor_usd"], d["motivo"])
         for d in decisoes if d["acao"] in _ACOES_TRADE
     ]
+    # Gate P0.3: if any short opened, the return/final value contain
+    # short P&L with no funding term — flag it and carry the mark.
+    # (Today new shorts are suspended, so this stays False; the flag
+    # is what keeps a future shorting variant honest automatically.)
+    pnl_short_provisorio = any(d["acao"] == "short" for d in decisoes)
     return {
         "variante": variante,
         "versao": VARIANTES[variante].get("versao", variante),
@@ -129,6 +135,9 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
         "taxas_total_usd": round(
             sum(d["taxas_usd"] for d in decisoes
                 if d["acao"] in _ACOES_TRADE), 2),
+        "pnl_short_provisorio": pnl_short_provisorio,
+        "marca_pnl_short": (MARCA_PNL_SHORT_PROVISORIO
+                            if pnl_short_provisorio else ""),
         "posicoes_finais": list(carteira.posicoes.keys()),
         "caixa_final": round(carteira.caixa_usd, 2),
         "trades": trades,
@@ -189,6 +198,12 @@ def rodar_walk_forward(
         "treino": treino,
         "teste": teste,
         "diferenca_retorno_pct": diferenca,
+        "pnl_short_provisorio": bool(
+            treino["pnl_short_provisorio"]
+            or teste["pnl_short_provisorio"]),
+        "marca_pnl_short": (MARCA_PNL_SHORT_PROVISORIO
+                            if (treino["pnl_short_provisorio"]
+                                or teste["pnl_short_provisorio"]) else ""),
         # If the test is much worse than the train, suspect overfitting.
         "aviso_overfitting": teste["retorno_pct"] < treino["retorno_pct"] - 10,
     }

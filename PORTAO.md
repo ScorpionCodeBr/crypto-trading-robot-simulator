@@ -88,6 +88,29 @@ failure — a gate whose inputs do not exist cannot pass.
   suspended by default (`config.funding_verificado = False`); a short
   may open only with verified funding and a rate present that cycle.
   Already-open shorts are still managed and closed normally.
+  **Provisional marking implemented and verified 2026-12-15** — this
+  closes P0.3 on the suspension branch. The one canonical text lives
+  in `portao.MARCA_PNL_SHORT_PROVISORIO` ("Short P&L in this result
+  is provisional — funding term unknown (gate P0.3, PORTAO.md): the
+  Binance futures funding endpoint is region-blocked from the cloud
+  runner, funding was never measured or applied, and new shorts are
+  suspended until a funding source is verified.") and every report
+  that shows a return/total value containing shorts carries it,
+  verified in: the agent self-assessment (`autoavaliacao.py`, when
+  the history has a `short`/`funding` row); the financial report
+  summary and HTML (`relatorio_financeiro.py`:
+  `shorts`/`pnl_short_provisorio`/`marca_pnl_short`); the backtest
+  result (`backtest.py`: `pnl_short_provisorio` + `marca_pnl_short`,
+  also aggregated in walk-forward); the backtest HTML report
+  (`relatorio.py`); and the CLI prints (`main.py`: backtest,
+  three-number comparison, walk-forward, financial report, and the
+  cycle print when the wallet holds an open short or its history
+  has a `short`/`funding` row). The docs carry the same marking
+  (`README.md`, `README.pt-BR.md`, `RELATORIO_TESE.md`,
+  `STRATEGY.md`); the controle-v2 +5.82% headline contains no short
+  P&L (`permitir_short=False`) and is stated as such. Tests:
+  `tests/test_marca_provisorio_p0_3.py`. No report shows short P&L
+  unmarked; a result with no shorts shows no mark.
 - **P0.4 Comparisons implemented.** Buy-and-hold and DCA exist in code
   and are reported for the same period from the same command, with the
   DCA method documented (amount and frequency). **Implemented
@@ -124,26 +147,32 @@ failure — a gate whose inputs do not exist cannot pass.
   bounded (phantom rows total US$ 7.20 across sleeves) and stated
   here rather than silently corrected.
 
-While P0 has not passed: no thesis is evaluated, no thesis is swapped
-for performance, and testnet is not discussed.
+While P0 had not passed: no thesis was evaluated, no thesis was
+swapped for performance, and testnet was not discussed. P0 closing
+(below) changes none of that by itself — thesis evaluation and
+swaps still need the P1 sample and the pre-registered swap rule,
+and testnet still waits for P1.
 
-**Current status (2026-12-15): P0 has NOT passed.** The per-coin cap /
-reserve stacking defect in the wallet is fixed, the buy-and-hold and
-DCA rulers run live and in the same-period three-number report, new
-shorts are suspended in code, the risk governor runs every cycle, and
-the backtest now runs the live engine and the headline numbers were
-re-run on recorded data with that engine (P0.1, above);
-price-source recording, no source mixing and closed-candle
-discipline (P0.2) are implemented, and fee reconciliation / the
-single threshold source (P0.5) are implemented. What still keeps
-P0 open is P0.3: either verified funding (7 consecutive days
-applied in every cycle with an open short) or the standing
-suspension of new shorts with historical short P&L marked
-provisional — the suspension is in code, so P0 closes on the
-provisional-marking branch once that marking is verified in every
-report that shows short P&L.
-The project therefore stays in P0, on paper, exactly as this gate
-requires.
+**Current status (2026-12-15): P0 is CLOSED, on the
+provisional-marking branch of P0.3.** Every P0 item is implemented
+as recorded above: the backtest runs the live engine and the
+headline numbers were re-run on recorded data with that engine
+(P0.1); price-source recording, no source mixing, closed-candle
+discipline and the per-coin cap / reserve stacking fix (P0.2); new
+shorts suspended in code with historical short P&L marked
+provisional — funding term unknown in every report that shows it,
+verified 2026-12-15 (P0.3); the buy-and-hold and DCA rulers live
+and in the same-period three-number report (P0.4); and fee
+reconciliation, the single threshold source and the risk governor
+running every cycle (P0.5). Measurement is now reliable enough to
+judge on — which is all P0 ever claimed. **P1 remains OPEN:** it
+still needs at least 30 live days, at least 30 closed trades per
+thesis evaluated, and a corrected backtest in at least two disjoint
+regimes beating buy-and-hold and DCA in each (plus the live
+consistency conditions below); P2 (mandatory ≥ 14-day testnet)
+comes only after P1. Closing P0 authorises nothing: no real money,
+no mainnet, paper trading only, and real money could only ever be
+discussed after P1 + P2 with a new express decision by the owner.
 
 ## P1 — Thesis evidence (only after P0)
 

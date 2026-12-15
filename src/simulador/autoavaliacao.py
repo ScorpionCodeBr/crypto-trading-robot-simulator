@@ -13,6 +13,8 @@ import csv
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .portao import MARCA_PNL_SHORT_PROVISORIO
+
 TESE = (
     "Coins in an uptrend, with positive momentum, relevant volume "
     "and controlled volatility tend to keep rising in the short term, "
@@ -46,6 +48,13 @@ def gerar_autoavaliacao(
     compras = [d for d in historico if d.get("acao") == "compra"]
     vendas = [d for d in historico if d.get("acao") == "venda"]
     shorts = [d for d in historico if d.get("acao") == "short"]
+    # Gate P0.3: any short/funding row means the return and total
+    # value below contain short P&L with no funding term — mark it
+    # right next to those numbers. No shorts, no mark.
+    pnl_short_provisorio = any(
+        d.get("acao") in ("short", "funding") for d in historico)
+    linha_marca = (f"- ⚠️ {MARCA_PNL_SHORT_PROVISORIO}\n"
+                   if pnl_short_provisorio else "")
     parado = [d for d in historico if d.get("acao") == "parado"]
     taxas = sum(_num(d, "taxas_usd") for d in historico)
     valor_final = _num(evolucao[-1], "valor_total_usd") if evolucao else capital_inicial
@@ -99,7 +108,7 @@ Fictitious money. Not investment advice.
 - Decisions: {len(historico)} (buys: {len(compras)}, sells: {len(vendas)}, shorts: {len(shorts)}, idle: {len(parado)})
 - Initial capital: US$ {capital_inicial:,.2f} | Total value: US$ {valor_final:,.2f}
 - Return: {retorno}% | Gain/loss: US$ {valor_final - capital_inicial:,.2f}
-- Accumulated fees (fictitious): US$ {taxas:,.2f}
+{linha_marca}- Accumulated fees (fictitious): US$ {taxas:,.2f}
 - Cash in USDC: US$ {caixa:,.2f}
 
 ## Wins

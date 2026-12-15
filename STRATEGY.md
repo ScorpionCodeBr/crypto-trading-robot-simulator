@@ -29,7 +29,11 @@ The backtest runs the same cycle engine as the live agent.
 Shorts are currently SUSPENDED for new positions (gate P0.3): the
 futures funding rate has never been measured from the cloud region,
 so short P&L would miss its funding term. Already-open shorts are
-still managed and closed. When funding is verified, the restricted
+still managed and closed. Short P&L in this result is provisional —
+funding term unknown (gate P0.3, `PORTAO.md`): the Binance futures
+funding endpoint is region-blocked from the cloud runner, funding was
+never measured or applied, and new shorts are suspended until a funding
+source is verified. When funding is verified, the restricted
 rule in the shorting sleeves is: score <= 35 AND 7-day momentum
 below −10%, unleveraged, 8% of capital, bitcoin/ethereum/BNB/solana
 only, +10% stop.

@@ -17,10 +17,21 @@ on recorded Binance closes
 controle-v2 **+5.82%**, 118 trades, max drawdown 7.88%, fees
 US$ 71.70; buy-and-hold −28.77%; weekly DCA −32.29%; walk-forward
 train +6.74% / test −0.75%. Honest reading: a crash window where
-holding cash/shorts beats the rulers by construction, and the
+holding cash beats the rulers by construction, and the
 out-of-sample slice is negative. This proves the measurement is
 reproducible; it does not prove the thesis. P1 still needs 30+ live
 days, 30+ closed trades and two disjoint regimes.
+
+**Short P&L marking (gate P0.3, 2026-12-15):** controle-v2 never
+shorts (`permitir_short=False`), so the +5.82% above contains no
+short P&L. Every other number in this report — and every live
+return — that contains short P&L is marked, in every report that
+shows it (self-assessment, financial report, backtest result and
+HTML, CLI prints): Short P&L in this result is provisional — funding
+term unknown (gate P0.3, `PORTAO.md`): the Binance futures funding
+endpoint is region-blocked from the cloud runner, funding was never
+measured or applied, and new shorts are suspended until a funding source
+is verified.
 
 ## The thesis, in one sentence
 

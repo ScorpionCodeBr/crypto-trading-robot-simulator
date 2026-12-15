@@ -69,6 +69,21 @@ class CriteriosPortao:
 
 CRITERIOS = CriteriosPortao()
 
+# Gate P0.3, suspension branch — the ONE canonical marking for any
+# report that shows a return/total value containing short P&L.
+# Reports import this text; they never reword it locally, so the
+# warning cannot drift between surfaces. It applies whenever the
+# history/decisions behind the number contain a "short" or "funding"
+# row (or an open short position): funding was never measured, so
+# that P&L is missing a term the size of the result itself.
+MARCA_PNL_SHORT_PROVISORIO = (
+    "Short P&L in this result is provisional — funding term unknown "
+    "(gate P0.3, PORTAO.md): the Binance futures funding endpoint is "
+    "region-blocked from the cloud runner, funding was never measured "
+    "or applied, and new shorts are suspended until a funding source "
+    "is verified."
+)
+
 # P0 items: every one is mandatory. Missing evidence counts as failure
 # — a gate whose inputs do not exist cannot pass, it can only be
 # asserted, which is exactly the defect this gate replaces.
@@ -84,7 +99,7 @@ ITENS_P0 = {
     "funding_resolvido_ou_shorts_suspensos": (
         "P0.3 funding resolved (verified source applied every cycle) "
         "or new shorts suspended with historical short P&L marked "
-        "provisional"),
+        "provisional — funding term unknown"),
     "comparacoes_buy_and_hold_e_dca": (
         "P0.4 buy-and-hold and DCA implemented in code and reported "
         "for the same period from the same command"),

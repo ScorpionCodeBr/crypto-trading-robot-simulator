@@ -39,8 +39,15 @@ live cycle function, gate P0.1 in `PORTAO.md`): **controle-v2 +5.82%
 over 90 days** (118 trades, max drawdown 7.88%, fees US$ 71.70), vs
 buy-and-hold **−28.77%** and weekly DCA **−32.29%** over the same
 period — a crash window, so beating the rulers mostly means holding
-cash/shorts while the market fell, not proof of skill. Walk-forward:
-train +6.74%, test **−0.75%**. Reproduce it exactly, offline, from a
+cash while the market fell, not proof of skill. Walk-forward:
+train +6.74%, test **−0.75%**. The controle-v2 variant never shorts
+(`permitir_short=False`), so the +5.82% contains **no short P&L**.
+Live returns of wallets that hold (or held) legacy shorts are
+different: Short P&L in this result is provisional — funding term
+unknown (gate P0.3, `PORTAO.md`): the Binance futures funding endpoint
+is region-blocked from the cloud runner, funding was never measured or
+applied, and new shorts are suspended until a funding source is
+verified. Reproduce it exactly, offline, from a
 clean checkout:
 
 ```bash
@@ -135,12 +142,19 @@ profits in the real market. It only shows that the code runs.
 5. **Builds a paper portfolio** — fictitious initial capital of
    US$ 10,000, at most 16% per coin, at least 20% held in USDC
    (the stablecoin cash reserve), with stops and rebalancing.
-6. **Shorts, no leverage** — BTC, ETH, BNB, and SOL only. A short
-   opens when the score is ≤ 50 and 7-day momentum is below −5%,
-   closes when the score returns to ≥ 50 or at a +10% stop.
-   Funding on futures shorts is modeled from the real Binance rate
-   each cycle (a positive rate pays the short; a negative rate
-   charges it). Fees match the future real robot exactly: long/spot
+6. **Shorts, no leverage — new shorts SUSPENDED (gate P0.3)** —
+   BTC, ETH, BNB, and SOL only, and only in the shorting sleeves
+   under a restricted rule (score ≤ 35 and 7-day momentum below
+   −10%, +10% stop) when they reopen. They are suspended because
+   the Binance futures funding endpoint is region-blocked from the
+   cloud runner: funding was **never measured or applied**, so no
+   new short may open until a funding source is verified (already-
+   open legacy shorts are still managed and closed). Short P&L in this
+   result is provisional — funding term unknown (gate P0.3,
+   `PORTAO.md`): the Binance futures funding endpoint is region-blocked
+   from the cloud runner, funding was never measured or applied, and new
+   shorts are suspended until a funding source is verified.
+   Fees match the future real robot exactly: long/spot
    taker 0.1% + slippage 0.05%; short/futures taker 0.05% +
    slippage 0.05%; no gas.
 7. **Five theses in parallel** — `controle`, `take_profit`,

@@ -28,6 +28,7 @@ from simulador.antigolpe import avaliar_risco
 from simulador.backtest import rodar_backtest, rodar_comparacao, rodar_walk_forward
 from simulador.config import Config
 from simulador.portfolio import Carteira
+from simulador.portao import MARCA_PNL_SHORT_PROVISORIO
 from simulador.relatorio_financeiro import gerar_relatorio_financeiro, resumir_financeiro
 from simulador.relatorio_financeiro import _ler_csv as _ler_csv_fin
 from simulador.data import (buscar_precos_binance, buscar_precos_coingecko,
@@ -72,11 +73,22 @@ def _mostrar_scores(series) -> list[dict]:
     return scores
 
 
+def _tem_pnl_short(resultado: dict) -> bool:
+    """Gate P0.3: does this result's return/value contain short P&L?
+    Flag from the backtest, with the trade list as fallback for
+    older result dicts."""
+    return bool(resultado.get("pnl_short_provisorio")
+                or any(getattr(t, "tipo", None) == "short"
+                       for t in resultado.get("trades", [])))
+
+
 def _mostrar_backtest(resultado: dict) -> None:
     print("\n=== Backtest (fictitious money) ===")
     print(f"Initial capital: US$ {resultado['capital_inicial']:,.2f}")
     print(f"Final value:     US$ {resultado['valor_final']:,.2f}")
     print(f"Return:          {resultado['retorno_pct']}%")
+    if _tem_pnl_short(resultado):
+        print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
     print(f"Max drawdown:    {resultado['drawdown_max_pct']}%")
     print(f"Sharpe:          {resultado.get('sharpe')}")
     print(f"Sortino:         {resultado.get('sortino')}")
@@ -123,10 +135,14 @@ def _cmd_backtest(args) -> None:
               f"return {r['retorno_pct']}% | max drawdown "
               f"{r['drawdown_max_pct']}% | trades {r['num_trades']} | "
               f"fees US$ {r['taxas_total_usd']:,.2f}")
+        if _tem_pnl_short(r):
+            print(f"⚠️ {nome}: {MARCA_PNL_SHORT_PROVISORIO}")
     if args.walk_forward:
         wf = rodar_walk_forward(series, Config(), variante=args.variante)
         print("\n=== Walk-forward (70% train / 30% test) ===")
         print(f"Train: {wf['treino']['retorno_pct']}% | Test: {wf['teste']['retorno_pct']}%")
+        if _tem_pnl_short(wf["treino"]) or _tem_pnl_short(wf["teste"]):
+            print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
         print(f"Overfitting warning: {'YES' if wf['aviso_overfitting'] else 'not detected'}")
 
 
@@ -167,6 +183,8 @@ def _cmd_relatorio_financeiro(args) -> None:
           f"Final value: US$ {r['valor_final_usd']:,.2f} | "
           f"Gain/loss: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']}%) | "
           f"Total fees: US$ {r['taxas_totais_usd']:,.2f}")
+    if r.get("pnl_short_provisorio"):
+        print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
 
 
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
@@ -234,9 +252,12 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     # decisions recorded in the history so far.
     import csv as _csv
     taxas_acumuladas = 0.0
+    historico_tem_short = False
     if historico_path.exists():
         with historico_path.open(encoding="utf-8") as _f:
             for _linha in _csv.DictReader(_f):
+                if _linha.get("acao") in ("short", "funding"):
+                    historico_tem_short = True
                 try:
                     taxas_acumuladas += float(_linha.get("taxas_usd") or 0)
                 except ValueError:
@@ -250,6 +271,12 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
           f"Return: {evolucao['retorno_pct']}% | Accumulated fees: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "
           f"Accumulated funding: US$ {carteira.funding_acumulado_usd:+.4f} | "
           f"Positions: {list(carteira.posicoes)}")
+    # Gate P0.3: the total value/return above contain short P&L
+    # (open short position, or a short/funding row already in the
+    # history) with no funding term — say so next to the numbers.
+    if historico_tem_short or any(
+            p.get("qtd", 0) < 0 for p in carteira.posicoes.values()):
+        print(f"[{variante}] ⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
     return evolucao
 
 

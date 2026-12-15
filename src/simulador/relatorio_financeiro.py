@@ -17,6 +17,8 @@ import csv
 import html
 from pathlib import Path
 
+from .portao import MARCA_PNL_SHORT_PROVISORIO
+
 
 def _ler_csv(caminho: Path) -> list[dict]:
     if not caminho.exists():
@@ -36,6 +38,11 @@ def resumir_financeiro(historico: list[dict], evolucao: list[dict],
                        capital_inicial: float = 10_000.0) -> dict:
     compras = [d for d in historico if d.get("acao") == "compra"]
     vendas = [d for d in historico if d.get("acao") == "venda"]
+    shorts = [d for d in historico if d.get("acao") == "short"]
+    # Gate P0.3: a short/funding row means the final value and
+    # return contain short P&L with no funding term.
+    pnl_short_provisorio = any(
+        d.get("acao") in ("short", "funding") for d in historico)
     taxas = sum(_num(d, "taxas_usd") for d in historico)
     valor_final = _num(evolucao[-1], "valor_total_usd") if evolucao else capital_inicial
     retorno_pct = round((valor_final - capital_inicial) / capital_inicial * 100, 2)
@@ -46,6 +53,10 @@ def resumir_financeiro(historico: list[dict], evolucao: list[dict],
         "decisoes": len(historico),
         "compras": len(compras),
         "vendas": len(vendas),
+        "shorts": len(shorts),
+        "pnl_short_provisorio": pnl_short_provisorio,
+        "marca_pnl_short": (MARCA_PNL_SHORT_PROVISORIO
+                            if pnl_short_provisorio else ""),
         "parado": len([d for d in historico if d.get("acao") == "parado"]),
         "taxas_totais_usd": round(taxas, 2),
         "capital_inicial": capital_inicial,
@@ -70,6 +81,9 @@ def gerar_relatorio_financeiro(
     def esc(v):
         return html.escape(str(v))
 
+    marca_html = (f'<div class="aviso"><strong>⚠️ '
+                  f'{esc(r["marca_pnl_short"])}</strong></div>'
+                  if r["pnl_short_provisorio"] else "")
     linhas = "".join(
         f"<tr><td>{esc(e.get('quando'))}</td><td>US$ {esc(e.get('caixa_usd'))}</td>"
         f"<td>US$ {esc(e.get('valor_total_usd'))}</td><td>{esc(e.get('retorno_pct'))}%</td>"
@@ -88,10 +102,11 @@ table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #ccc;padding
 Not investment advice and it does not promise profit.</div>
 <h2>Summary</h2>
 <p>Cycles recorded: {r['ciclos']} | Decisions: {r['decisoes']} |
-Buys: {r['compras']} | Sells: {r['vendas']} | Idle: {r['parado']}</p>
+Buys: {r['compras']} | Sells: {r['vendas']} | Shorts: {r['shorts']} | Idle: {r['parado']}</p>
 <p>Initial capital: US$ {r['capital_inicial']:,.2f} |
 Final value: US$ {r['valor_final_usd']:,.2f} |
 Gain/loss: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']}%)</p>
+{marca_html}
 <p>Total fees paid (fictitious): US$ {r['taxas_totais_usd']:,.2f}</p>
 <h2>Evolution by cycle</h2>
 <table><tr><th>When</th><th>Cash</th><th>Total value</th>
