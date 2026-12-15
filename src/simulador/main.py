@@ -112,6 +112,33 @@ def _cmd_backtest(args) -> None:
         print(f"Recorded snapshot: {args.snapshot} "
               f"({len(series)} coins, {len(series[0].precos)} closed "
               f"daily closes each)\n")
+    elif args.ate:
+        # Gate P1.2: a disjoint historical regime, recorded so it can
+        # be re-run exactly. Binance only — a historical window from
+        # a second source would not be comparable (P0.2).
+        from datetime import datetime, timedelta, timezone
+        fim = datetime.strptime(args.ate, "%Y-%m-%d").replace(
+            tzinfo=timezone.utc)
+        ate_ms = int((fim + timedelta(days=1)).timestamp() * 1000) - 1
+        moedas = [c.strip() for c in args.coins.split(",") if c.strip()]
+        print(f"Fetching {args.days} closed daily closes ending "
+              f"{args.ate} (UTC) from Binance...\n")
+        series = buscar_precos_binance(moedas, dias=args.days,
+                                       ate_ms=ate_ms)
+        faltando = [m for m in moedas
+                    if m not in {s.moeda for s in series}]
+        if faltando or any(len(s.precos) != args.days for s in series):
+            raise SystemExit(
+                f"Historical window incomplete (missing/short: "
+                f"{faltando}); refusing to record a partial regime.")
+        if args.gravar_snapshot:
+            inicio = fim - timedelta(days=args.days - 1)
+            salvar_snapshot(
+                series, args.gravar_snapshot,
+                datetime.now(timezone.utc).isoformat(),
+                janela=(f"{inicio.date().isoformat()}..{args.ate} UTC, "
+                        f"{args.days} closed daily closes, Binance"))
+            print(f"Snapshot recorded: {args.gravar_snapshot}\n")
     else:
         series, _ = _carregar_series(args.coins, args.days, args.demo)
         if args.gravar_snapshot:
@@ -375,6 +402,9 @@ def main() -> None:
                    help="re-run on recorded closes (gate P0.1), no fetch")
     p.add_argument("--gravar-snapshot", default="",
                    help="record the fetched closes to this JSON path")
+    p.add_argument("--ate", default="",
+                   help="historical window: last closed UTC day "
+                        "(YYYY-MM-DD) of a disjoint regime (gate P1.2)")
     p.set_defaults(func=_cmd_backtest)
 
     p = sub.add_parser("dex", help="searches DEX pairs via DexScreener")

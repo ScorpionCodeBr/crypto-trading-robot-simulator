@@ -114,7 +114,8 @@ def _separar_candle_aberto(velas: list, agora_ms: int) -> tuple[list[float], flo
 
 
 def buscar_precos_binance(moedas: list[str], dias: int = 90,
-                          agora_ms: int | None = None) -> list[SeriePrecos]:
+                          agora_ms: int | None = None,
+                          ate_ms: int | None = None) -> list[SeriePrecos]:
     """Fetches real prices via Binance's public API (no login, no key).
 
     Binance's price IS real market price: it is the price traded
@@ -131,6 +132,14 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
     and reported as `preco_atual`; `precos` ends at the last
     finished UTC day. A candle without a close_time (recorded data)
     is treated as closed, as before.
+
+    Historical window (gate P1.2, PORTAO.md): with `ate_ms` set, the
+    `dias` closed daily closes ENDING at that instant are fetched
+    (Binance `endTime`), so a disjoint earlier regime can be recorded
+    as a snapshot and re-run exactly. Every candle in such a window
+    is already closed, so there is no live price (`preco_atual` is
+    None) and any candle closing after `ate_ms` is refused rather
+    than silently extending the window.
     """
     import time
 
@@ -147,9 +156,11 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
         url = "https://data-api.binance.vision/api/v3/klines"
         dados = None
         for tentativa in range(3):
-            resp = requests.get(
-                url, params={"symbol": simbolo, "interval": "1d", "limit": dias + 1}, timeout=20
-            )
+            params = {"symbol": simbolo, "interval": "1d",
+                      "limit": dias if ate_ms is not None else dias + 1}
+            if ate_ms is not None:
+                params["endTime"] = ate_ms
+            resp = requests.get(url, params=params, timeout=20)
             if resp.status_code in (429, 418):
                 espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
                 print(f"Binance rate-limited {moeda}, waiting {espera}s (attempt {tentativa + 1}/3)...")
@@ -161,9 +172,22 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
         if dados is None:
             print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
             continue
-        precos, preco_atual = _separar_candle_aberto(dados, agora_ms)
-        series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
-                                  fonte="binance", preco_atual=preco_atual))
+        if ate_ms is not None:
+            # Historical window: all candles must have closed by
+            # ate_ms; one closing later would extend the window past
+            # the recorded end and break disjointness (P1.2).
+            if any(len(v) > 6 and v[6] is not None and int(v[6]) > ate_ms
+                   for v in dados):
+                print(f"Warning: {moeda} returned a candle closing after "
+                      "the requested window end, skipping the coin.")
+                continue
+            precos = [round(float(v[4]), 4) for v in dados]
+            series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
+                                      fonte="binance", preco_atual=None))
+        else:
+            precos, preco_atual = _separar_candle_aberto(dados, agora_ms)
+            series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
+                                      fonte="binance", preco_atual=preco_atual))
         time.sleep(0.5)
     return series
 
@@ -295,8 +319,12 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
 # (mixed lengths, non-positive or non-finite prices, missing source).
 
 def salvar_snapshot(series: list[SeriePrecos], caminho,
-                    registrado_em: str) -> None:
-    """Writes `series` as a recorded snapshot JSON (closed closes only)."""
+                    registrado_em: str, janela: str = "") -> None:
+    """Writes `series` as a recorded snapshot JSON (closed closes only).
+
+    `janela` optionally names the recorded window (e.g. the UTC dates
+    the closes span) so disjoint P1.2 periods are identifiable from
+    the file itself, not from memory."""
     import json
     from pathlib import Path
 
@@ -312,6 +340,7 @@ def salvar_snapshot(series: list[SeriePrecos], caminho,
             raise ValueError(f"series {s.moeda} without a recorded source")
     dados = {
         "registrado_em": registrado_em,
+        **({"janela": janela} if janela else {}),
         "descricao": ("Closed daily closes (USD), ending at the last "
                       "finished UTC day before registrado_em. Recorded "
                       "so headline backtest numbers can be re-run "

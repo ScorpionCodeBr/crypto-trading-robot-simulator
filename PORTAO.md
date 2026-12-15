@@ -186,7 +186,26 @@ discussed after P1 + P2 with a new express decision by the owner.
   when, **in each period**: net-of-fees return positive; better than
   buy-and-hold **and** DCA in the same period; max drawdown < 20%;
   Sharpe > 0.5; walk-forward test no more than 10 p.p. worse than
-  train.
+  train. **First two-period run, 2026-12-15 — P1.2 NOT met.** The
+  second window was chosen by rule, not by result: the 121 closed
+  daily closes immediately preceding the P0.1 snapshot
+  (`data/recorded/binance-20coins-121d-ate-2026-08-15.json`,
+  2026-04-17..2026-08-15 UTC, recorded with
+  `backtest --days 121 --ate 2026-08-15 --gravar-snapshot …`;
+  controle-v2, same engine/fees, no short P&L). It turned out to be
+  another falling regime, and the thesis lost money in it:
+  **−3.66%** (128 trades, fees US$ 76.33, max drawdown 6.0%,
+  Sharpe −1.27, walk-forward train −0.4% / test −3.25%) vs
+  buy-and-hold −16.57% and DCA −7.81%. Beating both rulers while
+  losing money does not pass P1.2 — the positive-return and Sharpe
+  conditions fail in this period. The P0.1 window
+  (2026-08-16..2026-12-14) passes its P1.2 conditions (+5.82% vs
+  −28.77%/−32.29%, drawdown 7.88%, Sharpe 1.48, walk-forward
+  difference −7.49 p.p.), but one passing crash window plus one
+  failing earlier window is not two-regime evidence, and no rally/
+  sideways window has been tested yet. Picking further windows
+  until one passes would be cherry-picking; any additional period
+  must be chosen by a rule stated before its result is seen.
 - **P1.3 Live consistency:** over the 30+ live days, net return
   positive, better than buy-and-hold and DCA in the same period, max
   drawdown < 20%, and no day losing more than 10% without the risk
