@@ -2025,3 +2025,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-15T09:35:03.928550+00:00,stellar,parado,0.1182,48.7,no strong signal to trade,0.0,0.0
 2026-12-15T09:35:03.928550+00:00,hedera-hashgraph,parado,0.0459,40.7,no strong signal to trade,0.0,0.0
 2026-12-15T09:35:03.928550+00:00,cosmos,parado,0.931,39.0,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,bitcoin,parado,45311.53,38.6,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,ethereum,parado,1385.98,42.8,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,solana,parado,55.6,39.6,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,cardano,parado,0.12,40.8,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,chainlink,parado,6.886,41.8,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,binancecoin,parado,428.06,41.8,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,ripple,parado,0.745,38.2,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,dogecoin,parado,0.0448,38.7,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,avalanche-2,parado,5.531,42.3,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,polkadot,parado,0.541,45.0,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,tron,parado,0.2776,61.3,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,litecoin,parado,38.87,59.0,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,near,parado,2.284,23.3,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,sui,parado,0.5427,36.1,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,uniswap,parado,3.815,38.1,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,aptos,parado,0.322,33.2,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,arbitrum,parado,0.097,39.5,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,stellar,parado,0.1187,49.5,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,hedera-hashgraph,parado,0.0459,40.7,no strong signal to trade,0.0,0.0
+2026-12-15T10:36:11.058429+00:00,cosmos,parado,0.932,39.1,no strong signal to trade,0.0,0.0
