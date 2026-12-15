@@ -2710,3 +2710,26 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd
 2026-12-15T02:26:50.365802+00:00,bitcoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-15T02:26:50.365802+00:00,ethereum,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
 2026-12-15T02:26:50.365802+00:00,binancecoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,bitcoin,parado,45376.62,38.7,"short open, waiting for a drop",0.0,0.0
+2026-12-15T03:28:09.789071+00:00,ethereum,parado,1384.72,42.7,"short open, waiting for a drop",0.0,0.0
+2026-12-15T03:28:09.789071+00:00,solana,parado,55.46,39.4,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,cardano,parado,0.1181,39.9,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,chainlink,parado,6.861,41.6,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,binancecoin,parado,435.09,42.8,"short open, waiting for a drop",0.0,0.0
+2026-12-15T03:28:09.789071+00:00,ripple,parado,0.7459,38.2,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,dogecoin,parado,0.0457,39.9,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,avalanche-2,parado,5.524,42.3,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,polkadot,parado,0.541,45.0,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,tron,parado,0.2792,62.3,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,litecoin,parado,39.48,61.9,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,near,parado,2.277,23.3,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,sui,parado,0.5437,36.2,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,uniswap,parado,3.772,37.4,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,aptos,parado,0.3197,32.8,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,arbitrum,parado,0.0973,39.6,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,stellar,parado,0.1186,49.3,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,hedera-hashgraph,parado,0.0456,39.8,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,cosmos,parado,0.939,39.5,no strong signal to trade,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,bitcoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,ethereum,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
+2026-12-15T03:28:09.789071+00:00,binancecoin,funding,0.0,0.0,Funding not calculated this cycle (Binance futures API unavailable); nothing charged,0.0,0.0
