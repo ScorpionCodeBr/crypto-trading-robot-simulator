@@ -46,8 +46,17 @@ failure — a gate whose inputs do not exist cannot pass.
   meaning; intra-day movement is invisible to daily closes (data
   limit, stated in the module). Headline numbers in
   `RELATORIO_TESE.md` predate the unified engine and the frozen
-  variants: they are **unverified** until re-run with
-  `backtest --variante <name>` on recorded data.
+  variants: they are **unverified** and superseded by the re-run
+  below. **Headline re-run on recorded data, 2026-12-15:**
+  `data/recorded/binance-20coins-121d-2026-12-15.json` records 121
+  closed Binance daily closes × 20 coins (31 warm-up + 90-day
+  period); one offline command re-runs it exactly
+  (`backtest --snapshot <file> --walk-forward`, snapshot
+  save/load validated in `tests/test_snapshot.py`): controle-v2
+  **+5.82%** (118 trades, drawdown 7.88%, fees US$ 71.70) vs
+  buy-and-hold −28.77% and weekly DCA −32.29%; walk-forward train
+  +6.74% / test −0.75%. Crash window, one period: this closes the
+  reproducibility item, it is not P1 evidence.
 - **P0.2 Corrected backtest.** No re-buy stacking past the per-coin cap
   or the stablecoin reserve floor; caps applied on the current wallet
   value, in backtest and live agent; daily closes only (no hourly
@@ -122,14 +131,17 @@ for performance, and testnet is not discussed.
 reserve stacking defect in the wallet is fixed, the buy-and-hold and
 DCA rulers run live and in the same-period three-number report, new
 shorts are suspended in code, the risk governor runs every cycle, and
-the backtest now runs the live engine (P0.1) — but the headline
-numbers still have to be re-run on recorded data with that engine;
+the backtest now runs the live engine and the headline numbers were
+re-run on recorded data with that engine (P0.1, above);
 price-source recording, no source mixing and closed-candle
 discipline (P0.2) are implemented, and fee reconciliation / the
 single threshold source (P0.5) are implemented. What still keeps
-P0 open is the headline re-run on recorded data (P0.1) — and, for
-P0.3, either verified funding or the standing suspension of new
-shorts with historical short P&L marked provisional.
+P0 open is P0.3: either verified funding (7 consecutive days
+applied in every cycle with an open short) or the standing
+suspension of new shorts with historical short P&L marked
+provisional — the suspension is in code, so P0 closes on the
+provisional-marking branch once that marking is verified in every
+report that shows short P&L.
 The project therefore stays in P0, on paper, exactly as this gate
 requires.
 

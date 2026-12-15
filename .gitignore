@@ -17,7 +17,11 @@ wallet*.json
 *mnemonic*.txt
 
 # Dados e resultados locais
-data/
+data/*
+# Exception: recorded price snapshots ARE committed — headline
+# backtest numbers must be re-runnable from a clean checkout (P0.1).
+!data/recorded/
+!data/recorded/*.json
 *.csv
 !examples/*.csv
 !state/*.csv

@@ -282,3 +282,73 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
                                   fonte="coingecko", preco_atual=preco_atual))
         time.sleep(2)  # spaces the calls to avoid hitting the limit
     return series
+
+
+# --- Recorded price snapshots (gate P0.1) -------------------------------
+# A headline backtest number is only reproducible if the exact closes it
+# ran on are in the repository: fetching "the last 90 days" again next
+# week is a different window and can never re-run the published number.
+# A snapshot records the closed daily closes (P0.2: never the open day),
+# each coin's source, and when it was recorded; the closes end at the
+# last finished UTC day before `registrado_em`. Loading validates the
+# shape and refuses anything that would silently change the measurement
+# (mixed lengths, non-positive or non-finite prices, missing source).
+
+def salvar_snapshot(series: list[SeriePrecos], caminho,
+                    registrado_em: str) -> None:
+    """Writes `series` as a recorded snapshot JSON (closed closes only)."""
+    import json
+    from pathlib import Path
+
+    if not series:
+        raise ValueError("snapshot with no series")
+    tamanhos = {len(s.precos) for s in series}
+    if len(tamanhos) != 1 or tamanhos == {0}:
+        raise ValueError(f"series with different/empty lengths: {tamanhos}")
+    for s in series:
+        if any(not (p > 0) or p != p or p in (float("inf"),) for p in s.precos):
+            raise ValueError(f"non-positive/non-finite price in {s.moeda}")
+        if not s.fonte:
+            raise ValueError(f"series {s.moeda} without a recorded source")
+    dados = {
+        "registrado_em": registrado_em,
+        "descricao": ("Closed daily closes (USD), ending at the last "
+                      "finished UTC day before registrado_em. Recorded "
+                      "so headline backtest numbers can be re-run "
+                      "exactly (gate P0.1, PORTAO.md)."),
+        "series": [
+            {"moeda": s.moeda, "fonte": s.fonte, "precos": list(s.precos)}
+            for s in series
+        ],
+    }
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    Path(caminho).write_text(
+        json.dumps(dados, indent=1) + "\n", encoding="utf-8")
+
+
+def carregar_snapshot(caminho) -> list[SeriePrecos]:
+    """Loads a recorded snapshot, refusing malformed measurements."""
+    import json
+    from pathlib import Path
+
+    dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
+    brutas = dados.get("series") if isinstance(dados, dict) else None
+    if not brutas:
+        raise ValueError(f"{caminho}: snapshot without series")
+    series = []
+    for item in brutas:
+        precos = [float(p) for p in item["precos"]]
+        if any(not (p > 0) or p != p or p == float("inf") for p in precos):
+            raise ValueError(
+                f"{caminho}: non-positive/non-finite price in {item['moeda']}")
+        if not item.get("fonte"):
+            raise ValueError(f"{caminho}: {item['moeda']} without source")
+        series.append(SeriePrecos(moeda=item["moeda"], precos=precos,
+                                  fonte=item["fonte"]))
+    tamanhos = {len(s.precos) for s in series}
+    if len(tamanhos) != 1 or tamanhos == {0}:
+        raise ValueError(f"{caminho}: different/empty lengths {tamanhos}")
+    moedas = [s.moeda for s in series]
+    if len(set(moedas)) != len(moedas):
+        raise ValueError(f"{caminho}: duplicate coin in snapshot")
+    return series

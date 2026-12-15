@@ -30,7 +30,9 @@ from simulador.config import Config
 from simulador.portfolio import Carteira
 from simulador.relatorio_financeiro import gerar_relatorio_financeiro, resumir_financeiro
 from simulador.relatorio_financeiro import _ler_csv as _ler_csv_fin
-from simulador.data import buscar_precos_binance, buscar_precos_coingecko, gerar_dados_sinteticos
+from simulador.data import (buscar_precos_binance, buscar_precos_coingecko,
+                            carregar_snapshot, gerar_dados_sinteticos,
+                            salvar_snapshot)
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import gerar_relatorio
 from simulador.scoring import pontuar
@@ -92,7 +94,19 @@ def _cmd_score(args) -> None:
 
 
 def _cmd_backtest(args) -> None:
-    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    if args.snapshot:
+        # Gate P0.1: re-run on the recorded closes, exactly as published.
+        series = carregar_snapshot(args.snapshot)
+        print(f"Recorded snapshot: {args.snapshot} "
+              f"({len(series)} coins, {len(series[0].precos)} closed "
+              f"daily closes each)\n")
+    else:
+        series, _ = _carregar_series(args.coins, args.days, args.demo)
+        if args.gravar_snapshot:
+            from datetime import datetime, timezone
+            salvar_snapshot(series, args.gravar_snapshot,
+                            datetime.now(timezone.utc).isoformat())
+            print(f"Snapshot recorded: {args.gravar_snapshot}\n")
     # Gate P0.1/P0.4: one engine (agente.rodar_ciclo), three numbers —
     # thesis vs buy-and-hold vs DCA, same period, same fees.
     comp = rodar_comparacao(series, Config(), variante=args.variante)
@@ -330,6 +344,10 @@ def main() -> None:
     p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
     p.add_argument("--variante", default="controle",
                    help="thesis variant (agente.VARIANTES), default controle")
+    p.add_argument("--snapshot", default="",
+                   help="re-run on recorded closes (gate P0.1), no fetch")
+    p.add_argument("--gravar-snapshot", default="",
+                   help="record the fetched closes to this JSON path")
     p.set_defaults(func=_cmd_backtest)
 
     p = sub.add_parser("dex", help="searches DEX pairs via DexScreener")

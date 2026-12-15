@@ -7,6 +7,21 @@
 > cycle, `state/autoavaliacao.md` is regenerated with the current
 > numbers; this file holds the thesis.
 
+## Update 2026-12-15 — headline numbers re-run on recorded data (gate P0.1)
+
+The old +3.92% / 14-trades number below predates the unified engine
+and is **unverified/superseded**. Re-run with the live cycle function
+on recorded Binance closes
+(`data/recorded/binance-20coins-121d-2026-12-15.json`, 20 coins,
+31 warm-up + 90 days, one offline command — see `PORTAO.md` P0.1):
+controle-v2 **+5.82%**, 118 trades, max drawdown 7.88%, fees
+US$ 71.70; buy-and-hold −28.77%; weekly DCA −32.29%; walk-forward
+train +6.74% / test −0.75%. Honest reading: a crash window where
+holding cash/shorts beats the rulers by construction, and the
+out-of-sample slice is negative. This proves the measurement is
+reproducible; it does not prove the thesis. P1 still needs 30+ live
+days, 30+ closed trades and two disjoint regimes.
+
 ## The thesis, in one sentence
 
 Coins in an uptrend, with positive momentum, relevant volume, and

@@ -34,12 +34,24 @@ decide which idea survives.
 
 ## The honest numbers so far
 
-An earlier thesis version backtested **+3.92% over 90 days on only 14
-trades, in a crash window** (see `RELATORIO_TESE.md`) — **unverified**:
-that number predates the unified backtest engine (2026-12-15, gate
-P0.1 in `PORTAO.md`), which now runs the exact live cycle function,
-and the frozen thesis variants. It is a thin result either way, not
-validation. The 24/7 agent and the parallel sleeves exist precisely
+Re-run 2026-12-15 on recorded data with the unified engine (the exact
+live cycle function, gate P0.1 in `PORTAO.md`): **controle-v2 +5.82%
+over 90 days** (118 trades, max drawdown 7.88%, fees US$ 71.70), vs
+buy-and-hold **−28.77%** and weekly DCA **−32.29%** over the same
+period — a crash window, so beating the rulers mostly means holding
+cash/shorts while the market fell, not proof of skill. Walk-forward:
+train +6.74%, test **−0.75%**. Reproduce it exactly, offline, from a
+clean checkout:
+
+```bash
+PYTHONPATH=src python3 -m simulador.main backtest \
+  --snapshot data/recorded/binance-20coins-121d-2026-12-15.json --walk-forward
+```
+
+(121 recorded Binance daily closes × 20 coins: 31 days of scoring
+warm-up + the 90-day period.) The older **+3.92% / 14 trades** number
+in `RELATORIO_TESE.md` predates this engine and stays **unverified** —
+superseded, not validation either way. The 24/7 agent and the parallel sleeves exist precisely
 to test the thesis live, on paper, before anyone trusts it. Real
 money is gated by the pre-registered P0 → P1 → P2 gate in
 `PORTAO.md` (reliable measurement, ≥ 30 live days and ≥ 30 closed
