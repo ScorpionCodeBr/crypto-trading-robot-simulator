@@ -631,6 +631,44 @@ exposure when the regime turns, not only pausing new exposure.
   it is not P1.2 evidence, does not move the P1 sample clock, and
   authorises no live change by itself.
 
+- **Evaluation run, 2026-12-15 — candidate QUALIFIED for a live
+  comparison request (not adopted, not live).** Run exactly as
+  registered (pre-registration commit `e807bf8` published before
+  the first candidate backtest; same engine/fees, walk-forward,
+  rulers). Net return / max drawdown / trades / fees / Sharpe /
+  walk-forward train→test, vs buy-and-hold and DCA:
+  P0.1 window **+14.02%** / 5.83% / 108 / US$ 131.79 / 2.59 /
+  +13.96%→+0.06% (BH −28.77%, DCA −32.29%); period 2 **−7.60%** /
+  8.22% / 130 / US$ 154.98 / −2.74 / −0.32%→−7.32% (BH −16.57%,
+  DCA −7.81%); 2025-12-17..2026-04-16 **−6.73%** / 8.53% / 161 /
+  US$ 192.09 / −1.52 / −6.82%→−0.42% (BH −24.04%, DCA −2.28%);
+  2025-08-18..2025-12-16 **−13.91%** / 14.66% / 92 / US$ 108.39 /
+  −3.47 / −4.27%→−5.04% (BH −37.32%, DCA −24.69%); rally block
+  2025-04-19..2025-08-17 **+10.25%** / 13.01% / 213 / US$ 257.12 /
+  1.51 / −5.28%→+15.62% (BH +19.59%, DCA +22.80%). Against the
+  registered criteria: (a) positive in 2 of 5 periods — met;
+  (b) drawdown < 20% in every period — met (worst 14.66%, where
+  the entry-only regime candidate reached 26.37%); (c) rally block
+  beats controle-v2's +5.34% — met (+10.25%, also above the sizing
+  candidate's +6.85% and the entry-only regime candidate's
+  +5.67%). The exit-side hypothesis is therefore supported as
+  registered: cutting exposure when the median regime turns
+  contained every falling block's drawdown without giving back
+  the rally capture. Honest limits stay: this is the fourth
+  in-sample comparison against the same five snapshots, three of
+  five periods are still net negative, the rally capture still
+  trails both rulers by a wide margin, and the regime exit churns
+  (213 trades, US$ 257.12 fees in the rally block — whipsaw is the
+  price of the fast exit). Passing qualifies the candidate only
+  to *request* the live sleeve comparison the swap rule requires
+  (≥ 14 days, ≥ 30 closed trades of the current thesis, > 2 p.p.
+  ahead with the current thesis negative, before any swap could
+  even be considered); adding it as a live sleeve is the owner's
+  decision, requested with this record — until then it stays
+  backtest-only, not in `SLEEVES`. It is not P1.2 evidence, does
+  not move the P1 sample clock, and authorises no live change or
+  real money by itself. P1 remains open on the live sample.
+
 ## P2 — Mandatory testnet (only after P1)
 
 Testnet does not depend on any paper-trading result. It exists to test
