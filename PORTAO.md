@@ -768,3 +768,26 @@ Revisit only if a future rule introduces absolute-dollar effects
 (e.g. fixed per-order fees, minimum lots, or a daily loss limit in
 dollars rehearsed for the real robot). Fictitious money only, as
 always, until the project is finished.
+
+## P0.3 funding measurement: OKX fallback added (2026-12-16)
+
+Probe evidence (2026-12-16 ~17:07 -03, from the owner's machine):
+Binance futures `/fapi/v1/premiumIndex` answers HTTP 451
+(region-blocked, as on the cloud runner); Bybit 403 (country block);
+Hyperliquid timed out. OKX public `/api/v5/public/funding-rate`
+answered 200 for all four shortable coins (BTC +0.0089%/8h,
+ETH -0.0019%/8h, BNB +0.0071%/8h, SOL +0.0094%/8h), same 8h period
+and sign convention (positive: long pays short). Independent
+cross-check the same hour: Gate.io BTC indicative +0.0088%/8h,
+MEXC BTC +0.0082%/8h — OKX is in line with other venues.
+
+Implemented: `buscar_funding_rates_com_fonte` tries Binance first,
+falls back to OKX per coin, and every funding history row names its
+source; OKX rows are labelled a proxy for the Binance rate the
+future robot would pay, never the Binance rate itself. This starts
+the P0.3 measurement only if the cloud cycles actually record a rate
+every cycle — the >= 7 consecutive verified days are counted from
+that record, not from this commit. Until then
+`funding_verificado` stays False and **new shorts remain
+suspended**; open shorts now accrue the measured proxy funding
+instead of an unmeasured zero. Fictitious money only, as always.

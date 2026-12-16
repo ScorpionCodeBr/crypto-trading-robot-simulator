@@ -245,7 +245,8 @@ SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
 
 
 def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
-                    horas: float = 1.0) -> list[dict]:
+                    horas: float = 1.0,
+                    fontes: dict | None = None) -> list[dict]:
     """Applies funding to the open shorts this cycle.
 
     Funding is Binance futures' periodic fee, charged every
@@ -273,11 +274,15 @@ def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
         carteira.funding_acumulado_usd = round(
             carteira.funding_acumulado_usd + funding, 4)
         sentido = "received" if funding >= 0 else "paid"
+        fonte = (fontes or {}).get(moeda, "binance")
+        rotulo_fonte = ("source: binance" if fonte == "binance" else
+                        f"source: {fonte} (proxy for the Binance rate, "
+                        "gate P0.3 measurement; new shorts still suspended)")
         decisoes.append({
             "quando": "", "moeda": moeda, "acao": "funding",
             "preco": preco, "score": 0.0,
             "motivo": (f"short funding {sentido}: rate {rate:.4%} per 8h, "
-                       f"US$ {funding:+.4f} over {horas}h"),
+                       f"US$ {funding:+.4f} over {horas}h; {rotulo_fonte}"),
             "taxas_usd": 0.0, "valor_usd": funding})
     return decisoes
 
@@ -507,6 +512,7 @@ def _ciclo_regua(series: list[SeriePrecos], carteira: Carteira, config: Config,
 def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 agora: str | None = None,
                 funding_rates: dict | None = None,
+                funding_fontes: dict | None = None,
                 variante: str = "controle",
                 ciclo: int = 0,
                 governador: dict | None = None) -> list[dict]:
@@ -576,7 +582,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                          "taxas_usd": _stop["taxa_usd"],
                          "valor_usd": _stop["valor_usd"]})
     if funding_rates:
-        for _d in aplicar_funding(carteira, precos, funding_rates):
+        for _d in aplicar_funding(carteira, precos, funding_rates,
+                                  fontes=funding_fontes):
             _d["quando"] = agora
             decisoes.append(_d)
 

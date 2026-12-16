@@ -103,3 +103,40 @@ def test_buscar_funding_rates_falha_devolve_vazio():
     with patch("requests.get", side_effect=Exception("blocked")):
         rates = buscar_funding_rates(["bitcoin", "ethereum"])
     assert rates == {}
+
+
+def test_funding_fallback_okx_quando_binance_bloqueada():
+    # Fixture shaped like the real OKX payload probed 2026-12-16
+    # (BTC +0.0089%/8h); Binance answers 451 (region-blocked).
+    from simulador.data import buscar_funding_rates_com_fonte
+
+    def _get(url, params=None, timeout=None):
+        if "binance.com" in url:
+            return _Resp(451, {"code": 0, "msg": "restricted location"})
+        assert "okx.com" in url and params["instId"] == "BTC-USDT-SWAP"
+        return _Resp(200, {"code": "0", "data": [
+            {"instId": "BTC-USDT-SWAP", "fundingRate": "0.0000888841863933"}]})
+
+    with patch("requests.get", side_effect=_get):
+        rates, fontes = buscar_funding_rates_com_fonte(["bitcoin"])
+    assert rates == {"bitcoin": 0.0000888841863933}
+    assert fontes == {"bitcoin": "okx"}
+
+
+def test_funding_sem_fonte_nenhuma_devolve_vazio():
+    from simulador.data import buscar_funding_rates_com_fonte
+    with patch("requests.get", side_effect=Exception("blocked")):
+        rates, fontes = buscar_funding_rates_com_fonte(["bitcoin", "solana"])
+    assert rates == {} and fontes == {}
+
+
+def test_funding_okx_rotulado_proxy_e_short_segue_suspenso():
+    # The history row must name the proxy source, and measuring funding
+    # must NOT reopen new shorts: funding_verificado stays False.
+    carteira = _carteira_com_short()
+    decisoes = aplicar_funding(carteira, {"bitcoin": 40000.0},
+                               {"bitcoin": 0.0000888841863933},
+                               fontes={"bitcoin": "okx"})
+    assert "source: okx (proxy" in decisoes[0]["motivo"]
+    assert "new shorts still suspended" in decisoes[0]["motivo"]
+    assert Config().funding_verificado is False

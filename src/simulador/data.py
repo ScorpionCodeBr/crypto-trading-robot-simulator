@@ -192,44 +192,85 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
     return series
 
 
-def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
-    """Fetches the current funding rate (per 8h period) of Binance futures.
+# OKX perpetual-swap ids for the shortable coins (funding fallback).
+SIMBOLOS_OKX = {
+    "bitcoin": "BTC-USDT-SWAP",
+    "ethereum": "ETH-USDT-SWAP",
+    "binancecoin": "BNB-USDT-SWAP",
+    "solana": "SOL-USDT-SWAP",
+}
 
-    Source: public endpoint /fapi/v1/premiumIndex (no login, no key),
-    which returns `lastFundingRate` — the rate of the last 8h period.
+
+def buscar_funding_rates_com_fonte(
+        moedas: list[str]) -> tuple[dict[str, float], dict[str, str]]:
+    """Fetches the current funding rate (per 8h period) for each coin.
+
+    Primary source: Binance futures public endpoint
+    /fapi/v1/premiumIndex (no login, no key), `lastFundingRate`.
     Positive rate: whoever is long pays whoever is short
     — that is, the short RECEIVES. Negative rate: the short PAYS.
 
-    Real limitation: Binance blocks this endpoint by region. If the
-    server where the agent runs cannot reach Binance
-    (as happens on this machine), it returns {} and the cycle records
-    "Funding not calculated" in the history — it never invents a rate and
-    never fails the cycle because of it.
+    Real limitation: Binance blocks that endpoint by region (HTTP 451
+    from the cloud runner and from the owner's machine, verified
+    2026-12-16), so funding was never measured. Fallback (gate P0.3
+    measurement, 2026-12-16): OKX public /api/v5/public/funding-rate,
+    same 8h period and same sign convention, reachable for all four
+    shortable coins when probed, and cross-checked the same day
+    against Gate.io/MEXC (BTC +0.0089%/8h OKX vs +0.0088% Gate,
+    +0.0082% MEXC). The OKX rate is a PROXY for the Binance rate the
+    future robot would pay — labelled as such in every history row —
+    never presented as the Binance rate itself. New shorts stay
+    suspended (`config.funding_verificado = False`) until a source
+    is verified applied every cycle for >= 7 consecutive days.
+
+    Returns (rates, fontes): fontes[coin] is "binance" or "okx".
+    A coin no source answers for is absent from both — the cycle
+    records "Funding not calculated" for it; a rate is never invented
+    and the fetch never fails the cycle.
     """
     import requests
 
     hosts = ["fapi.binance.com", "api1.binance.com", "api2.binance.com",
              "api3.binance.com"]
     rates: dict[str, float] = {}
+    fontes: dict[str, str] = {}
     for moeda in moedas:
         simbolo = SIMBOLOS_BINANCE.get(moeda)
-        if not simbolo:
-            continue
-        for host in hosts:
+        if simbolo:
+            for host in hosts:
+                try:
+                    resp = requests.get(
+                        f"https://{host}/fapi/v1/premiumIndex",
+                        params={"symbol": simbolo}, timeout=10)
+                    if resp.status_code != 200:
+                        continue
+                    dados = resp.json()
+                    if "lastFundingRate" in dados:
+                        rates[moeda] = float(dados["lastFundingRate"])
+                        fontes[moeda] = "binance"
+                        break
+                except Exception:
+                    continue
+        if moeda not in rates and moeda in SIMBOLOS_OKX:
             try:
                 resp = requests.get(
-                    f"https://{host}/fapi/v1/premiumIndex",
-                    params={"symbol": simbolo}, timeout=10)
-                if resp.status_code != 200:
-                    continue
-                dados = resp.json()
-                if "lastFundingRate" in dados:
-                    rates[moeda] = float(dados["lastFundingRate"])
-                    break
+                    "https://www.okx.com/api/v5/public/funding-rate",
+                    params={"instId": SIMBOLOS_OKX[moeda]}, timeout=10)
+                if resp.status_code == 200:
+                    dados = resp.json().get("data") or []
+                    if dados and "fundingRate" in dados[0]:
+                        rates[moeda] = float(dados[0]["fundingRate"])
+                        fontes[moeda] = "okx"
             except Exception:
-                continue
+                pass
         if moeda not in rates:
             print(f"Warning: funding rate for {moeda} unavailable this cycle.")
+    return rates, fontes
+
+
+def buscar_funding_rates(moedas: list[str]) -> dict[str, float]:
+    """Rates only; see buscar_funding_rates_com_fonte for the sources."""
+    rates, _fontes = buscar_funding_rates_com_fonte(moedas)
     return rates
 
 

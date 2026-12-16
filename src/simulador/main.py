@@ -229,7 +229,8 @@ def _cmd_portao_p1(args) -> None:
 
 
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
-                    variante: str, funding_rates: dict, agora: str) -> dict:
+                    variante: str, funding_rates: dict, agora: str,
+                    funding_fontes: dict | None = None) -> dict:
     """Runs one cycle of ONE thesis (controle or sleeve) and persists its state.
 
     Each thesis has its own virtual wallet and its own
@@ -257,6 +258,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         carteira.valor_total(_precos_antes),
         _dt.fromisoformat(agora), config)
     decisoes = rodar_ciclo(series, carteira, config, funding_rates=funding_rates,
+                           funding_fontes=funding_fontes,
                            variante=variante, agora=agora, ciclo=ciclo_atual,
                            governador=governador)
     _fontes = {s.moeda: s.fonte for s in series}
@@ -269,7 +271,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         for _m in shorts_abertos:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",
                              "preco": 0.0, "score": 0.0,
-                             "motivo": "Funding not calculated this cycle (Binance futures API unavailable); nothing charged",
+                             "motivo": "Funding not calculated this cycle (Binance futures API and OKX fallback unavailable); nothing charged",
                              "taxas_usd": 0.0, "valor_usd": 0.0,
                              "fonte_preco": _fontes.get(_m, "sem_serie")})
     for d in decisoes:
@@ -345,16 +347,21 @@ def _cmd_ciclo(args) -> None:
     # If Binance does not respond, nothing is charged and the cycle records
     # "Funding not calculated" in the history, instead of inventing a rate.
     # The fetch is done once and shared between controle and the sleeves.
-    from simulador.data import buscar_funding_rates as _buscar_funding
-    funding_rates = _buscar_funding(list(config.short_moedas))
+    from simulador.data import buscar_funding_rates_com_fonte as _buscar_funding
+    funding_rates, funding_fontes = _buscar_funding(list(config.short_moedas))
+    if funding_rates:
+        print(f"Funding rates this cycle: {funding_rates} "
+              f"(sources: {funding_fontes})")
     # Controle thesis: the usual files (state/estado.json etc.).
     _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
-                    _Path("state/evolucao.csv"), "controle", funding_rates, agora)
+                    _Path("state/evolucao.csv"), "controle", funding_rates, agora,
+                    funding_fontes)
     # Sleeves: parallel theses, each in its own files.
     for nome in SLEEVES:
         base = _Path("state/sleeves") / nome
         _rodar_uma_tese(series, config, base / "estado.json", base / "historico.csv",
-                        base / "evolucao.csv", nome, funding_rates, agora)
+                        base / "evolucao.csv", nome, funding_rates, agora,
+                        funding_fontes)
     # Self-assessment: the agent writes a report to itself,
     # with the thesis's wins and mistakes so far. It goes to state/, which the
     # workflow commits back to the repository.
