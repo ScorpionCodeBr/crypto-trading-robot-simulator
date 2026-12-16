@@ -449,6 +449,37 @@ what the drawdown criterion below is there to catch.
   evidence, does not move the P1 sample clock, and authorises no
   live change by itself.
 
+- **Evaluation run, 2026-12-15 — candidate DISCARDED.** Run exactly
+  as registered (pre-registration commit `f6734b7` published before
+  the first candidate backtest; same engine/fees, walk-forward,
+  rulers). Net return / max drawdown / trades / fees / Sharpe /
+  walk-forward train→test, vs buy-and-hold and DCA:
+  P0.1 window **+7.99%** / 12.18% / 86 / US$ 104.46 / 1.41 /
+  +9.84%→−1.49% (BH −28.77%, DCA −32.29%); period 2 **−2.53%** /
+  7.77% / 94 / US$ 112.40 / −0.52 / +1.36%→−2.31% (BH −16.57%,
+  DCA −7.81%); 2025-12-17..2026-04-16 **−10.20%** / 16.04% / 94 /
+  US$ 110.86 / −1.81 / −12.06%→+0.64% (BH −24.04%, DCA −2.28%);
+  2025-08-18..2025-12-16 **−21.82%** / 21.99% / 90 / US$ 104.87 /
+  −4.01 / −10.95%→−8.36% (BH −37.32%, DCA −24.69%); rally block
+  2025-04-19..2025-08-17 **+6.85%** / 12.71% / 131 / US$ 158.08 /
+  0.99 / −4.81%→+10.51% (BH +19.59%, DCA +22.80%). Against the
+  registered criteria: (a) positive in 2 of 5 periods — met;
+  (b) drawdown < 20% in every period — **failed** (21.99% in
+  2025-08-18..2025-12-16); (c) rally block beats controle-v2's
+  +5.34% — met (+6.85%). The sizing hypothesis is therefore only
+  half right as registered: doubling the slice did capture more of
+  the rally (+5.34%→+6.85%, drawdown 14.05%→12.71%) and more of
+  the P0.1 window (+5.82%→+7.99%), but the same concentration
+  deepened the worst falling block past the 20% drawdown line, so
+  the candidate is discarded, not retuned; its frozen parameters
+  stay in `VARIANTES` only as the record of what was tested, still
+  never live. What the next candidate must explain is sharper
+  still: exposure helps exactly where the thesis already works and
+  hurts where it does not, so the missing piece is discriminating
+  the two — entry timing/regime discrimination, not exit width
+  (first candidate) and not unconditional size (this one). P1
+  remains open on the live sample; nothing here is gate progress.
+
 ## P2 — Mandatory testnet (only after P1)
 
 Testnet does not depend on any paper-trading result. It exists to test
