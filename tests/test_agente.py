@@ -109,3 +109,37 @@ def test_candidato_regime_compra_com_mercado_subindo_e_pausa_com_mercado_caindo(
                             variante="controle_regime_candidato")
     assert decisoes2[0]["acao"] == "compra"
     assert decisoes2[0]["valor_usd"] == 800.0
+
+
+def test_candidato_saida_regime_vende_long_quando_mercado_vira():
+    # Pre-registered candidate (PORTAO.md): identical to the regime
+    # candidate, except open longs are sold when the median 7-day
+    # momentum falls below 0%, whatever the coin's own score. The
+    # held coin is still rising on its own; two falling coins pull
+    # the median negative, so the long is cut. Alone (median = its
+    # own positive momentum) the same long is held.
+    from simulador.data import SeriePrecos
+    forte = [100.0 + i * 2.0 for i in range(40)]
+    fraca = [200.0 - i * 2.0 for i in range(40)]
+    carteira = Carteira(Config())
+    carteira.posicoes["bitcoin"] = {"qtd": 4.0, "preco_medio": 170.0}
+    carteira.caixa_usd = 9_200.0
+    series = [SeriePrecos(moeda="bitcoin", precos=forte),
+              SeriePrecos(moeda="ethereum", precos=fraca),
+              SeriePrecos(moeda="solana", precos=fraca)]
+    decisoes = rodar_ciclo(series, carteira, Config(),
+                           agora="2026-12-15T00:00:00Z",
+                           variante="controle_saida_regime_candidato")
+    btc = [d for d in decisoes if d["moeda"] == "bitcoin"][0]
+    assert btc["acao"] == "venda"
+    assert "regime exit" in btc["motivo"]
+    assert "bitcoin" not in carteira.posicoes
+    carteira2 = Carteira(Config())
+    carteira2.posicoes["bitcoin"] = {"qtd": 4.0, "preco_medio": 170.0}
+    carteira2.caixa_usd = 9_200.0
+    decisoes2 = rodar_ciclo([SeriePrecos(moeda="bitcoin", precos=forte)],
+                            carteira2, Config(),
+                            agora="2026-12-15T00:00:00Z",
+                            variante="controle_saida_regime_candidato")
+    assert decisoes2[0]["acao"] != "venda"
+    assert "bitcoin" in carteira2.posicoes

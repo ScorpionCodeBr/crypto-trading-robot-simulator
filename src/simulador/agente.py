@@ -92,6 +92,12 @@ from .scoring import pontuar
 #   20% stablecoin reserve floor still caps total exposure at 80%
 #   whatever the slice; a larger slice only concentrates the same
 #   envelope in fewer qualifying coins.
+# - "regime_momentum_mediano_minimo_pct": new buys only while the
+#   median 7-day momentum across scored coins is at/above this
+#   (default: None = no regime gate).
+# - "regime_saida_momentum_mediano_pct": open longs are sold when
+#   the median 7-day momentum falls below this (default: None =
+#   no regime exit; an unmeasured median never forces a sale).
 VARIANTES = {
     # Trend follower, long only: buys with score >= 60 (and 7d momentum
     # >= +2%, the agent's minimum expected gain), sells below 55, takes
@@ -197,6 +203,29 @@ VARIANTES = {
                                   "permitir_short": False,
                                   "max_por_moeda_pct": 0.08,
                                   "regime_momentum_mediano_minimo_pct": 0.0},
+    # CANDIDATE ONLY — not in SLEEVES, never runs live, not adopted.
+    # Pre-registered 2026-12-15 in PORTAO.md ("Candidate
+    # controle_saida_regime_candidato") BEFORE any backtest of it
+    # was run, after controle_regime_candidato was discarded:
+    # identical to that candidate (8% per-coin slice, buy >= 60,
+    # sell < 55, take-profit +10%, long only, new buys only while
+    # the median 7-day momentum is >= 0%) except the regime also
+    # drives the EXIT — when the median 7-day momentum falls below
+    # 0%, every open long is sold that cycle whatever its own
+    # score. It tests the exit/risk side: pausing entries did not
+    # contain the deep falling block's drawdown (26.37%) because
+    # positions already open rode the fall; cutting exposure when
+    # the regime turns is the missing half. One candidate, no
+    # parameter grid; if it fails the registered criteria it is
+    # discarded, not retuned.
+    "controle_saida_regime_candidato": {
+        "versao": "controle_saida_regime_candidato-v1",
+        "score_compra": 60.0, "score_venda": 55.0,
+        "inverter": False, "take_profit_pct": 0.10,
+        "permitir_short": False,
+        "max_por_moeda_pct": 0.08,
+        "regime_momentum_mediano_minimo_pct": 0.0,
+        "regime_saida_momentum_mediano_pct": 0.0},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
@@ -514,13 +543,14 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     max_por_moeda_pct = params.get("max_por_moeda_pct",
                                    config.max_por_moeda_pct)
     regime_min = params.get("regime_momentum_mediano_minimo_pct")
+    regime_saida = params.get("regime_saida_momentum_mediano_pct")
     # Market-regime gate (candidate controle_regime_candidato): the
     # median 7-day momentum across every scored monitored coin this
     # cycle. Computed once, before any decision, from the same
     # scores the buy rules use; None when nothing could be scored
     # (the gate then fails closed — no new buys).
     regime_mediano = None
-    if regime_min is not None:
+    if regime_min is not None or regime_saida is not None:
         momentums = sorted(
             sc["momentum_7d_pct"] for sc in (pontuar(s) for s in series)
             if sc["score"] != 0.0 and "momentum_7d_pct" in sc)
@@ -602,13 +632,28 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             continue
 
         vende_long = score["score"] < sc_venda if not inverter else score["score"] >= sc_venda
-        if moeda in carteira.posicoes and vende_long:
+        # Regime exit (candidate controle_saida_regime_candidato):
+        # when the broad market's median 7-day momentum falls below
+        # the variant's floor, open longs are sold whatever their
+        # own score — exposure is cut when the regime turns, not
+        # only new entries paused. An unmeasured median (no scored
+        # coin) never forces a sale: no evidence, no exit.
+        saida_regime = (regime_saida is not None
+                        and regime_mediano is not None
+                        and regime_mediano < regime_saida
+                        and moeda in carteira.posicoes
+                        and carteira.posicoes[moeda]["qtd"] > 0)
+        if moeda in carteira.posicoes and (vende_long or saida_regime):
             pos = carteira.posicoes[moeda]
             taxa_saida = custo_total_trade(pos["qtd"] * preco, config=config)
             valor = round(pos["qtd"] * preco - taxa_saida, 2)
             carteira.caixa_usd += max(valor, 0.0)
             del carteira.posicoes[moeda]
-            motivo_venda = (f"score fell to {score['score']} (< {sc_venda})" if not inverter
+            motivo_venda = (f"regime exit: median 7-day momentum "
+                            f"{regime_mediano:.1f}% below {regime_saida:.1f}% "
+                            f"— broad market falling, exposure cut"
+                            if saida_regime and not vende_long else
+                            f"score fell to {score['score']} (< {sc_venda})" if not inverter
                             else f"score rose to {score['score']} (>= {sc_venda}, reversal)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "venda",
                              "preco": preco, "score": score["score"],
