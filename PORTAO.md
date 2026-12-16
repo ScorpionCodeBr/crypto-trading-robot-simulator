@@ -671,8 +671,8 @@ exposure when the regime turns, not only pausing new exposure.
 
 ## Live comparison: controle_saida_regime_candidato — registered 2026-12-15
 
-Decision, approved by the owner's delegation on 2026-12-15 ("make
-the best technical choice"): **yes** — the qualified candidate
+Decision, expressly approved by the owner on 2026-12-15
+(23:20 America/Sao_Paulo): **yes** — the qualified candidate
 enters as a live **paper comparison sleeve**, in parallel, in its
 own fictional US$ 10,000 wallet, **without replacing the current
 thesis** and with no real money. This is parallel selection with
@@ -685,6 +685,11 @@ Criteria registered here **before its first live cycle**:
   **≥ 30 live days and ≥ 30 closed trades** of the candidate
   sleeve, counted from its first live cycle. Before that floor,
   no success or failure is declared, whatever the interim numbers.
+  The live-comparison clock starts when the first live cycle
+  commits the sleeve's state under
+  `state/sleeves/controle_saida_regime_candidato/`; in no case is
+  a thesis swap considered before **≥ 14 live days** and the
+  registered gate criteria above.
 - **Success (all required):** over that same live window, net of
   all fees and slippage, the candidate (a) beats the buy-and-hold
   ruler, (b) beats the DCA ruler, and (c) beats the current

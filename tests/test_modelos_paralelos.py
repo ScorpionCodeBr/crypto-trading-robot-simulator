@@ -28,6 +28,23 @@ def test_dez_modelos_em_paralelo():
     assert "controle_posicao_candidato" not in SLEEVES
     assert "controle_regime_candidato" not in SLEEVES
     assert "controle_saida_regime_candidato" in SLEEVES
+    # Existing sleeves keep their order/rules; the candidate is only
+    # appended, so no existing wallet or thesis changes.
+    assert SLEEVES[:9] == ["take_profit", "reversao", "entrada_antecipada",
+                           "so_long", "buy_and_hold", "dca", "tese_antiga",
+                           "score_baixo", "momentum_forte"]
+    assert SLEEVES[9] == "controle_saida_regime_candidato"
+
+
+def test_candidata_comeca_com_carteira_nova_de_10k():
+    # Fresh virtual wallet: US$ 10,000 in stablecoin, no positions,
+    # long-only (no shorts while funding is unverified, gate P0.3).
+    carteira = Carteira(Config())
+    assert carteira.caixa_usd == 10_000.0
+    assert carteira.posicoes == {}
+    cand = VARIANTES["controle_saida_regime_candidato"]
+    assert cand["permitir_short"] is False
+    assert cand["max_por_moeda_pct"] == 0.08
 
 
 def test_buy_and_hold_compra_tudo_e_nunca_vende():

@@ -56,9 +56,9 @@ def test_variantes_definidas():
     assert cand3["permitir_short"] is False
     assert cand3["max_por_moeda_pct"] == 0.08
     assert cand3["regime_momentum_mediano_minimo_pct"] == 0.0
-    # Candidate only (never a live sleeve): identical to the regime
-    # candidate except open longs are also sold when the median
-    # 7-day momentum falls below 0% (regime exit).
+    # Live comparison sleeve since 2026-12-15 (owner-approved):
+    # identical to the regime candidate except open longs are also
+    # sold when the median 7-day momentum falls below 0% (regime exit).
     cand4 = VARIANTES["controle_saida_regime_candidato"]
     assert cand4["score_compra"] == 60.0
     assert cand4["score_venda"] == 55.0
