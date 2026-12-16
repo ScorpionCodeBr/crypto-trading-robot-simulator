@@ -34,3 +34,23 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 - If the return is negative and the sales are by stop, hypothesis H2 (momentum predicts gains) may be failing in this market.
 - If I have been idle for many cycles, the buy score cutoff may be too high — or the market is weak and staying in USDC is the right call.
 - The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
+
+## Deep 5-day analysis — 16/12/2026
+
+Window 11/12 06:02 UTC -> 16/12 06:42 UTC: controle
+US$ 9,976.55 -> US$ 10,095.95 (+1.20%, +US$ 119.40), beating
+buy-and-hold (-2.68%, 80% in the 6 coins monitored at the window
+start) and DCA (-2.83% daily in 5 slices; -0.08% under the live
+weekly-ruler definition) reconstructed from `state/historico.csv`
+prices, and beating the live ruler sleeves since 13/12
+(buy-and-hold -3.36%, DCA -0.34%, controle +1.87%). Honest
+attribution: zero scores >= 75 in the window (max 67.6), so the
+original score >= 75 long leg is still untested; the gain came
+mostly from legacy shorts opened 06/12 (BTC take-profit +US$ 81.26
+realized; ETH/SOL/BNB shorts +US$ 87.79 unrealized, funding
+provisional per gate P0.3) plus small LTC/TRX long gains. No
+irreversible loss: 3-day max drawdown -0.54%, capital 100.96% of
+initial, last three daily closes positive. Full analysis in
+RELATORIO_TESE.md (Deep 5-day analysis — 16/12/2026). Note: this
+file is regenerated every cycle; the durable record is
+RELATORIO_TESE.md.

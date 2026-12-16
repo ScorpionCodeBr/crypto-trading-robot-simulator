@@ -630,3 +630,54 @@ expects to improve: finally test the long leg, without repeating the
 short into a rising market. The swap decision, when the evidence in
 item 1 exists, belongs to the owner, with backtest + walk-forward
 presented first.
+
+## Deep 5-day analysis — 16/12/2026
+
+Window: 11/12 06:02 UTC to 16/12 06:42 UTC (last recorded cycle),
+controle US$ 9,976.55 -> US$ 10,095.95 (**+1.20%, +US$ 119.40** in
+5 days; +0.96% since the US$ 10,000 start, fees paid US$ 37.52,
+~US$ 3.52 more to close everything, US$ 10,092.43 net if closed).
+This reverses the 11/12 and 13/12 verdicts, in a falling market
+(BTC -4.69%, ETH -3.55%, SOL -3.84% over the window, from
+`state/historico.csv` prices).
+
+Same-period rulers, reconstructed from the history's own prices
+(6 coins monitored at the window start, spot entry fee 0.15%):
+buy-and-hold 80% invested / 20% USDC **-2.68%** (US$ 9,731.79);
+daily DCA in 5 slices up to 80% **-2.83%** (US$ 9,716.89); the live
+weekly-DCA ruler definition (0.4% per coin, one slice in 5 days)
+**-0.08%** (US$ 9,991.95, mostly cash by construction); idle USDC
+0.00%. Controle beat every ruler this window, by 3.88pp over
+buy-and-hold. On the shorter common live window since the ruler
+sleeves started (13/12 04:33 -> 16/12 06:42 UTC): controle +1.87%,
+buy-and-hold sleeve -3.36%, DCA sleeve -0.34%.
+
+Attribution — why this is NOT proof of the original thesis: zero
+scores >= 75 occurred in the window (maximum 67.6), so the
+score >= 75 long leg remains untested live. The 3 buys were at
+score 60.1-60.9 under the current controle-v2 cutoff (>= 60):
+LTC +US$ 20.43 and TRX +US$ 8.57 unrealized, XLM closed at a small
+loss when its score fell below 55. Most of the gain came from the
+legacy shorts opened on 06/12, before the window: BTC short
+take-profit realized +US$ 81.26 on 15/12, and the still-open
+ETH/SOL/BNB shorts mark +US$ 87.79 unrealized. Short P&L in this
+result is provisional — funding term unknown (gate P0.3,
+`PORTAO.md`): funding was never measured or applied, and new
+shorts stay suspended until a funding source is verified. In
+short: cash reserve plus legacy shorts won a falling week; the
+trend+momentum long thesis at >= 75 still has no live evidence,
+and at >= 60 it has 2 open winners and 1 closed loser.
+
+Local backtest re-run on the recorded snapshot
+(`data/recorded/binance-20coins-121d-2026-12-15.json`, same live
+engine, 90 days): controle-v2 +5.82% vs buy-and-hold -28.77% vs
+weekly DCA -32.29% — a crash window where holding cash beats the
+rulers by construction; the rally regime recorded on 15/12 still
+shows the long leg capturing only about a quarter of the ruler
+(+5.34% vs +19.59% / +22.80%). Gate P1.2 (two disjoint regimes)
+remains unmet; no thesis swap is proposed on 5 days of evidence.
+
+No irreversible loss: max drawdown in the last 3 days -0.54%
+(-1.52% over 5 days), capital at 100.96% of initial, and the last
+three daily closes were positive. No stop-the-buys / return-to-USDC
+proposal is triggered.
