@@ -59,3 +59,23 @@ def test_reserva_stablecoin_nunca_abaixo_de_20_por_cento():
     assert carteira.caixa_usd >= total * 0.20 - 1.0  # rounding margin
     assert carteira.caixa_usd < total * 0.50  # invested more than 50%: the cash rotates
     assert Config().stablecoin == "usdc"
+
+
+def test_candidato_posicao_compra_fatia_de_8_por_cento():
+    # Pre-registered candidate (PORTAO.md): same entry as controle-v2
+    # but an 8% per-coin slice (US$ 800) instead of 4% (US$ 400);
+    # controle itself still buys 4% — the override is per-variant.
+    from simulador.data import SeriePrecos
+    precos = [100.0 + i * 2.0 for i in range(40)]
+    series = [SeriePrecos(moeda="bitcoin", precos=precos)]
+    carteira = Carteira(Config())
+    decisoes = rodar_ciclo(series, carteira, Config(),
+                           agora="2026-12-15T00:00:00Z",
+                           variante="controle_posicao_candidato")
+    assert decisoes[0]["acao"] == "compra"
+    assert decisoes[0]["valor_usd"] == 800.0
+    carteira2 = Carteira(Config())
+    decisoes2 = rodar_ciclo(series, carteira2, Config(),
+                            agora="2026-12-15T00:00:00Z",
+                            variante="controle")
+    assert decisoes2[0]["valor_usd"] == 400.0

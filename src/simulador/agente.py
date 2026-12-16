@@ -87,6 +87,11 @@ from .scoring import pontuar
 # - "momentum_minimo_compra_pct": the 7-day momentum must be ABOVE
 #   this to buy (default: None = no filter; the dip-buy thesis uses
 #   it to only buy the dip when the fall is losing strength).
+# - "max_por_moeda_pct": per-coin buy slice as a fraction of the
+#   initial capital (default: config.max_por_moeda_pct, 4%). The
+#   20% stablecoin reserve floor still caps total exposure at 80%
+#   whatever the slice; a larger slice only concentrates the same
+#   envelope in fewer qualifying coins.
 VARIANTES = {
     # Trend follower, long only: buys with score >= 60 (and 7d momentum
     # >= +2%, the agent's minimum expected gain), sells below 55, takes
@@ -154,6 +159,23 @@ VARIANTES = {
                               "score_compra": 60.0, "score_venda": 45.0,
                               "inverter": False, "take_profit_pct": 0.0,
                               "permitir_short": False},
+    # CANDIDATE ONLY — not in SLEEVES, never runs live, not adopted.
+    # Pre-registered 2026-12-15 in PORTAO.md ("Candidate
+    # controle_posicao_candidato") BEFORE any backtest of it was
+    # run, after controle_v3_candidato was discarded: identical to
+    # controle-v2 (buy >= 60, sell < 55, take-profit +10%, long
+    # only, same reserve/fees/momentum filter) except the per-coin
+    # slice is 8% of initial capital instead of 4%, testing
+    # position sizing — with only a few coins qualifying at once,
+    # 4% slices leave most of the 80% envelope in cash while the
+    # buy-and-hold ruler is 80% invested, which is where the rally
+    # gain is missed. One candidate, no parameter grid; if it
+    # fails the registered criteria it is discarded, not retuned.
+    "controle_posicao_candidato": {"versao": "controle_posicao_candidato-v1",
+                                   "score_compra": 60.0, "score_venda": 55.0,
+                                   "inverter": False, "take_profit_pct": 0.10,
+                                   "permitir_short": False,
+                                   "max_por_moeda_pct": 0.08},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
@@ -468,6 +490,8 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     sc_max_short = params.get("score_maximo_short", config.score_maximo_short)
     mom_min_short = params.get("momentum_minimo_short_pct", -5.0)
     mom_min_compra = params.get("momentum_minimo_compra_pct")
+    max_por_moeda_pct = params.get("max_por_moeda_pct",
+                                   config.max_por_moeda_pct)
     precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     decisoes: list[dict] = []
     # Stops first: a stop close is a real trade — record it in the
@@ -494,7 +518,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                              "motivo": "too little data to score (<31 days)",
                              "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
-        valor_trade = config.capital_inicial * config.max_por_moeda_pct
+        valor_trade = config.capital_inicial * max_por_moeda_pct
         custo = custo_total_trade(valor_trade, config=config)
         ganho_esp = ganho_esperado_pct(score)
 

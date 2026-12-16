@@ -13,14 +13,17 @@ def _serie(moeda, precos):
 
 
 def test_dez_modelos_em_paralelo():
-    # 10 live models (controle + 9 sleeves) plus one backtest-only
-    # candidate that must never run live (PORTAO.md, candidate
-    # controle_v3_candidato, pre-registered 2026-12-15).
-    assert len(VARIANTES) == 11
+    # 10 live models (controle + 9 sleeves) plus two backtest-only
+    # candidates that must never run live (PORTAO.md, candidates
+    # controle_v3_candidato — discarded — and
+    # controle_posicao_candidato, pre-registered 2026-12-15).
+    assert len(VARIANTES) == 12
     assert len(SLEEVES) == 9
     assert set(SLEEVES) == set(VARIANTES) - {"controle",
-                                              "controle_v3_candidato"}
+                                              "controle_v3_candidato",
+                                              "controle_posicao_candidato"}
     assert "controle_v3_candidato" not in SLEEVES
+    assert "controle_posicao_candidato" not in SLEEVES
 
 
 def test_buy_and_hold_compra_tudo_e_nunca_vende():
