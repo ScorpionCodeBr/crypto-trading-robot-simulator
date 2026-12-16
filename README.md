@@ -43,11 +43,12 @@ cash while the market fell, not proof of skill. Walk-forward:
 train +6.74%, test **−0.75%**. The controle-v2 variant never shorts
 (`permitir_short=False`), so the +5.82% contains **no short P&L**.
 Live returns of wallets that hold (or held) legacy shorts are
-different: Short P&L in this result is provisional — funding term
-unknown (gate P0.3, `PORTAO.md`): the Binance futures funding endpoint
-is region-blocked from the cloud runner, funding was never measured or
-applied, and new shorts are suspended until a funding source is
-verified. Reproduce it exactly, offline, from a
+different: Short P&L in this result is provisional — funding term only
+partly measured (gate P0.3, `PORTAO.md`): funding was unmeasured
+before 2026-12-16 (the Binance futures endpoint is region-blocked
+from the cloud runner); since then an OKX proxy rate is measured
+and applied, but it is not yet verified (needs >= 7 consecutive
+covered days), and new shorts are suspended until verification. Reproduce it exactly, offline, from a
 clean checkout:
 
 ```bash
@@ -155,13 +156,12 @@ profits in the real market. It only shows that the code runs.
    under a restricted rule (score ≤ 35 and 7-day momentum below
    −10%, +10% stop) when they reopen. They are suspended because
    the Binance futures funding endpoint is region-blocked from the
-   cloud runner: funding was **never measured or applied**, so no
-   new short may open until a funding source is verified (already-
-   open legacy shorts are still managed and closed). Short P&L in this
-   result is provisional — funding term unknown (gate P0.3,
-   `PORTAO.md`): the Binance futures funding endpoint is region-blocked
-   from the cloud runner, funding was never measured or applied, and new
-   shorts are suspended until a funding source is verified.
+   cloud runner; funding was unmeasured before 2026-12-16 and is
+   since measured/applied via an OKX proxy that is not yet verified,
+   so no new short may open until verification (already-open legacy
+   shorts are still managed and closed). Short P&L in this result is
+   provisional — funding term only partly measured (gate P0.3,
+   `PORTAO.md`).
    Fees match the future real robot exactly: long/spot
    taker 0.1% + slippage 0.05%; short/futures taker 0.05% +
    slippage 0.05%; no gas.

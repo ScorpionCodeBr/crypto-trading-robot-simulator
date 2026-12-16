@@ -840,3 +840,20 @@ decision recorded here. First reading on the live record
 (2026-12-16 ~22:05 UTC): streak of 2 covered cycles since 21:00 UTC,
 4 applied OKX-proxy rows, 0 whole days, not eligible; new shorts
 remain suspended. Fictitious money only, thesis and gate untouched.
+
+## P0.3 provisional mark corrected to partly-measured (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16), found by reading
+the live `portao-p1` output against the committed record: the
+canonical provisional short-P&L mark still said funding "was never
+measured or applied", but the cloud cycles have measured and
+applied the OKX proxy rate since 2026-12-16 21:00 UTC (funding
+evidence collector, same day: streak of 3 covered cycles, 6 applied
+OKX-proxy rows, 0 whole days at the 23:02 UTC cycle). The mark in
+`portao.MARCA_PNL_SHORT_PROVISORIO` now reads "provisional —
+funding term only partly measured" — unmeasured before 2026-12-16, OKX proxy
+applied since, not yet verified (needs >= 7 consecutive covered
+days) — and every report surface inherits it from that one text.
+Nothing else changed: `funding_verificado` stays False, new shorts
+remain suspended, thesis and gate rules untouched, fictitious
+money only.

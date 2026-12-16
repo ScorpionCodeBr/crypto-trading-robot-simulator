@@ -26,14 +26,16 @@ The backtest runs the same cycle engine as the live agent.
 
 ## Short — betting on the fall (bitcoin, ethereum, BNB, and solana)
 
-Shorts are currently SUSPENDED for new positions (gate P0.3): the
-futures funding rate has never been measured from the cloud region,
-so short P&L would miss its funding term. Already-open shorts are
-still managed and closed. Short P&L in this result is provisional —
-funding term unknown (gate P0.3, `PORTAO.md`): the Binance futures
-funding endpoint is region-blocked from the cloud runner, funding was
-never measured or applied, and new shorts are suspended until a funding
-source is verified. When funding is verified, the restricted
+Shorts are currently SUSPENDED for new positions (gate P0.3):
+funding was unmeasured before 2026-12-16 and is since
+measured/applied via an OKX proxy that is not yet verified, so
+short P&L is still missing most of its funding term. Already-open
+shorts are still managed and closed. Short P&L in this result is provisional — funding term only
+partly measured (gate P0.3, `PORTAO.md`): funding was unmeasured
+before 2026-12-16 (the Binance futures endpoint is region-blocked
+from the cloud runner); since then an OKX proxy rate is measured
+and applied, but it is not yet verified (needs >= 7 consecutive
+covered days), and new shorts are suspended until verification. When funding is verified, the restricted
 rule in the shorting sleeves is: score <= 35 AND 7-day momentum
 below −10%, unleveraged, 8% of capital, bitcoin/ethereum/BNB/solana
 only, +10% stop.

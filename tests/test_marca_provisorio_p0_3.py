@@ -1,6 +1,7 @@
 """Gate P0.3, suspension branch: provisional marking of short P&L.
 
-New shorts are suspended (funding never measured), so every report
+New shorts are suspended (funding only partly measured via an
+unverified OKX proxy since 2026-12-16), so every report
 that shows a return/total value containing shorts must carry the
 canonical mark from `portao.MARCA_PNL_SHORT_PROVISORIO` — and a
 result with no shorts must not carry it. No network anywhere here.
@@ -19,7 +20,7 @@ from simulador.relatorio_financeiro import (
     gerar_relatorio_financeiro, resumir_financeiro)
 
 RAIZ = Path(__file__).resolve().parent.parent
-FRASE = "provisional — funding term unknown"
+FRASE = "provisional — funding term only partly measured"
 
 
 def _escrever(tmp_path, nome, texto):
@@ -37,7 +38,10 @@ _EVOLUCAO = (
 def test_marca_canonica_contem_frase_e_referencia_ao_portao():
     assert FRASE in MARCA_PNL_SHORT_PROVISORIO
     assert "P0.3" in MARCA_PNL_SHORT_PROVISORIO
-    assert "never measured" in MARCA_PNL_SHORT_PROVISORIO
+    assert "unmeasured before 2026-12-16" in MARCA_PNL_SHORT_PROVISORIO
+    assert "OKX proxy" in MARCA_PNL_SHORT_PROVISORIO
+    assert "not yet verified" in MARCA_PNL_SHORT_PROVISORIO
+    assert "never measured" not in MARCA_PNL_SHORT_PROVISORIO
     assert "suspended" in MARCA_PNL_SHORT_PROVISORIO
 
 

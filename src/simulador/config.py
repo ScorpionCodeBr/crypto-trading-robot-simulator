@@ -53,9 +53,10 @@ class Config:
     score_maximo_short: float = 50.0  # only opens a short with score <= 50 AND negative momentum
     stop_short_pct: float = 0.10  # 10% — if it rises 10% from entry, it closes
     # Gate P0.3 (portao.py, approved 2026-12-15): funding resolved or
-    # no new shorts. The futures funding endpoint is unreachable from
-    # the cloud region, so funding has never been measured and every
-    # historical short P&L is provisional. This stays False — new
+    # no new shorts. The Binance futures funding endpoint is
+    # unreachable from the cloud region; funding was unmeasured
+    # before 2026-12-16 and is since measured/applied via an OKX
+    # proxy, so historical short P&L stays provisional. This stays False — new
     # shorts suspended — until a funding source is verified applied
     # every cycle for at least 7 consecutive days and that record is
     # written down; only then may it flip, in a dated commit. Already

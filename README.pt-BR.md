@@ -36,11 +36,13 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    restrita (score ≤ 35 e momentum de 7 dias abaixo de −10%, stop de
    +10%) quando reabrirem. Estão suspensos porque o endpoint de
    funding de futuros da Binance é bloqueado por região a partir do
-   runner na nuvem: o funding **nunca foi medido nem aplicado**,
-   então nenhum short novo pode abrir até uma fonte de funding ser
-   verificada (shorts legados já abertos continuam sendo gerenciados
-   e fechados). O P&L histórico de shorts é provisório — termo de
-   funding desconhecido (provisional — funding term unknown).
+   runner na nuvem; o funding não foi medido antes de 2026-12-16 e
+   desde então é medido/aplicado via proxy da OKX ainda não
+   verificada, então nenhum short novo pode abrir até a verificação
+   (shorts legados já abertos continuam sendo gerenciados e
+   fechados). O P&L histórico de shorts é provisório — termo de
+   funding só parcialmente medido (provisional — funding term only
+   partly measured).
 7. **Backtest + walk-forward** — roda a estratégia no passado e divide
    em treino (70%) e teste (30%) para evidenciar overfitting. Mostra
    retorno, drawdown, Sharpe, Sortino, win rate e CAGR.
@@ -60,7 +62,8 @@ DCA **+22,80%** — positivo na alta, mas muito atrás de simplesmente
 segurar. O portão P1.2 (dois regimes disjuntos vencendo as duas
 réguas) **não está cumprido**; ver `PORTAO.md`. Já os retornos ao vivo
 de carteiras com shorts legados são provisórios — termo de funding
-desconhecido (provisional — funding term unknown, portão P0.3).
+só parcialmente medido (provisional — funding term only partly
+measured, portão P0.3).
 
 ## Como acompanhar (nuvem, 24/7, grátis)
 

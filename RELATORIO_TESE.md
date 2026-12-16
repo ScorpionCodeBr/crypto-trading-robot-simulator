@@ -681,3 +681,10 @@ No irreversible loss: max drawdown in the last 3 days -0.54%
 (-1.52% over 5 days), capital at 100.96% of initial, and the last
 three daily closes were positive. No stop-the-buys / return-to-USDC
 proposal is triggered.
+
+
+> Correction (2026-12-16): short P&L above remains
+> provisional — funding term only partly measured (gate
+> P0.3, `PORTAO.md`): unmeasured before 2026-12-16, OKX
+> proxy measured/applied since, not yet verified; new
+> shorts remain suspended.
