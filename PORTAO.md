@@ -743,3 +743,28 @@ minimum amount the owner accepts losing in full, growing only with
 consistent wins (3 losing days in a row → back to testnet, thesis
 redone). That decision is the owner's, express and new; this gate
 never takes it.
+
+## Initial fictitious capital: evaluated, kept at US$ 10,000 (2026-12-16)
+
+The owner authorized raising the initial fictitious capital if
+technically viable. Evaluated and **not raised**, because it would
+not improve measurement:
+
+- Sizing, reserve, stops and fees are all proportional: 4% per coin
+  (8% candidate), 20% reserve, 0.15% long / 0.10% short total cost.
+  Percentage returns and every decision are therefore
+  scale-invariant — a US$ 100k wallet would take the identical
+  trades and show the identical % curve, only with larger numbers.
+- No minimum-notional distortion exists at US$ 10k: a normal long
+  is US$ 400 (fee US$ 0.60), a DCA buy is US$ 40 (fee US$ 0.06),
+  both far above exchange minimum notionals; cent rounding on a
+  US$ 400 position is 0.0025%, negligible.
+- A parallel larger-capital cohort would duplicate the same %
+  trajectory, adding state and multiple-comparison noise with zero
+  new information, and would not count toward the P1 sample or the
+  candidate's 14-day comparison.
+
+Revisit only if a future rule introduces absolute-dollar effects
+(e.g. fixed per-order fees, minimum lots, or a daily loss limit in
+dollars rehearsed for the real robot). Fictitious money only, as
+always, until the project is finished.
