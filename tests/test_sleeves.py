@@ -28,7 +28,8 @@ def test_variantes_definidas():
                               "buy_and_hold", "dca", "tese_antiga",
                               "score_baixo", "momentum_forte",
                               "controle_v3_candidato",
-                              "controle_posicao_candidato"}
+                              "controle_posicao_candidato",
+                              "controle_regime_candidato"}
     # Candidate only (never a live sleeve): wider exit hysteresis and
     # no take-profit vs controle-v2, everything else identical.
     cand = VARIANTES["controle_v3_candidato"]
@@ -44,6 +45,16 @@ def test_variantes_definidas():
     assert cand2["take_profit_pct"] == 0.10
     assert cand2["permitir_short"] is False
     assert cand2["max_por_moeda_pct"] == 0.08
+    # Candidate only (never a live sleeve): identical to the sizing
+    # candidate except new buys require a favourable market regime
+    # (median 7-day momentum >= 0%).
+    cand3 = VARIANTES["controle_regime_candidato"]
+    assert cand3["score_compra"] == 60.0
+    assert cand3["score_venda"] == 55.0
+    assert cand3["take_profit_pct"] == 0.10
+    assert cand3["permitir_short"] is False
+    assert cand3["max_por_moeda_pct"] == 0.08
+    assert cand3["regime_momentum_mediano_minimo_pct"] == 0.0
     # 09/12/2026: the three losing theses were replaced (see RELATORIO_TESE.md,
     # "Troca de teses — 09/12/2026"). Names kept, rules changed.
     assert VARIANTES["controle"]["take_profit_pct"] == 0.10

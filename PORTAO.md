@@ -480,6 +480,63 @@ what the drawdown criterion below is there to catch.
   (first candidate) and not unconditional size (this one). P1
   remains open on the live sample; nothing here is gate progress.
 
+## Candidate controle_regime_candidato — pre-registered 2026-12-15
+
+Registered here, with its parameters frozen in `agente.VARIANTES`,
+**before any backtest of this candidate was run**. It is the third
+candidate, registered after `controle_v3_candidato` and
+`controle_posicao_candidato` above were evaluated and discarded; it
+counts as another comparison. Diagnosis it tests: the sizing
+candidate showed exposure helps exactly where the thesis already
+works and hurts where it does not — the 8% slice captured more of
+the rally (+5.34%→+6.85%) but deepened the worst falling block
+past the 20% drawdown line (21.99%). What is missing is
+discriminating the two regimes, so this candidate keeps the 8%
+slice only while the broad market is rising and pauses new entries
+while it is falling.
+
+- **The single candidate** (`controle_regime_candidato-v1`,
+  backtest only, not in `SLEEVES`, never live, not adopted):
+  identical to `controle_posicao_candidato` (buy ≥ 60, sell < 55,
+  +10% take-profit, long only, 8% per-coin slice, same 20%
+  stablecoin reserve floor, fees, slippage and momentum filter)
+  except a new buy additionally requires a favourable market
+  regime: the median 7-day momentum across the scored monitored
+  coins that cycle must be ≥ 0%
+  (`regime_momentum_mediano_minimo_pct: 0.0`). Sells, stops and
+  take-profit run normally in any regime; only entries pause, and
+  a paused signal is recorded with its reason. If no coin could be
+  scored, the gate fails closed. No parameter grid, no variants of
+  the candidate.
+- **Evaluation, exactly once per recorded snapshot**, all five
+  recorded regimes, same engine/fees, with walk-forward and the
+  buy-and-hold/DCA rulers: the P0.1 window
+  (`binance-20coins-121d-2026-12-15.json`), period 2
+  (`…-ate-2026-08-15.json`), and the three swept diagnostic blocks
+  (`…-ate-2026-04-16.json`, `…-ate-2025-12-16.json`,
+  `…-ate-2025-08-17.json`). Every result is reported, including
+  failures; no snapshot may be dropped after seeing results.
+- **Qualification criteria (all required)** for the candidate to be
+  eligible even to request a live sleeve comparison under the swap
+  rule above — the same criteria as the previous candidates:
+  (a) net return positive in at least two of the five periods (the
+  swap rule's candidate-evidence floor); (b) max drawdown below
+  20% in every period; (c) in the rally block
+  (2025-04-19..2025-08-17) it beats controle-v2's +5.34% — the
+  specific failure it was designed against. If any criterion fails,
+  the candidate is discarded as registered; retuning it under this
+  registration is forbidden (a different candidate needs a new
+  pre-registration and counts as another comparison).
+- **Honest limits:** the candidate was designed after seeing
+  controle-v2's and both discarded candidates' results on these
+  same periods, so this evaluation is in-sample for the design
+  choice, and it is the third comparison against the same five
+  snapshots. Passing qualifies it only for the live comparison the
+  swap rule requires (≥ 14 days, ≥ 30 closed trades of the current
+  thesis, > 2 p.p. ahead with the current thesis negative); it is
+  not P1.2 evidence, does not move the P1 sample clock, and
+  authorises no live change by itself.
+
 ## P2 — Mandatory testnet (only after P1)
 
 Testnet does not depend on any paper-trading result. It exists to test

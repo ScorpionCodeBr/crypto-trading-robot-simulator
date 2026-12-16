@@ -176,6 +176,27 @@ VARIANTES = {
                                    "inverter": False, "take_profit_pct": 0.10,
                                    "permitir_short": False,
                                    "max_por_moeda_pct": 0.08},
+    # CANDIDATE ONLY — not in SLEEVES, never runs live, not adopted.
+    # Pre-registered 2026-12-15 in PORTAO.md ("Candidate
+    # controle_regime_candidato") BEFORE any backtest of it was run,
+    # after controle_posicao_candidato was discarded: identical to
+    # that candidate (8% per-coin slice, buy >= 60, sell < 55,
+    # take-profit +10%, long only, same reserve/fees/momentum
+    # filter) except new buys additionally require a favourable
+    # market regime — the median 7-day momentum across the scored
+    # monitored coins must be >= 0%. It tests conditional exposure:
+    # the 8% slice captured more of the rally but deepened the
+    # worst falling block past the 20% drawdown line, so size is
+    # kept only where the broad market is rising and new entries
+    # pause where it is falling (sells, stops and take-profit run
+    # normally). One candidate, no parameter grid; if it fails the
+    # registered criteria it is discarded, not retuned.
+    "controle_regime_candidato": {"versao": "controle_regime_candidato-v1",
+                                  "score_compra": 60.0, "score_venda": 55.0,
+                                  "inverter": False, "take_profit_pct": 0.10,
+                                  "permitir_short": False,
+                                  "max_por_moeda_pct": 0.08,
+                                  "regime_momentum_mediano_minimo_pct": 0.0},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
@@ -492,6 +513,21 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     mom_min_compra = params.get("momentum_minimo_compra_pct")
     max_por_moeda_pct = params.get("max_por_moeda_pct",
                                    config.max_por_moeda_pct)
+    regime_min = params.get("regime_momentum_mediano_minimo_pct")
+    # Market-regime gate (candidate controle_regime_candidato): the
+    # median 7-day momentum across every scored monitored coin this
+    # cycle. Computed once, before any decision, from the same
+    # scores the buy rules use; None when nothing could be scored
+    # (the gate then fails closed — no new buys).
+    regime_mediano = None
+    if regime_min is not None:
+        momentums = sorted(
+            sc["momentum_7d_pct"] for sc in (pontuar(s) for s in series)
+            if sc["score"] != 0.0 and "momentum_7d_pct" in sc)
+        if momentums:
+            meio = len(momentums) // 2
+            regime_mediano = (momentums[meio] if len(momentums) % 2
+                              else (momentums[meio - 1] + momentums[meio]) / 2)
     precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     decisoes: list[dict] = []
     # Stops first: a stop close is a real trade — record it in the
@@ -633,6 +669,26 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                                             f"value {governador.get('drawdown_24h_pct')}% "
                                             f"from its 24h peak (limit "
                                             f"-{config.governador_drawdown_dia_pct:.0%})"),
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
+            # Market-regime gate (candidate controle_regime_candidato):
+            # new buys only while the broad market is rising (median
+            # 7-day momentum across the scored monitored coins at or
+            # above the variant's floor). Sells, stops and take-profit
+            # above already ran normally; only entries pause, and the
+            # signal is recorded so the history shows what was NOT
+            # bought, and why. No scored coin => gate closed.
+            if regime_min is not None and (regime_mediano is None
+                                           or regime_mediano < regime_min):
+                mediano_txt = ("unmeasured (no scored coin)"
+                               if regime_mediano is None
+                               else f"{regime_mediano:.1f}%")
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": (f"buy paused by the market-regime gate: "
+                                            f"median 7-day momentum {mediano_txt} "
+                                            f"below the minimum {regime_min:.1f}% — "
+                                            f"the broad market is falling"),
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
             # Optional momentum floor for the buy (dip-buy thesis): only

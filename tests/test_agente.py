@@ -79,3 +79,33 @@ def test_candidato_posicao_compra_fatia_de_8_por_cento():
                             agora="2026-12-15T00:00:00Z",
                             variante="controle")
     assert decisoes2[0]["valor_usd"] == 400.0
+
+
+def test_candidato_regime_compra_com_mercado_subindo_e_pausa_com_mercado_caindo():
+    # Pre-registered candidate (PORTAO.md): the 8% slice of the sizing
+    # candidate, but new buys only while the median 7-day momentum
+    # across the scored coins is >= 0%. One strong coin among two
+    # falling ones: median momentum is negative, so even the strong
+    # coin is NOT bought; the same strong coin alone (median =
+    # its own positive momentum) buys the 8% slice.
+    from simulador.data import SeriePrecos
+    forte = [100.0 + i * 2.0 for i in range(40)]
+    fraca = [200.0 - i * 2.0 for i in range(40)]
+    series = [SeriePrecos(moeda="bitcoin", precos=forte),
+              SeriePrecos(moeda="ethereum", precos=fraca),
+              SeriePrecos(moeda="solana", precos=fraca)]
+    carteira = Carteira(Config())
+    decisoes = rodar_ciclo(series, carteira, Config(),
+                           agora="2026-12-15T00:00:00Z",
+                           variante="controle_regime_candidato")
+    btc = [d for d in decisoes if d["moeda"] == "bitcoin"][0]
+    assert btc["acao"] == "parado"
+    assert "market-regime gate" in btc["motivo"]
+    assert carteira.posicoes == {}
+    carteira2 = Carteira(Config())
+    decisoes2 = rodar_ciclo([SeriePrecos(moeda="bitcoin", precos=forte)],
+                            carteira2, Config(),
+                            agora="2026-12-15T00:00:00Z",
+                            variante="controle_regime_candidato")
+    assert decisoes2[0]["acao"] == "compra"
+    assert decisoes2[0]["valor_usd"] == 800.0
