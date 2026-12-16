@@ -228,6 +228,17 @@ def _cmd_portao_p1(args) -> None:
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
 
 
+def _cmd_funding_evidencia(args) -> None:
+    import json as _json
+    from simulador.evidencia_funding import coletar_evidencia_funding
+    resultado = coletar_evidencia_funding(Path(args.state))
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+    print(f"\nGate P0.3 funding: {resultado['dias_consecutivos']} "
+          f"consecutive covered day(s), eligible="
+          f"{resultado['elegivel_7_dias']}; new shorts stay suspended "
+          f"until a dated verification decision (PORTAO.md).")
+
+
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                     variante: str, funding_rates: dict, agora: str,
                     funding_fontes: dict | None = None) -> dict:
@@ -393,7 +404,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia"}
     # Compatibility: with no subcommand, uses the legacy CLI.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
@@ -465,6 +476,10 @@ def main() -> None:
     p = sub.add_parser("portao-p1", help="collects gate P1 live evidence from state/ and judges it")
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p1)
+
+    p = sub.add_parser("funding-evidencia", help="counts the gate P0.3 funding-verification streak from state/")
+    p.add_argument("--state", default="state")
+    p.set_defaults(func=_cmd_funding_evidencia)
 
     args = parser.parse_args()
     args.func(args)

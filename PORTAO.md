@@ -824,3 +824,19 @@ after P1, still requires at least 14 testnet days, and the owner's
 account/identity verification and any testnet key remain a later
 real-person step that has not started. No mainnet, no real money,
 thesis and gate rules untouched.
+
+## P0.3 funding evidence collector (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16): the >= 7 consecutive
+verified days are now counted mechanically from the committed record
+by `src/simulador/evidencia_funding.py` (tests:
+`tests/test_evidencia_funding.py`; run `python -m simulador.main
+funding-evidencia`). A cycle counts only if it has an applied funding
+row naming its source and no "not calculated" row; a cycle with no
+funding rows (no open short) or a gap over 2h breaks the streak, so
+silence cannot inflate it. Eligibility is reported only — the
+collector never flips `funding_verificado`; that stays a dated
+decision recorded here. First reading on the live record
+(2026-12-16 ~22:05 UTC): streak of 2 covered cycles since 21:00 UTC,
+4 applied OKX-proxy rows, 0 whole days, not eligible; new shorts
+remain suspended. Fictitious money only, thesis and gate untouched.
