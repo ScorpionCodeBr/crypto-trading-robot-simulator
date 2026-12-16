@@ -791,3 +791,36 @@ that record, not from this commit. Until then
 `funding_verificado` stays False and **new shorts remain
 suspended**; open shorts now accrue the measured proxy funding
 instead of an unmeasured zero. Fictitious money only, as always.
+
+## P2 testnet preparation: offline safety guard (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16) while the P1
+evidence gate matures in market time: `src/simulador/testnet.py`
+(tests: `tests/test_testnet.py`) is a pure, offline safety guard
+for the future testnet execution layer. It makes no network calls,
+holds no account, key or secret, and places no orders — it only
+validates, fail-closed, with structured reasons:
+
+- **Endpoint allowlist:** only `testnet.binance.vision` (spot) and
+  `testnet.binancefuture.com` (futures) over https, exact host
+  match; mainnet, demo, lookalike/subdomain-spoof and IP hosts,
+  credentials, query/fragment and non-443 ports are refused. The
+  demo hosts stay out until verified with evidence in a dated
+  change.
+- **Order intents** against the registered limits: per-coin cap
+  (4% of capital, existing exposure included), stablecoin reserve
+  floor (20%) on buys, shorts only in BTC/ETH/BNB/SOL at the 8%
+  short cap with leverage refused above exactly 1x, and new shorts
+  still refused while `funding_verificado` is False (P0.3).
+  The daily loss limit (10% of capital) and a kill-switch flag
+  block opening orders but never reduce-only closing orders, and a
+  closing order may not exceed the existing position.
+- **Idempotency:** a deterministic client order id derived from
+  the intent fields plus the caller's per-decision reference, so a
+  retry is recognised instead of duplicating an order.
+
+This is preparation only, not P2 progress: P2 still comes only
+after P1, still requires at least 14 testnet days, and the owner's
+account/identity verification and any testnet key remain a later
+real-person step that has not started. No mainnet, no real money,
+thesis and gate rules untouched.

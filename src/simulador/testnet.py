@@ -1,0 +1,394 @@
+"""Offline safety guard for a future testnet execution layer (gate P2).
+
+Preparation slice, 2026-12-16 (advance front approved by the owner
+while the P1 evidence gate matures in market time). This module is
+PURE and OFFLINE by construction:
+
+- no network calls, no sockets, no HTTP client imports;
+- no API key, secret, account or credential handling of any kind;
+- no order placement — it only answers "would this endpoint / this
+  order intent be allowed?" with structured reasons.
+
+It exists so that, when P2 (mandatory testnet, only after P1, at
+least 14 days — PORTAO.md) eventually starts, the execution layer is
+born behind a fail-closed guard instead of growing one later. The
+owner's account/identity verification and any testnet key are a
+later real-person step; nothing here starts, requests or assumes
+them. Mainnet is rejected by allowlist, not by denylist: anything
+that is not exactly a known testnet host is refused.
+
+The guard enforces the same hard limits the simulator already lives
+under (config.py): per-coin cap, stablecoin reserve floor, shorts
+only in the configured shortable coins at the short cap with no
+leverage, and — while ``config.funding_verificado`` is False (gate
+P0.3) — no new shorts at all. It adds the P2 execution limits:
+daily loss limit (portao.CRITERIOS.perda_diaria_max_pct) and a kill
+switch, both of which block opening orders but never block
+reduce-only (closing) orders: a safety switch must never trap a
+position.
+
+Validation never raises on bad caller input; it returns a
+``ValidationResult`` with every reason found, each reason prefixed
+with a stable machine-readable code (``"code: human explanation"``).
+The only raising function is ``client_order_id``, which is a
+programmer-error boundary: derive an id only from a validated
+intent.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from .config import Config
+from .portao import CRITERIOS
+
+# --- Endpoint allowlist -------------------------------------------------
+# Exactly these hosts, nothing else. The Binance demo hosts
+# (demo-api / demo-fapi) are deliberately NOT included: they could
+# not be verified offline at writing time, and an allowlist grows
+# only with evidence, in a dated change. Mainnet hosts
+# (api.binance.com, fapi.binance.com) and every lookalike fail the
+# exact-match test by construction.
+ALLOWED_TESTNET_HOSTS = {
+    "testnet.binance.vision": "spot_testnet",
+    "testnet.binancefuture.com": "futures_testnet",
+}
+
+# Shortable coin (config.short_moedas names) -> exchange symbol.
+# Mirrors data.SIMBOLOS_BINANCE for the four shortable coins; kept
+# local so this guard imports no price/network module. A coin name
+# in config.short_moedas that is not in this map is NOT shortable
+# through the guard (fail closed).
+SHORTABLE_SYMBOLS = {
+    "bitcoin": "BTCUSDT",
+    "ethereum": "ETHUSDT",
+    "binancecoin": "BNBUSDT",
+    "solana": "SOLUSDT",
+}
+
+_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,12}(USDT|USDC)$")
+_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/-]*$")
+_EPS = 1e-9  # float dust on dollar boundaries, never a real cent
+
+
+@dataclass(frozen=True)
+class ValidationResult:
+    """Outcome of a guard check: ok, or every reason it is not."""
+
+    ok: bool
+    reasons: tuple = ()
+    environment: str | None = None  # endpoint checks only
+
+    @property
+    def codes(self) -> tuple:
+        return tuple(r.split(":", 1)[0] for r in self.reasons)
+
+
+def _reject(reasons, environment=None):
+    return ValidationResult(ok=False, reasons=tuple(reasons),
+                            environment=environment)
+
+
+# --- Endpoint validation ------------------------------------------------
+
+def validate_endpoint(url) -> ValidationResult:
+    """Accept only an https URL on an allowlisted testnet host.
+
+    Fail closed on: non-string/blank/padded input, non-https scheme,
+    credentials in the URL, query string, fragment, non-443 port,
+    IP-literal or lookalike/subdomain-spoof hosts, and paths with
+    backslashes, percent-encoding, empty or ``..`` segments.
+    """
+    reasons = []
+    if not isinstance(url, str) or not url:
+        return _reject(["endpoint_not_a_url: endpoint must be a non-empty string"])
+    if url != url.strip() or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in url):
+        reasons.append("endpoint_whitespace: whitespace/control characters are not allowed")
+    if "\\" in url:
+        reasons.append("endpoint_backslash: backslashes are not allowed")
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        port = parts.port  # raises ValueError on a malformed port
+    except ValueError:
+        return _reject(reasons + ["endpoint_unparseable: URL could not be parsed"])
+
+    if parts.scheme.lower() != "https":
+        reasons.append("endpoint_not_https: only https endpoints are allowed")
+    if parts.username is not None or parts.password is not None:
+        reasons.append("endpoint_credentials: credentials in the URL are not allowed")
+    if parts.query:
+        reasons.append("endpoint_query: query strings are not allowed on a base endpoint")
+    if parts.fragment:
+        reasons.append("endpoint_fragment: fragments are not allowed")
+    if port is not None and port != 443:
+        reasons.append("endpoint_port: only the default https port (443) is allowed")
+
+    environment = None
+    if not host:
+        reasons.append("endpoint_no_host: URL has no host")
+    elif host in ALLOWED_TESTNET_HOSTS:
+        environment = ALLOWED_TESTNET_HOSTS[host]
+    else:
+        # Covers mainnet, lookalikes (testnet.binance.vision.evil.example,
+        # evil-testnet.binance.vision), trailing-dot hosts, IP literals
+        # and punycode: exact match or nothing.
+        reasons.append(
+            "endpoint_not_allowlisted: host is not a known testnet host "
+            "(mainnet and lookalike hosts are refused)")
+
+    path = parts.path or ""
+    if path not in ("", "/"):
+        if not _PATH_RE.match(path) or "//" in path or ".." in path.split("/"):
+            reasons.append("endpoint_path: path contains disallowed characters or segments")
+
+    if reasons:
+        return _reject(reasons)
+    return ValidationResult(ok=True, reasons=(), environment=environment)
+
+
+# --- Order-intent validation --------------------------------------------
+
+@dataclass(frozen=True)
+class OrderIntent:
+    """One intended order, before any execution layer exists.
+
+    ``side`` is "buy" or "sell". ``short`` marks the short book:
+    sell + short + not reduce_only opens a short; buy + short +
+    reduce_only closes one. ``reference`` is the caller's unique id
+    for this decision (e.g. cycle + sleeve + coin): retrying the
+    same decision reuses it (idempotency), a new decision must use
+    a new one. ``leverage`` exists only to be refused above 1x —
+    this project never uses leverage.
+    """
+
+    side: str
+    symbol: str
+    notional_usd: float
+    reference: str
+    reduce_only: bool = False
+    short: bool = False
+    leverage: float = 1.0
+
+
+@dataclass(frozen=True)
+class GuardContext:
+    """Wallet/risk state the intent is judged against (all US$)."""
+
+    cash_usd: float
+    existing_position_usd: float = 0.0  # current exposure in this coin
+    loss_today_usd: float = 0.0         # positive = lost today
+    kill_switch_active: bool = False
+    config: Config = None               # defaults to Config()
+
+
+_INTENT_FIELDS = {"side", "symbol", "notional_usd", "reference",
+                  "reduce_only", "short", "leverage"}
+
+
+def _is_number(value) -> bool:
+    return (isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
+def _coerce_intent(intent, reasons):
+    """Accept an OrderIntent or a plain dict; anything else rejects."""
+    if isinstance(intent, OrderIntent):
+        return intent
+    if isinstance(intent, dict):
+        unknown = set(intent) - _INTENT_FIELDS
+        if unknown:
+            reasons.append(
+                "intent_unknown_fields: unknown field(s) "
+                + ", ".join(sorted(str(k) for k in unknown))
+                + " (a typo must never silently drop a safety flag)")
+            return None
+        missing = {"side", "symbol", "notional_usd", "reference"} - set(intent)
+        if missing:
+            reasons.append("intent_missing_fields: missing "
+                           + ", ".join(sorted(missing)))
+            return None
+        return OrderIntent(**intent)
+    reasons.append("intent_wrong_type: intent must be an OrderIntent or dict")
+    return None
+
+
+def validate_order_intent(intent, context) -> ValidationResult:
+    """Judge one order intent against caps, reserve and risk switches.
+
+    Opening orders (open long / open short) face every limit.
+    Reduce-only (closing) orders face only sanity checks — size,
+    symbol, leverage, and not exceeding the existing position — so
+    the kill switch, the daily loss limit and the reserve floor can
+    never trap an open position.
+    """
+    reasons = []
+    intent = _coerce_intent(intent, reasons)
+    if intent is None:
+        return _reject(reasons)
+    if not isinstance(context, GuardContext):
+        return _reject(["context_wrong_type: context must be a GuardContext"])
+    config = context.config if context.config is not None else Config()
+    if not isinstance(config, Config):
+        return _reject(["config_wrong_type: context.config must be a Config"])
+
+    # -- context sanity (bad state must fail closed, never guess) --
+    capital = config.capital_inicial
+    if not _is_number(capital) or capital <= 0:
+        reasons.append("capital_invalid: capital must be a positive finite number")
+        capital = None
+    for name, value in (("cash_usd", context.cash_usd),
+                        ("existing_position_usd", context.existing_position_usd),
+                        ("loss_today_usd", context.loss_today_usd)):
+        if not _is_number(value) or value < 0:
+            reasons.append(f"context_{name}_invalid: must be a finite number >= 0")
+    if not isinstance(context.kill_switch_active, bool):
+        reasons.append("kill_switch_invalid: kill_switch_active must be a bool")
+    for name in ("max_por_moeda_pct", "reserva_minima_stablecoin_pct", "short_pct"):
+        value = getattr(config, name)
+        if not _is_number(value) or not 0 < value <= 1:
+            reasons.append(f"config_{name}_invalid: must be a fraction in (0, 1]")
+
+    # -- intent sanity --
+    side = intent.side.strip().lower() if isinstance(intent.side, str) else None
+    if side not in ("buy", "sell"):
+        reasons.append("side_invalid: side must be 'buy' or 'sell'")
+        side = None
+    symbol = intent.symbol if isinstance(intent.symbol, str) else None
+    if symbol is None or not _SYMBOL_RE.match(symbol):
+        reasons.append("symbol_invalid: symbol must look like BTCUSDT "
+                       "(uppercase base + USDT/USDC quote)")
+        symbol = None
+    elif symbol[:-4] in ("USDT", "USDC"):
+        reasons.append("symbol_is_stablecoin: the cash stablecoin is never traded")
+        symbol = None
+    notional = intent.notional_usd
+    if not _is_number(notional) or notional <= 0:
+        reasons.append("notional_invalid: notional_usd must be a positive finite number")
+        notional = None
+    if not isinstance(intent.reference, str) or not _REFERENCE_RE.match(intent.reference):
+        reasons.append("reference_invalid: reference must be 1-64 chars of "
+                       "[A-Za-z0-9._-] starting alphanumeric")
+    for name in ("reduce_only", "short"):
+        if not isinstance(getattr(intent, name), bool):
+            reasons.append(f"{name}_invalid: {name} must be a bool")
+    if not _is_number(intent.leverage) or intent.leverage != 1.0:
+        reasons.append("leverage_refused: leverage must be exactly 1x "
+                       "(this project never uses leverage)")
+
+    # -- position semantics: exactly four coherent combinations --
+    opening = None  # True = adds risk, False = reduce-only close
+    if side is not None and isinstance(intent.reduce_only, bool) \
+            and isinstance(intent.short, bool):
+        combo = (side, intent.short, intent.reduce_only)
+        if combo in (("buy", False, False), ("sell", True, False)):
+            opening = True
+        elif combo in (("sell", False, True), ("buy", True, True)):
+            opening = False
+        else:
+            reasons.append(
+                "intent_incoherent: side/short/reduce_only do not describe "
+                "open-long, close-long, open-short or close-short")
+
+    if reasons or opening is None or notional is None or capital is None:
+        return _reject(reasons)
+
+    # -- reduce-only: may close at most what exists, nothing more --
+    if not opening:
+        if notional > context.existing_position_usd + _EPS:
+            reasons.append(
+                "reduce_only_exceeds_position: a closing order may not "
+                "exceed the existing position (it would flip or grow it)")
+        return ValidationResult(ok=not reasons, reasons=tuple(reasons))
+
+    # -- opening orders: risk switches first --
+    if context.kill_switch_active:
+        reasons.append("kill_switch_active: kill switch blocks new opening orders")
+    daily_limit = capital * CRITERIOS.perda_diaria_max_pct / 100.0
+    if context.loss_today_usd >= daily_limit - _EPS:
+        reasons.append(
+            "daily_loss_limit_reached: today's loss reached the daily "
+            "limit; only closing orders are allowed")
+
+    if intent.short:
+        # Open short: shortable coin, funding gate, short cap.
+        shortable = {SHORTABLE_SYMBOLS[c] for c in config.short_moedas
+                     if c in SHORTABLE_SYMBOLS}
+        if symbol not in shortable:
+            reasons.append("short_not_shortable: shorts are allowed only in "
+                           + ", ".join(sorted(shortable)))
+        if not config.funding_verificado:
+            reasons.append(
+                "shorts_suspended_funding_unverified: new shorts stay "
+                "suspended until funding is verified (gate P0.3)")
+        cap = capital * config.short_pct
+        if context.existing_position_usd + notional > cap + _EPS:
+            reasons.append(
+                "short_cap_exceeded: existing + new short exposure exceeds "
+                "the per-short cap (short_pct of capital)")
+    else:
+        # Open long (buy): per-coin cap including what is already held,
+        # and the stablecoin reserve floor on cash after the buy.
+        cap = capital * config.max_por_moeda_pct
+        if context.existing_position_usd + notional > cap + _EPS:
+            reasons.append(
+                "per_coin_cap_exceeded: existing + new exposure exceeds "
+                "the per-coin cap (max_por_moeda_pct of capital)")
+        reserve_floor = capital * config.reserva_minima_stablecoin_pct
+        if context.cash_usd - notional < reserve_floor - _EPS:
+            reasons.append(
+                "reserve_floor_breached: cash after this buy would fall "
+                "below the stablecoin reserve floor")
+
+    return ValidationResult(ok=not reasons, reasons=tuple(reasons))
+
+
+# --- Idempotency --------------------------------------------------------
+
+def client_order_id(intent) -> str:
+    """Deterministic client order id for a validated intent.
+
+    Same intent (including the same ``reference``) -> same id, so a
+    retry after a timeout is recognised by the exchange instead of
+    duplicating the order. Any field differing -> a different id.
+    Charset/length are exchange-safe: ``simtn-`` + 24 hex chars.
+
+    Raises ValueError on a malformed intent: deriving an id from
+    unvalidated input is a programmer error, not caller data.
+    """
+    reasons = []
+    coerced = _coerce_intent(intent, reasons)
+    if coerced is None:
+        raise ValueError("; ".join(reasons))
+    intent = coerced
+    side = intent.side.strip().lower() if isinstance(intent.side, str) else ""
+    if side not in ("buy", "sell"):
+        raise ValueError("side_invalid: side must be 'buy' or 'sell'")
+    if not isinstance(intent.symbol, str) or not _SYMBOL_RE.match(intent.symbol):
+        raise ValueError("symbol_invalid: symbol must look like BTCUSDT")
+    if not _is_number(intent.notional_usd) or intent.notional_usd <= 0:
+        raise ValueError("notional_invalid: notional_usd must be positive and finite")
+    if not isinstance(intent.reference, str) or not _REFERENCE_RE.match(intent.reference):
+        raise ValueError("reference_invalid: bad reference")
+    if not isinstance(intent.reduce_only, bool) or not isinstance(intent.short, bool):
+        raise ValueError("flags_invalid: reduce_only/short must be bools")
+    if not _is_number(intent.leverage):
+        raise ValueError("leverage_invalid: leverage must be a finite number")
+
+    canonical = "|".join([
+        "sim-testnet-v1",
+        side,
+        intent.symbol,
+        repr(float(intent.notional_usd)),
+        intent.reference,
+        "reduce_only" if intent.reduce_only else "opening",
+        "short" if intent.short else "long",
+        repr(float(intent.leverage)),
+    ])
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return "simtn-" + digest[:24]

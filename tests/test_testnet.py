@@ -1,0 +1,279 @@
+"""Offline testnet guard tests (gate P2 preparation, 2026-12-16).
+
+Hand-written literal expectations against the registered numbers:
+capital US$ 10,000; per-coin cap 4% = US$ 400; reserve floor 20% =
+US$ 2,000; short cap 8% = US$ 800; daily loss limit 10% = US$ 1,000.
+No network, no key, no account — the module under test has none.
+"""
+import math
+import re
+
+import pytest
+
+from simulador.config import Config
+from simulador.testnet import (
+    GuardContext,
+    OrderIntent,
+    client_order_id,
+    validate_endpoint,
+    validate_order_intent,
+)
+
+CASH = 10_000.0
+
+
+def buy(notional=400.0, **kw):
+    base = dict(side="buy", symbol="BTCUSDT", notional_usd=notional,
+                reference="ciclo-1-controle-btc")
+    base.update(kw)
+    return OrderIntent(**base)
+
+
+def ctx(**kw):
+    base = dict(cash_usd=CASH)
+    base.update(kw)
+    return GuardContext(**base)
+
+
+# --- endpoint allowlist -------------------------------------------------
+
+def test_spot_and_futures_testnet_hosts_accepted():
+    spot = validate_endpoint("https://testnet.binance.vision")
+    assert spot.ok and spot.environment == "spot_testnet" and spot.reasons == ()
+    fut = validate_endpoint("https://testnet.binancefuture.com/fapi/v1/order")
+    assert fut.ok and fut.environment == "futures_testnet"
+    assert validate_endpoint("https://testnet.binance.vision:443/api/v3/order").ok
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.binance.com",                       # mainnet spot
+    "https://fapi.binance.com",                      # mainnet futures
+    "https://demo-api.binance.com",                  # demo: not allowlisted
+    "https://demo-fapi.binance.com",                 # demo: not allowlisted
+    "https://testnet.binance.vision.evil.example",   # suffix spoof
+    "https://evil-testnet.binance.vision",           # prefix spoof
+    "https://testnet.binance.vision.",               # trailing dot
+    "https://testnet.binancefuture.com.evil.example",
+    "https://127.0.0.1",
+    "https://[::1]",
+    "https://xn--testnet-9ua.binance.vision",        # punycode lookalike
+])
+def test_mainnet_and_lookalike_hosts_refused(url):
+    result = validate_endpoint(url)
+    assert not result.ok
+    assert "endpoint_not_allowlisted" in result.codes
+
+
+@pytest.mark.parametrize("url,codes", [
+    ("http://testnet.binance.vision", {"endpoint_not_https"}),
+    ("https://user:pass@testnet.binance.vision", {"endpoint_credentials"}),
+    ("https://testnet.binance.vision?x=1", {"endpoint_query"}),
+    ("https://testnet.binance.vision#frag", {"endpoint_fragment"}),
+    ("https://testnet.binance.vision:8443", {"endpoint_port"}),
+    ("https://testnet.binance.vision/api/../secret", {"endpoint_path"}),
+    ("https://testnet.binance.vision//api", {"endpoint_path"}),
+    ("https://testnet.binance.vision\\@evil.example", {"endpoint_backslash"}),
+    (" https://testnet.binance.vision", {"endpoint_whitespace"}),
+    ("", {"endpoint_not_a_url"}),
+    (None, {"endpoint_not_a_url"}),
+    (12345, {"endpoint_not_a_url"}),
+])
+def test_malformed_endpoints_refused(url, codes):
+    result = validate_endpoint(url)
+    assert not result.ok
+    assert codes <= set(result.codes)
+
+
+# --- opening long: cap and reserve boundaries ---------------------------
+
+def test_buy_at_exact_per_coin_cap_accepted_one_cent_over_refused():
+    assert validate_order_intent(buy(400.0), ctx()).ok
+    over = validate_order_intent(buy(400.01), ctx())
+    assert not over.ok and "per_coin_cap_exceeded" in over.codes
+
+
+def test_existing_position_counts_toward_cap():
+    # US$ 250 already held + US$ 150 = US$ 400 cap exactly: ok.
+    assert validate_order_intent(buy(150.0), ctx(existing_position_usd=250.0)).ok
+    over = validate_order_intent(buy(150.01), ctx(existing_position_usd=250.0))
+    assert not over.ok and "per_coin_cap_exceeded" in over.codes
+
+
+def test_reserve_floor_boundary():
+    # Cash US$ 2,400 - buy US$ 400 = US$ 2,000 floor exactly: ok.
+    assert validate_order_intent(buy(400.0), ctx(cash_usd=2_400.0)).ok
+    # One cent less cash breaches the US$ 2,000 floor.
+    under = validate_order_intent(buy(400.0), ctx(cash_usd=2_399.99))
+    assert not under.ok and "reserve_floor_breached" in under.codes
+
+
+# --- kill switch and daily loss limit -----------------------------------
+
+def test_kill_switch_blocks_opening_but_never_closing():
+    blocked = validate_order_intent(buy(), ctx(kill_switch_active=True))
+    assert not blocked.ok and "kill_switch_active" in blocked.codes
+    close = OrderIntent(side="sell", symbol="BTCUSDT", notional_usd=400.0,
+                        reference="ciclo-2-fecha-btc", reduce_only=True)
+    assert validate_order_intent(
+        close, ctx(kill_switch_active=True, existing_position_usd=400.0)).ok
+
+
+def test_daily_loss_limit_boundary():
+    # Limit is US$ 1,000 (10% of US$ 10,000): 999.99 still opens...
+    assert validate_order_intent(buy(), ctx(loss_today_usd=999.99)).ok
+    # ...exactly at the limit, opening stops; closing still works.
+    blocked = validate_order_intent(buy(), ctx(loss_today_usd=1_000.0))
+    assert not blocked.ok and "daily_loss_limit_reached" in blocked.codes
+    close = OrderIntent(side="sell", symbol="BTCUSDT", notional_usd=400.0,
+                        reference="ciclo-3-fecha-btc", reduce_only=True)
+    assert validate_order_intent(
+        close, ctx(loss_today_usd=5_000.0, existing_position_usd=400.0)).ok
+
+
+# --- shorts: suspension, shortable set, cap -----------------------------
+
+def open_short(notional=800.0, symbol="BTCUSDT"):
+    return OrderIntent(side="sell", symbol=symbol, notional_usd=notional,
+                       reference="ciclo-4-short", short=True)
+
+
+def test_new_shorts_suspended_while_funding_unverified():
+    # Default Config: funding_verificado is False (gate P0.3).
+    result = validate_order_intent(open_short(), ctx())
+    assert not result.ok
+    assert "shorts_suspended_funding_unverified" in result.codes
+
+
+def test_short_cap_boundary_when_funding_verified():
+    # Fixture only: the real config stays unverified; this proves the
+    # cap arithmetic the guard will apply once funding is verified.
+    config = Config(funding_verificado=True)
+    assert validate_order_intent(open_short(800.0), ctx(config=config)).ok
+    over = validate_order_intent(open_short(800.01), ctx(config=config))
+    assert not over.ok and "short_cap_exceeded" in over.codes
+
+
+@pytest.mark.parametrize("symbol", ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT"])
+def test_four_shortable_symbols(symbol):
+    config = Config(funding_verificado=True)
+    assert validate_order_intent(open_short(100.0, symbol), ctx(config=config)).ok
+
+
+@pytest.mark.parametrize("symbol", ["ADAUSDT", "DOGEUSDT", "XRPUSDT"])
+def test_non_shortable_symbol_refused_for_short(symbol):
+    config = Config(funding_verificado=True)
+    result = validate_order_intent(open_short(100.0, symbol), ctx(config=config))
+    assert not result.ok and "short_not_shortable" in result.codes
+
+
+def test_closing_a_short_allowed_even_while_suspended():
+    close = OrderIntent(side="buy", symbol="BTCUSDT", notional_usd=800.0,
+                        reference="ciclo-5-fecha-short",
+                        reduce_only=True, short=True)
+    assert validate_order_intent(
+        close, ctx(existing_position_usd=800.0, kill_switch_active=True)).ok
+
+
+# --- adversarial intent fields ------------------------------------------
+
+@pytest.mark.parametrize("notional", [0.0, -1.0, math.nan, math.inf, -math.inf,
+                                      "400", True, None])
+def test_bad_notional_refused_without_raising(notional):
+    result = validate_order_intent(buy(notional), ctx())
+    assert not result.ok and "notional_invalid" in result.codes
+
+
+@pytest.mark.parametrize("leverage", [2.0, 1.5, 0.0, -1.0, math.nan, "1"])
+def test_any_leverage_but_exactly_1x_refused(leverage):
+    result = validate_order_intent(buy(leverage=leverage), ctx())
+    assert not result.ok and "leverage_refused" in result.codes
+
+
+@pytest.mark.parametrize("symbol", ["btcusdt", "BTC", "BTC/USDT", "BTCUSDT ",
+                                    "USDCUSDT", "", None, 42])
+def test_bad_symbol_refused(symbol):
+    result = validate_order_intent(buy(symbol=symbol), ctx())
+    assert not result.ok
+
+
+@pytest.mark.parametrize("side", ["hold", "", None, 1])
+def test_bad_side_refused(side):
+    result = validate_order_intent(buy(side=side), ctx())
+    assert not result.ok and "side_invalid" in result.codes
+
+
+def test_incoherent_combinations_refused():
+    # Buy flagged short but not closing; sell flagged short AND closing.
+    for intent in (buy(short=True),
+                   OrderIntent(side="sell", symbol="BTCUSDT", notional_usd=10.0,
+                               reference="r-1", short=True, reduce_only=True),
+                   OrderIntent(side="sell", symbol="BTCUSDT", notional_usd=10.0,
+                               reference="r-2")):  # sell, neither close nor short
+        result = validate_order_intent(intent, ctx(existing_position_usd=400.0))
+        assert not result.ok and "intent_incoherent" in result.codes
+
+
+def test_reduce_only_cannot_exceed_or_invent_a_position():
+    close = OrderIntent(side="sell", symbol="BTCUSDT", notional_usd=400.01,
+                        reference="ciclo-6-fecha", reduce_only=True)
+    over = validate_order_intent(close, ctx(existing_position_usd=400.0))
+    assert not over.ok and "reduce_only_exceeds_position" in over.codes
+    nothing = validate_order_intent(close, ctx(existing_position_usd=0.0))
+    assert not nothing.ok and "reduce_only_exceeds_position" in nothing.codes
+
+
+def test_dict_intent_and_typo_field_refused():
+    ok = validate_order_intent(
+        {"side": "buy", "symbol": "ETHUSDT", "notional_usd": 400.0,
+         "reference": "ciclo-7-eth"}, ctx())
+    assert ok.ok
+    typo = validate_order_intent(
+        {"side": "buy", "symbol": "ETHUSDT", "notional_usd": 400.0,
+         "reference": "ciclo-7-eth", "reduceonly": True}, ctx())
+    assert not typo.ok and "intent_unknown_fields" in typo.codes
+    missing = validate_order_intent({"side": "buy"}, ctx())
+    assert not missing.ok and "intent_missing_fields" in missing.codes
+
+
+def test_bad_context_fails_closed():
+    for context in (ctx(cash_usd=math.nan), ctx(cash_usd=-5.0),
+                    ctx(loss_today_usd=-1.0), ctx(kill_switch_active="yes"),
+                    "not-a-context", None):
+        assert not validate_order_intent(buy(), context).ok
+
+
+def test_multiple_reasons_reported_together():
+    result = validate_order_intent(
+        buy(999.0), ctx(cash_usd=2_100.0, kill_switch_active=True,
+                        loss_today_usd=2_000.0))
+    assert {"kill_switch_active", "daily_loss_limit_reached",
+            "per_coin_cap_exceeded", "reserve_floor_breached"} <= set(result.codes)
+
+
+# --- idempotency ----------------------------------------------------------
+
+def test_client_order_id_stable_and_exchange_safe():
+    first = client_order_id(buy())
+    assert first == client_order_id(buy())
+    assert re.fullmatch(r"[A-Za-z0-9_-]{1,36}", first)
+    assert first.startswith("simtn-") and len(first) == 30
+
+
+def test_client_order_id_changes_with_any_field():
+    base = client_order_id(buy())
+    variants = [
+        buy(399.99),
+        buy(symbol="ETHUSDT"),
+        buy(reference="ciclo-2-controle-btc"),   # new decision, new id
+        buy(side="sell", reduce_only=True),
+        buy(side="sell", short=True),
+    ]
+    assert all(client_order_id(v) != base for v in variants)
+    assert len({client_order_id(v) for v in variants}) == len(variants)
+
+
+def test_client_order_id_refuses_malformed_intent():
+    with pytest.raises(ValueError):
+        client_order_id(buy(notional_usd=math.nan))
+    with pytest.raises(ValueError):
+        client_order_id({"side": "buy"})
