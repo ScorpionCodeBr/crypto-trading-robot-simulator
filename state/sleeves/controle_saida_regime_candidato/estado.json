@@ -1,9 +1,9 @@
 {
   "caixa_usd": 10000.0,
   "posicoes": {},
-  "ciclos": 4,
+  "ciclos": 5,
   "trades": 0,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-16T06:42:45.821968+00:00"
+  "atualizado_em": "2026-12-16T07:43:55.825929+00:00"
 }
