@@ -669,6 +669,46 @@ exposure when the regime turns, not only pausing new exposure.
   not move the P1 sample clock, and authorises no live change or
   real money by itself. P1 remains open on the live sample.
 
+## Live comparison: controle_saida_regime_candidato — registered 2026-12-15
+
+Decision, approved by the owner's delegation on 2026-12-15 ("make
+the best technical choice"): **yes** — the qualified candidate
+enters as a live **paper comparison sleeve**, in parallel, in its
+own fictional US$ 10,000 wallet, **without replacing the current
+thesis** and with no real money. This is parallel selection with
+criteria fixed in advance; the backtest qualification above is not
+adoption evidence.
+
+Criteria registered here **before its first live cycle**:
+
+- **Sample floor (P1):** the comparison is judged only after
+  **≥ 30 live days and ≥ 30 closed trades** of the candidate
+  sleeve, counted from its first live cycle. Before that floor,
+  no success or failure is declared, whatever the interim numbers.
+- **Success (all required):** over that same live window, net of
+  all fees and slippage, the candidate (a) beats the buy-and-hold
+  ruler, (b) beats the DCA ruler, and (c) beats the current
+  thesis (controle) — each measured over the identical window.
+  Meeting all three makes it eligible to be *considered* as a
+  successor thesis under the swap rule; it does not adopt it, and
+  any swap still needs the owner's express decision.
+- **Failure:** if the sample floor is reached and any of (a)–(c)
+  fails, the candidate is discarded as a successor (it may keep
+  running as a recorded comparison only if a new registration
+  says so); it is not retuned under this registration.
+- **P0 rules stay in force:** funding is unverified, so **no new
+  shorts** — the candidate is long-only by construction
+  (`permitir_short: False`), and the suspension applies to every
+  sleeve. Same engine, fees, reserve floor and caps as registered
+  for the candidate; parameters frozen as
+  `controle_saida_regime_candidato-v1`.
+- **Honest limits:** one live window is one regime; beating the
+  rulers and the current thesis in it is necessary, not proof of
+  edge. This comparison does not move the P1 sample clock of the
+  current thesis, is not P1.2 evidence, and authorises no real
+  money — P1, P2 (testnet) and an express owner decision still
+  gate anything real.
+
 ## P2 — Mandatory testnet (only after P1)
 
 Testnet does not depend on any paper-trading result. It exists to test

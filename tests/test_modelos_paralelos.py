@@ -1,6 +1,6 @@
 """Parallel models added 2026-12-11: two rulers (buy_and_hold, dca)
 and three extra variants (tese_antiga, score_baixo, momentum_forte).
-Total: controle + 9 sleeves = 10 models running in parallel, each in
+Total: controle + 10 sleeves = 11 models running in parallel, each in
 its own virtual US$ 10,000 wallet."""
 from simulador.agente import SLEEVES, VARIANTES, rodar_ciclo
 from simulador.config import Config
@@ -13,22 +13,21 @@ def _serie(moeda, precos):
 
 
 def test_dez_modelos_em_paralelo():
-    # 10 live models (controle + 9 sleeves) plus four backtest-only
-    # candidates that must never run live (PORTAO.md, candidates
-    # controle_v3_candidato, controle_posicao_candidato and
-    # controle_regime_candidato — discarded — and
-    # controle_saida_regime_candidato, pre-registered 2026-12-15).
+    # 11 live models (controle + 10 sleeves) plus three discarded
+    # backtest-only candidates that must never run live (PORTAO.md).
+    # controle_saida_regime_candidato qualified in backtest and was
+    # added as a live paper comparison sleeve 2026-12-15 by the
+    # owner's delegated decision; the current thesis is unchanged.
     assert len(VARIANTES) == 14
-    assert len(SLEEVES) == 9
+    assert len(SLEEVES) == 10
     assert set(SLEEVES) == set(VARIANTES) - {"controle",
                                               "controle_v3_candidato",
                                               "controle_posicao_candidato",
-                                              "controle_regime_candidato",
-                                              "controle_saida_regime_candidato"}
+                                              "controle_regime_candidato"}
     assert "controle_v3_candidato" not in SLEEVES
     assert "controle_posicao_candidato" not in SLEEVES
     assert "controle_regime_candidato" not in SLEEVES
-    assert "controle_saida_regime_candidato" not in SLEEVES
+    assert "controle_saida_regime_candidato" in SLEEVES
 
 
 def test_buy_and_hold_compra_tudo_e_nunca_vende():

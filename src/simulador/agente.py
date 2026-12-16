@@ -203,7 +203,12 @@ VARIANTES = {
                                   "permitir_short": False,
                                   "max_por_moeda_pct": 0.08,
                                   "regime_momentum_mediano_minimo_pct": 0.0},
-    # CANDIDATE ONLY — not in SLEEVES, never runs live, not adopted.
+    # LIVE COMPARISON SLEEVE — qualified in backtest and added to
+    # SLEEVES 2026-12-15 by the owner's delegated decision ("make
+    # the best technical choice"); paper only, own fictional
+    # wallet, the current thesis is NOT replaced. Success/failure
+    # criteria for the live comparison are pre-registered in
+    # PORTAO.md before its first live cycle.
     # Pre-registered 2026-12-15 in PORTAO.md ("Candidate
     # controle_saida_regime_candidato") BEFORE any backtest of it
     # was run, after controle_regime_candidato was discarded:
@@ -228,7 +233,8 @@ VARIANTES = {
         "regime_saida_momentum_mediano_pct": 0.0},
 }
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
-           "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte"]
+           "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte",
+           "controle_saida_regime_candidato"]
 # Binance fees (same as the real robot) live ONLY in config.py
 # (Config.taxa_spot_pct / taxa_futures_pct / slippage_pct / gas_usd,
 # gate P0.5): agente used to duplicate them as module constants, so
