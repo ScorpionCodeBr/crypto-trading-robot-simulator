@@ -536,6 +536,42 @@ while it is falling.
   thesis, > 2 p.p. ahead with the current thesis negative); it is
   not P1.2 evidence, does not move the P1 sample clock, and
   authorises no live change by itself.
+- **Evaluation run, 2026-12-15 — candidate DISCARDED.** Run exactly
+  as registered (pre-registration commit `76b8cc3` published before
+  the first candidate backtest; same engine/fees, walk-forward,
+  rulers). Net return / max drawdown / trades / fees / Sharpe /
+  walk-forward train→test, vs buy-and-hold and DCA:
+  P0.1 window **+12.04%** / 8.74% / 66 / US$ 81.06 / 2.07 /
+  +12.27%→−0.23% (BH −28.77%, DCA −32.29%); period 2 **−1.31%** /
+  5.22% / 53 / US$ 63.40 / −0.32 / −0.75%→−1.84% (BH −16.57%,
+  DCA −7.81%); 2025-12-17..2026-04-16 **−11.10%** / 15.17% / 90 /
+  US$ 105.97 / −2.10 / −12.73%→+1.52% (BH −24.04%, DCA −2.28%);
+  2025-08-18..2025-12-16 **−26.19%** / 26.37% / 80 / US$ 92.25 /
+  −5.50 / −14.02%→−8.58% (BH −37.32%, DCA −24.69%); rally block
+  2025-04-19..2025-08-17 **+5.67%** / 12.69% / 118 / US$ 142.25 /
+  0.89 / −5.18%→+10.38% (BH +19.59%, DCA +22.80%). Against the
+  registered criteria: (a) positive in 2 of 5 periods — met;
+  (b) drawdown < 20% in every period — **failed** (26.37% in
+  2025-08-18..2025-12-16, worse than the sizing candidate's
+  21.99%); (c) rally block beats controle-v2's +5.34% — met,
+  barely (+5.67%, below the sizing candidate's +6.85%). The regime
+  gate as registered therefore does not discriminate where it
+  matters: it clearly helped the P0.1 window (+7.99%→+12.04%,
+  drawdown 12.18%→8.74%) and period 2, but in the deep falling
+  block pausing entries did not contain the drawdown — positions
+  already open ride the fall, and re-entries on bear-market
+  bounces (median 7-day momentum briefly ≥ 0 inside a downtrend)
+  re-concentrate at 8% into the next leg down. The candidate is
+  discarded, not retuned; its frozen parameters stay in
+  `VARIANTES` only as the record of what was tested, still never
+  live. What the next candidate must explain is sharper still:
+  entry-side discrimination alone cannot fix a drawdown that is
+  mostly open positions riding a falling market — the exit/risk
+  side (how fast exposure is cut once the regime turns, not only
+  whether new exposure opens) is where the falling block is lost,
+  without giving back the rally capture the 8% slice proved.
+  P1 remains open on the live sample; nothing here is gate
+  progress.
 
 ## P2 — Mandatory testnet (only after P1)
 
