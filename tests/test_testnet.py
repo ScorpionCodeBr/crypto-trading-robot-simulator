@@ -14,6 +14,7 @@ from simulador.config import Config
 from simulador.testnet import (
     GuardContext,
     OrderIntent,
+    build_unsigned_order_payload,
     client_order_id,
     validate_endpoint,
     validate_order_intent,
@@ -277,3 +278,71 @@ def test_client_order_id_refuses_malformed_intent():
         client_order_id(buy(notional_usd=math.nan))
     with pytest.raises(ValueError):
         client_order_id({"side": "buy"})
+
+
+# --- unsigned order payload (rehearsal only) ------------------------------
+# Literal expectations: a US$ 400 spot buy is the registered 4% cap on
+# US$ 10,000; payloads carry no timestamp/signature/credential fields.
+
+SPOT = "https://testnet.binance.vision/api/v3/order"
+FUTURES = "https://testnet.binancefuture.com/fapi/v1/order"
+
+
+def test_payload_for_approved_spot_buy_is_unsigned_and_exact():
+    payload = build_unsigned_order_payload(buy(), ctx(), SPOT)
+    client_id = payload.pop("newClientOrderId")
+    assert payload == {
+        "environment": "spot_testnet",
+        "symbol": "BTCUSDT",
+        "side": "BUY",
+        "type": "MARKET",
+        "notionalUsd": "400.00",
+        "reduceOnly": False,
+        "unsigned": True,
+    }
+    assert re.fullmatch(r"simtn-[0-9a-f]{24}", client_id)
+    # Same decision rehearsed twice -> same id (retry-safe).
+    again = build_unsigned_order_payload(buy(), ctx(), SPOT)
+    assert again["newClientOrderId"] == client_id
+
+
+def test_payload_refuses_mainnet_and_guard_rejections():
+    with pytest.raises(ValueError, match="endpoint_not_allowlisted"):
+        build_unsigned_order_payload(buy(), ctx(), "https://api.binance.com")
+    with pytest.raises(ValueError, match="kill_switch_active"):
+        build_unsigned_order_payload(
+            buy(), ctx(kill_switch_active=True), SPOT)
+    with pytest.raises(ValueError, match="per_coin_cap_exceeded"):
+        build_unsigned_order_payload(buy(400.01), ctx(), SPOT)
+
+
+def test_payload_book_must_match_endpoint():
+    close_long = buy(side="sell", reduce_only=True)
+    with pytest.raises(ValueError, match="endpoint_book_mismatch"):
+        build_unsigned_order_payload(
+            close_long, ctx(existing_position_usd=400.0), FUTURES)
+    close_short = OrderIntent(
+        side="buy", symbol="ETHUSDT", notional_usd=300.0,
+        reference="ciclo-9-fecha-short-eth", reduce_only=True, short=True)
+    with pytest.raises(ValueError, match="endpoint_book_mismatch"):
+        build_unsigned_order_payload(
+            close_short, ctx(existing_position_usd=300.0), SPOT)
+
+
+def test_payload_close_short_on_futures_and_new_short_still_suspended():
+    close_short = OrderIntent(
+        side="buy", symbol="ETHUSDT", notional_usd=300.0,
+        reference="ciclo-9-fecha-short-eth", reduce_only=True, short=True)
+    # Kill switch on: closing must still rehearse (never trap a position).
+    payload = build_unsigned_order_payload(
+        close_short,
+        ctx(existing_position_usd=300.0, kill_switch_active=True), FUTURES)
+    assert payload["environment"] == "futures_testnet"
+    assert payload["side"] == "BUY" and payload["reduceOnly"] is True
+    assert payload["leverage"] == 1 and payload["notionalUsd"] == "300.00"
+    open_short = OrderIntent(
+        side="sell", symbol="ETHUSDT", notional_usd=300.0,
+        reference="ciclo-9-abre-short-eth", short=True)
+    with pytest.raises(
+            ValueError, match="shorts_suspended_funding_unverified"):
+        build_unsigned_order_payload(open_short, ctx(), FUTURES)

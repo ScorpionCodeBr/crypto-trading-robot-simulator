@@ -392,3 +392,60 @@ def client_order_id(intent) -> str:
     ])
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return "simtn-" + digest[:24]
+
+
+# --- Unsigned order payload (rehearsal only) -----------------------------
+
+def build_unsigned_order_payload(intent, context, endpoint_url) -> dict:
+    """Translate a guard-approved intent into an unsigned payload.
+
+    Advance-front slice (gate P2 preparation, 2026-12-16): the future
+    testnet execution layer must never be able to shape an order that
+    bypassed the guard, so this builder re-runs BOTH checks itself —
+    endpoint allowlist and order-intent limits — and raises ValueError
+    with the guard's reason codes if either refuses. Long-book orders
+    belong on the spot testnet, short-book orders on the futures
+    testnet; a mismatch is refused here even if each check alone
+    would pass.
+
+    The result is a rehearsal artifact, not a request: it carries no
+    timestamp, no signature and no credential, and this module still
+    makes no network call and places no order. ``notionalUsd`` is the
+    rehearsal size in dollars; converting it to a base-asset quantity
+    needs a live price and the exchange's lot filters, which belong to
+    the real P2 layer (after P1, with the owner's testnet account) —
+    inventing that conversion offline would rehearse the wrong thing.
+    """
+    endpoint = validate_endpoint(endpoint_url)
+    if not endpoint.ok:
+        raise ValueError("; ".join(endpoint.reasons))
+    verdict = validate_order_intent(intent, context)
+    if not verdict.ok:
+        raise ValueError("; ".join(verdict.reasons))
+    reasons = []
+    coerced = _coerce_intent(intent, reasons)
+    if coerced is None:  # unreachable after a passing verdict; fail closed
+        raise ValueError("; ".join(reasons))
+    intent = coerced
+
+    expected = "futures_testnet" if intent.short else "spot_testnet"
+    if endpoint.environment != expected:
+        raise ValueError(
+            "endpoint_book_mismatch: "
+            + ("short-book orders belong on the futures testnet"
+               if intent.short else
+               "long-book orders belong on the spot testnet"))
+
+    payload = {
+        "environment": endpoint.environment,
+        "symbol": intent.symbol,
+        "side": intent.side.strip().upper(),
+        "type": "MARKET",
+        "notionalUsd": f"{float(intent.notional_usd):.2f}",
+        "reduceOnly": intent.reduce_only,
+        "newClientOrderId": client_order_id(intent),
+        "unsigned": True,
+    }
+    if intent.short:
+        payload["leverage"] = 1
+    return payload

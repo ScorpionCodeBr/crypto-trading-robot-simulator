@@ -857,3 +857,26 @@ days) — and every report surface inherits it from that one text.
 Nothing else changed: `funding_verificado` stays False, new shorts
 remain suspended, thesis and gate rules untouched, fictitious
 money only.
+
+## P2 testnet preparation: unsigned order payload builder (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `build_unsigned_order_payload` in
+`src/simulador/testnet.py` translates an order intent into the
+exchange-shaped payload the future P2 layer would send, but only by
+re-running both guard checks itself (endpoint allowlist + intent
+limits) and refusing — with the guard's reason codes — anything
+either check rejects, including a book/endpoint mismatch (long book
+on spot testnet, short book on futures testnet). The payload is a
+rehearsal artifact: no timestamp, no signature, no credential, no
+network call, no order placed; `notionalUsd` stays in dollars because
+converting to base-asset quantity needs a live price and lot filters
+that belong to the real P2 layer. Verified by 4 new tests with
+hand-written literal payloads (277 tests green): approved US$ 400
+spot buy exact and retry-stable, mainnet/kill-switch/over-cap
+refused, book mismatch refused both ways, close-short rehearses on
+futures even under the kill switch, and opening a new short is still
+refused while funding is unverified (P0.3). This is preparation only,
+not P2 progress: P2 still comes only after P1, still requires at
+least 14 testnet days and the owner's later real-person account/key
+step. No mainnet, no real money, thesis and gate rules untouched.
