@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 8773.79,
+  "caixa_usd": 9138.29,
   "posicoes": {
     "tron": {
       "qtd": 1455.009107,
@@ -8,15 +8,11 @@
     "litecoin": {
       "qtd": 9.967557,
       "preco_medio": 40.07
-    },
-    "stellar": {
-      "qtd": 3210.610932,
-      "preco_medio": 0.1244
     }
   },
-  "ciclos": 89,
-  "trades": 5,
+  "ciclos": 90,
+  "trades": 6,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-16T23:02:56.774554+00:00"
+  "atualizado_em": "2026-12-17T00:04:04.698278+00:00"
 }
