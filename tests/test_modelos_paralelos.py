@@ -18,8 +18,10 @@ def test_dez_modelos_em_paralelo():
     # controle_saida_regime_candidato qualified in backtest and was
     # added as a live paper comparison sleeve 2026-12-15 by the
     # owner's delegated decision; the current thesis is unchanged.
-    assert len(VARIANTES) == 14
-    assert len(SLEEVES) == 10
+    # 2026-12-17: nine tournament theses appended (teses_torneio.py,
+    # THESES.md) — 20 live models, the eleven above untouched.
+    assert len(VARIANTES) == 23
+    assert len(SLEEVES) == 19
     assert set(SLEEVES) == set(VARIANTES) - {"controle",
                                               "controle_v3_candidato",
                                               "controle_posicao_candidato",
@@ -34,6 +36,11 @@ def test_dez_modelos_em_paralelo():
                            "so_long", "buy_and_hold", "dca", "tese_antiga",
                            "score_baixo", "momentum_forte"]
     assert SLEEVES[9] == "controle_saida_regime_candidato"
+    assert SLEEVES[10:] == ["rompimento_donchian", "cruzamento_medias",
+                            "rsi_reversao", "momentum_top5",
+                            "volatilidade_alvo", "paridade_risco",
+                            "caixa_inteligente", "dca_queda",
+                            "tendencia_trailing"]
 
 
 def test_candidata_comeca_com_carteira_nova_de_10k():

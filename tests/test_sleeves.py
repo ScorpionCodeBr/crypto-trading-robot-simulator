@@ -30,7 +30,13 @@ def test_variantes_definidas():
                               "controle_v3_candidato",
                               "controle_posicao_candidato",
                               "controle_regime_candidato",
-                              "controle_saida_regime_candidato"}
+                              "controle_saida_regime_candidato",
+                              # Tournament theses, 2026-12-17 (THESES.md)
+                              "rompimento_donchian", "cruzamento_medias",
+                              "rsi_reversao", "momentum_top5",
+                              "volatilidade_alvo", "paridade_risco",
+                              "caixa_inteligente", "dca_queda",
+                              "tendencia_trailing"}
     # Candidate only (never a live sleeve): wider exit hysteresis and
     # no take-profit vs controle-v2, everything else identical.
     cand = VARIANTES["controle_v3_candidato"]

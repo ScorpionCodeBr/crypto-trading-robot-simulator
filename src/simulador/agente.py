@@ -235,6 +235,16 @@ VARIANTES = {
 SLEEVES = ["take_profit", "reversao", "entrada_antecipada", "so_long",
            "buy_and_hold", "dca", "tese_antiga", "score_baixo", "momentum_forte",
            "controle_saida_regime_candidato"]
+# Tournament theses added 2026-12-17 (teses_torneio.py, THESES.md):
+# nine structurally different long-only hypotheses, appended AFTER
+# the eleven live models above, whose rules, order and wallets are
+# untouched. Each new sleeve is born by code on its first cycle
+# (own fictional US$ 10,000, birth row in its history); no state
+# file is created or edited by hand.
+from .teses_torneio import SLEEVES_TORNEIO, VARIANTES_TORNEIO  # noqa: E402
+
+VARIANTES.update(VARIANTES_TORNEIO)
+SLEEVES = SLEEVES + SLEEVES_TORNEIO
 # Binance fees (same as the real robot) live ONLY in config.py
 # (Config.taxa_spot_pct / taxa_futures_pct / slippage_pct / gas_usd,
 # gate P0.5): agente used to duplicate them as module constants, so
@@ -543,6 +553,14 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     if params.get("modo") in ("buy_and_hold", "dca"):
         return _carimbar_fonte(
             _ciclo_regua(series, carteira, config, agora, ciclo, params["modo"]),
+            series)
+    # Tournament theses (2026-12-17): same accounting, fees, reserve,
+    # governor and closed-candle discipline, different hypothesis.
+    if params.get("motor") == "torneio":
+        from .teses_torneio import rodar_ciclo_torneio
+        return _carimbar_fonte(
+            rodar_ciclo_torneio(series, carteira, config, agora, variante,
+                                ciclo=ciclo, governador=governador),
             series)
     sc_compra = params["score_compra"]
     sc_venda = params["score_venda"]
