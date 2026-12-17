@@ -1183,3 +1183,186 @@ def validate_request_timing(timestamp_ms, server_time_ms,
     if reasons:
         return _reject(reasons)
     return ValidationResult(ok=True)
+
+
+# --- Execution-response reconciliation (rehearsal only) ------------------
+# Gate P2 passes only with "no unexplained execution failure" and
+# testnet behaviour replicating the simulator "within real
+# fill/slippage tolerance" (PORTAO.md). Those sentences are checkable
+# only if every exchange response is mechanically reconciled against
+# the guard-approved payload that produced it: same symbol, side,
+# client order id and original quantity; executed quantity inside
+# [0, quantity]; status coherent with what actually executed; and
+# the average fill price judged for ADVERSE slippage in the order's
+# own direction (a buy filling above, a sell filling below the
+# decision price). Anything incoherent, unknown or outside the
+# caller-supplied tolerance is classified unexplained / flagged for
+# investigation, never rounded into success. The tolerance is a
+# required argument on purpose: P2 has not pre-registered a number
+# yet, so this module must not invent one. Pure and offline: the
+# response is caller-supplied (at P2, the testnet's own reply);
+# nothing is fetched, signed or sent, and no order is placed here.
+
+_EXECUTION_STATUSES = {"NEW", "PARTIALLY_FILLED", "FILLED", "CANCELED",
+                       "REJECTED", "EXPIRED", "EXPIRED_IN_MATCH"}
+_TERMINAL_STATUSES = {"FILLED", "CANCELED", "REJECTED", "EXPIRED",
+                      "EXPIRED_IN_MATCH"}
+
+
+@dataclass(frozen=True)
+class ExecutionReconciliation:
+    """Verdict on one exchange response vs the approved payload.
+
+    ``classification`` is one of ``filled``, ``partially_filled``
+    (still open), ``terminal_partial`` (canceled/expired after a
+    partial fill — real exposure exists and must be booked),
+    ``rejected``, ``open``, ``terminal_unfilled`` or
+    ``unexplained``. ``needs_investigation`` is True for anything
+    unexplained and for a coherent fill whose adverse slippage
+    exceeds the caller's tolerance: under P2 neither may be filed
+    as a clean execution. Money/quantity fields are decimal strings
+    or None when the response could not be trusted that far.
+    """
+
+    classification: str
+    terminal: bool
+    needs_investigation: bool
+    reasons: tuple = ()
+    executed_qty: str | None = None
+    quote_qty: str | None = None
+    average_price: str | None = None
+    adverse_slippage_fraction: str | None = None
+
+    @property
+    def codes(self) -> tuple:
+        return tuple(r.split(":", 1)[0] for r in self.reasons)
+
+
+def _exact_decimal(value):
+    """Decimal from str/int/Decimal only; floats/bools never coerced."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+        return None
+    try:
+        number = Decimal(value.strip()) if isinstance(value, str) else Decimal(value)
+    except (InvalidOperation, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
+def reconcile_execution_response(payload, response, expected_price_usd,
+                                 max_adverse_slippage_fraction):
+    """Reconcile one (future testnet) order response, fail closed.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17). Spot
+    spells the spent quote ``cummulativeQuoteQty``, futures
+    ``cumQuote``; either is accepted, both present must agree.
+    Bad caller input never raises: it returns ``unexplained`` with
+    stable reason codes, because at P2 an unreadable response is
+    itself an execution failure to investigate, not a crash that
+    loses the record.
+    """
+    def unexplained(reasons, terminal=False):
+        return ExecutionReconciliation("unexplained", terminal, True,
+                                       tuple(reasons))
+
+    if not isinstance(payload, dict) or not isinstance(response, dict):
+        return unexplained(["execution_not_a_record: payload and "
+                            "response must both be dicts"])
+    expected = _exact_decimal(expected_price_usd)
+    tolerance = _exact_decimal(max_adverse_slippage_fraction)
+    quantity = _exact_decimal(payload.get("quantity"))
+    reasons = []
+    if expected is None or expected <= 0:
+        reasons.append("execution_expected_price_invalid: decision "
+                       "price must be a positive exact decimal")
+    if tolerance is None or tolerance < 0:
+        reasons.append("execution_tolerance_invalid: adverse-slippage "
+                       "tolerance must be a non-negative exact "
+                       "fraction supplied by the caller")
+    if quantity is None or quantity <= 0:
+        reasons.append("execution_quantity_invalid: payload carries "
+                       "no positive quantity to reconcile against")
+    if reasons:
+        return unexplained(reasons)
+
+    status = response.get("status")
+    terminal = status in _TERMINAL_STATUSES
+    if status not in _EXECUTION_STATUSES:
+        return unexplained([f"execution_status_unknown: {status!r} is "
+                            "not a documented order status"])
+    if response.get("symbol") != payload.get("symbol"):
+        reasons.append("execution_symbol_mismatch: response is for a "
+                       "different symbol than the approved payload")
+    if response.get("side") != payload.get("side"):
+        reasons.append("execution_side_mismatch: response side "
+                       "differs from the approved payload")
+    if response.get("clientOrderId") != payload.get("newClientOrderId"):
+        reasons.append("execution_client_id_mismatch: response does "
+                       "not carry the payload's idempotency id, so it "
+                       "cannot be tied to this decision")
+    if "origQty" in response and _exact_decimal(response["origQty"]) != quantity:
+        reasons.append("execution_orig_qty_mismatch: exchange "
+                       "recorded a different original quantity")
+
+    executed = _exact_decimal(response.get("executedQty"))
+    quote_spot = (_exact_decimal(response["cummulativeQuoteQty"])
+                  if "cummulativeQuoteQty" in response else None)
+    quote_fut = (_exact_decimal(response["cumQuote"])
+                 if "cumQuote" in response else None)
+    if ("cummulativeQuoteQty" in response and "cumQuote" in response
+            and quote_spot != quote_fut):
+        reasons.append("execution_quote_contradictory: spot and "
+                       "futures quote fields disagree")
+    quote = quote_spot if quote_spot is not None else quote_fut
+    if executed is None or quote is None:
+        reasons.append("execution_amounts_invalid: executedQty and "
+                       "the cumulative quote must be exact decimals")
+        return unexplained(reasons, terminal)
+    if not 0 <= executed <= quantity:
+        reasons.append("execution_executed_out_of_range: executed "
+                       "quantity is outside [0, approved quantity]")
+    if (executed == 0) != (quote == 0) or quote < 0:
+        reasons.append("execution_quote_incoherent: quote spent must "
+                       "be positive exactly when something executed")
+    coherent = {
+        "FILLED": executed == quantity,
+        "PARTIALLY_FILLED": 0 < executed < quantity,
+        "NEW": executed == 0,
+        "REJECTED": executed == 0,
+    }.get(status, True)  # canceled/expired may carry any partial
+    if not coherent:
+        reasons.append(f"execution_status_incoherent: status {status} "
+                       "contradicts the executed quantity")
+    if reasons:
+        return unexplained(reasons, terminal)
+
+    if status == "FILLED":
+        classification = "filled"
+    elif status == "PARTIALLY_FILLED":
+        classification = "partially_filled"
+    elif status == "REJECTED":
+        classification = "rejected"
+    elif status == "NEW":
+        classification = "open"
+    elif executed > 0:
+        classification = "terminal_partial"
+    else:
+        classification = "terminal_unfilled"
+
+    average = adverse = None
+    investigate = classification == "rejected"
+    if executed > 0:
+        average = quote / executed
+        adverse = ((average - expected) if payload.get("side") == "BUY"
+                   else (expected - average)) / expected
+        if adverse > tolerance:
+            investigate = True
+            reasons.append(
+                "execution_slippage_beyond_tolerance: adverse fill "
+                f"slippage {adverse} exceeds the caller-supplied "
+                f"tolerance {tolerance}")
+    return ExecutionReconciliation(
+        classification, terminal, investigate, tuple(reasons),
+        executed_qty=str(executed), quote_qty=str(quote),
+        average_price=None if average is None else str(average),
+        adverse_slippage_fraction=None if adverse is None else str(adverse))

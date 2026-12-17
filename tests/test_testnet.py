@@ -1024,3 +1024,118 @@ def test_request_timing_refuses_masking_and_coercion():
     for bad in (0, -5):
         r = validate_request_timing(bad, server)
         assert not r.ok and "timing_clock_invalid" in r.codes
+
+
+# --- Execution-response reconciliation (2026-12-17) ---------------------
+# Hand literals only: approved quantity 2 at a decision price of
+# US$ 100. A buy spending 201 for 2 filled at 100.5, i.e. 0.5%
+# adverse; a sell receiving 201 filled 0.5% BETTER than decision.
+from simulador.testnet import reconcile_execution_response  # noqa: E402
+
+_PAYLOAD = {"symbol": "ETHUSDT", "side": "BUY", "quantity": "2.000",
+            "newClientOrderId": "sim-305-eth"}
+
+
+def _response(**over):
+    base = {"symbol": "ETHUSDT", "side": "BUY",
+            "clientOrderId": "sim-305-eth", "status": "FILLED",
+            "origQty": "2.000", "executedQty": "2.000",
+            "cummulativeQuoteQty": "200.10"}
+    base.update(over)
+    return base
+
+
+def test_reconcile_clean_fill_within_tolerance():
+    r = reconcile_execution_response(_PAYLOAD, _response(), "100", "0.001")
+    assert (r.classification, r.terminal, r.needs_investigation) == \
+        ("filled", True, False)
+    assert r.average_price == "100.05"  # 200.10 / 2, by hand
+    assert r.adverse_slippage_fraction == "0.0005"
+
+
+def test_reconcile_buy_beyond_tolerance_is_investigated_not_clean():
+    r = reconcile_execution_response(
+        _PAYLOAD, _response(cummulativeQuoteQty="201.00"), "100", "0.001")
+    assert r.classification == "filled" and r.needs_investigation
+    assert r.codes == ("execution_slippage_beyond_tolerance",)
+    assert r.adverse_slippage_fraction == "0.005"
+
+
+def test_reconcile_sell_direction_same_money_is_favourable():
+    payload = {**_PAYLOAD, "side": "SELL"}
+    r = reconcile_execution_response(
+        payload, _response(side="SELL", cummulativeQuoteQty="201.00"),
+        "100", "0.001")
+    assert r.classification == "filled" and not r.needs_investigation
+    assert r.adverse_slippage_fraction == "-0.005"
+
+
+def test_reconcile_partial_open_and_terminal_partial():
+    open_r = reconcile_execution_response(
+        _PAYLOAD, _response(status="PARTIALLY_FILLED",
+                            executedQty="0.500",
+                            cummulativeQuoteQty="50.00"), "100", "0.001")
+    assert (open_r.classification, open_r.terminal) == \
+        ("partially_filled", False)
+    dead = reconcile_execution_response(
+        _PAYLOAD, _response(status="CANCELED", executedQty="0.500",
+                            cummulativeQuoteQty="50.00"), "100", "0.001")
+    # Real exposure exists despite the cancel: never "unfilled".
+    assert (dead.classification, dead.terminal, dead.executed_qty) == \
+        ("terminal_partial", True, "0.500")
+
+
+def test_reconcile_rejected_and_new():
+    rej = reconcile_execution_response(
+        _PAYLOAD, _response(status="REJECTED", executedQty="0",
+                            cummulativeQuoteQty="0"), "100", "0.001")
+    assert rej.classification == "rejected" and rej.needs_investigation
+    assert rej.average_price is None
+    new = reconcile_execution_response(
+        _PAYLOAD, _response(status="NEW", executedQty="0",
+                            cummulativeQuoteQty="0"), "100", "0.001")
+    assert (new.classification, new.terminal) == ("open", False)
+
+
+def test_reconcile_futures_quote_spelling():
+    resp = _response()
+    del resp["cummulativeQuoteQty"]
+    resp["cumQuote"] = "200.10"
+    assert reconcile_execution_response(
+        _PAYLOAD, resp, "100", "0.001").classification == "filled"
+    resp["cummulativeQuoteQty"] = "199.00"  # both, disagreeing
+    r = reconcile_execution_response(_PAYLOAD, resp, "100", "0.001")
+    assert r.classification == "unexplained"
+    assert "execution_quote_contradictory" in r.codes
+
+
+@pytest.mark.parametrize("over,code", [
+    ({"clientOrderId": "someone-else"}, "execution_client_id_mismatch"),
+    ({"symbol": "BTCUSDT"}, "execution_symbol_mismatch"),
+    ({"side": "SELL"}, "execution_side_mismatch"),
+    ({"origQty": "3.000"}, "execution_orig_qty_mismatch"),
+    ({"executedQty": "2.001", "cummulativeQuoteQty": "200.10"},
+     "execution_executed_out_of_range"),
+    ({"executedQty": "1.000", "cummulativeQuoteQty": "100.00"},
+     "execution_status_incoherent"),          # FILLED but half done
+    ({"status": "REJECTED"}, "execution_status_incoherent"),
+    ({"executedQty": "0", "cummulativeQuoteQty": "5.00",
+      "status": "CANCELED"}, "execution_quote_incoherent"),
+    ({"status": "SETTLED"}, "execution_status_unknown"),
+    ({"executedQty": 2.0}, "execution_amounts_invalid"),  # float refused
+])
+def test_reconcile_incoherent_responses_are_unexplained(over, code):
+    r = reconcile_execution_response(_PAYLOAD, _response(**over),
+                                     "100", "0.001")
+    assert r.classification == "unexplained" and r.needs_investigation
+    assert code in r.codes
+
+
+def test_reconcile_bad_caller_input_never_raises_or_invents_tolerance():
+    for args in [(None, _response(), "100", "0.001"),
+                 (_PAYLOAD, _response(), "0", "0.001"),
+                 (_PAYLOAD, _response(), "100", "-0.1"),
+                 ({**_PAYLOAD, "quantity": "0"}, _response(), "100", "0.001"),
+                 (_PAYLOAD, _response(), "100", 0.001)]:  # float tolerance
+        r = reconcile_execution_response(*args)
+        assert r.classification == "unexplained" and r.needs_investigation

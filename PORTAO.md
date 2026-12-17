@@ -1119,3 +1119,36 @@ mainnet, no real money, thesis and gate rules untouched; new shorts
 remain suspended while funding is unverified (P0.3: 15 consecutive
 covered cycles with the OKX proxy applied at the 2026-12-17 11:17
 UTC cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: execution-response reconciliation (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `reconcile_execution_response` in
+`src/simulador/testnet.py` makes P2's own pass sentences mechanical
+— "no unexplained execution failure" and behaviour replicating the
+simulator "within real fill/slippage tolerance". Every (future
+testnet) response is reconciled against the guard-approved payload:
+same symbol, side, client order id and original quantity; executed
+quantity inside [0, approved]; status coherent with what executed
+(a FILLED that executed half, a REJECTED that executed something,
+quote spent with nothing executed — all unexplained); canceled or
+expired after a partial fill is `terminal_partial`, never unfilled,
+because real exposure must be booked. Average fill price is judged
+for adverse slippage in the order's own direction, against a
+tolerance the caller must supply — P2 has not pre-registered that
+number yet, so the module invents none; a coherent fill beyond it
+is flagged for investigation, not filed clean, and rejections are
+flagged too. Exact decimals only (floats refused), spot
+`cummulativeQuoteQty` and futures `cumQuote` both read and required
+to agree when both appear, unreadable input returns `unexplained`
+with stable codes instead of crashing away the record. Verified by
+hand literals (quantity 2 at US$ 100: 200.10 fills at 100.05, 0.05%
+adverse; 201.00 is 0.5% adverse for a buy and 0.5% favourable for
+a sell). Preparation only, not P2 progress: P2 still comes only
+after P1, still requires at least 14 testnet days and the owner's
+later real-person account/key step, and the slippage tolerance
+itself must be pre-registered before P2 starts. No mainnet, no
+real money, thesis and gate rules untouched; new shorts remain
+suspended while funding is unverified (P0.3 at the 2026-12-17
+14:21 UTC cycle: 18 consecutive covered cycles with the OKX proxy
+applied, 0 whole days, not eligible for the >= 7-day rule).
