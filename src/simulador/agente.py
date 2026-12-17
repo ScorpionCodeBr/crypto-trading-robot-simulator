@@ -35,12 +35,12 @@ This is NOT financial advice and does NOT promise profit. It is a laboratory.
 from __future__ import annotations
 
 import csv
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import DEFAULT_CONFIG, Config
 from .data import SeriePrecos
+from .estado_atomico import carregar_com_recuperacao, escrever_json_atomico
 from .portfolio import Carteira
 from .portao import shorts_novos_permitidos
 from .scoring import pontuar
@@ -314,9 +314,19 @@ def ganho_esperado_pct(score: dict) -> float:
 
 
 def carregar_estado(caminho: Path) -> dict:
-    if not caminho.exists():
+    # Atomic-state recovery (2026-12-17): a truncated/corrupt state
+    # falls back to the newest readable backup, loudly; unreadable
+    # everywhere raises instead of inventing an empty wallet. Only a
+    # genuinely absent state means a new wallet. Durability only --
+    # no decision, size or score changes.
+    dados, origem = carregar_com_recuperacao(caminho)
+    if origem == "ausente":
         return {"caixa_usd": None, "posicoes": {}, "ciclos": 0, "trades": 0}
-    return json.loads(caminho.read_text(encoding="utf-8"))
+    if origem != "principal":
+        print(f"ALERT: {caminho} was unreadable; state recovered from "
+              f"backup {origem}. The lost cycle, if any, is visible in "
+              "the history gap -- never silently rewritten.")
+    return dados
 
 
 def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
@@ -337,7 +347,7 @@ def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
         "cooldowns": cooldowns_ativos,
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
     }
-    caminho.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
+    escrever_json_atomico(caminho, estado)  # temp+fsync+replace, backups
 
 
 def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,

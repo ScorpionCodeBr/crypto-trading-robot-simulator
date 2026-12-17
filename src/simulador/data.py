@@ -28,6 +28,8 @@ import math
 import random
 from dataclasses import dataclass
 
+from .rede import decidir as _decidir_rede
+
 
 @dataclass
 class SeriePrecos:
@@ -161,10 +163,18 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
             if ate_ms is not None:
                 params["endTime"] = ate_ms
             resp = requests.get(url, params=params, timeout=20)
-            if resp.status_code in (429, 418):
-                espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
-                print(f"Binance rate-limited {moeda}, waiting {espera}s (attempt {tentativa + 1}/3)...")
-                time.sleep(min(espera, 60))
+            # Rate-limit/ban policy (rede.py, 2026-12-17): Retry-After
+            # is a floor, never capped; 418 stops this source for the
+            # cycle with no retry and no workaround (the old code
+            # retried a ban after at most 60s).
+            decisao = _decidir_rede(resp.status_code, resp.headers, tentativa)
+            if decisao.acao == "parar_fonte":
+                print(f"ALERT: {decisao.motivo}")
+                return series
+            if decisao.acao == "tentar_de_novo":
+                print(f"Rate-limited on {moeda}: {decisao.motivo} "
+                      f"(attempt {tentativa + 1}/3)...")
+                time.sleep(decisao.espera_s)
                 continue
             resp.raise_for_status()
             dados = resp.json()
@@ -329,10 +339,14 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
         dados = None
         for tentativa in range(3):
             resp = requests.get(url, params={"vs_currency": "usd", "days": dias + 1}, timeout=20)
-            if resp.status_code == 429:
-                espera = int(resp.headers.get("Retry-After", 10 * (tentativa + 1)))
-                print(f"CoinGecko rate-limited {moeda} (429), waiting {espera}s (attempt {tentativa + 1}/3)...")
-                time.sleep(min(espera, 60))
+            decisao = _decidir_rede(resp.status_code, resp.headers, tentativa)
+            if decisao.acao == "parar_fonte":
+                print(f"ALERT: {decisao.motivo}")
+                return series
+            if decisao.acao == "tentar_de_novo":
+                print(f"Fallback rate-limited on {moeda}: {decisao.motivo} "
+                      f"(attempt {tentativa + 1}/3)...")
+                time.sleep(decisao.espera_s)
                 continue
             resp.raise_for_status()
             dados = resp.json()["prices"]
