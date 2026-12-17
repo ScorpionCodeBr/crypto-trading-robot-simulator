@@ -82,12 +82,15 @@ CRITERIOS = CriteriosPortao()
 # and new shorts stay suspended.
 MARCA_PNL_SHORT_PROVISORIO = (
     "Short P&L in this result is provisional — funding term only "
-    "partly measured (gate P0.3, PORTAO.md): funding was unmeasured "
-    "before 2026-12-16 (the Binance futures endpoint is "
-    "region-blocked from the cloud runner); since then an OKX proxy "
-    "rate is measured and applied, but it is not yet verified "
-    "(needs >= 7 consecutive covered days), and new shorts are "
-    "suspended until verification."
+    "partly measured (gate P0.3, PORTAO.md): funding before "
+    "2026-12-16 was charged as zero live (the Binance futures "
+    "endpoint is region-blocked from the cloud runner) and is "
+    "re-measured from settled OKX proxy rates where the position "
+    "is reconstructable, in auditable correction rows; since then "
+    "an OKX proxy rate is measured and applied every cycle, but it "
+    "is not yet verified (needs >= 7 consecutive covered live "
+    "days; settled-data backfill never advances that clock), and "
+    "new shorts are suspended until verification."
 )
 
 # P0 items: every one is mandatory. Missing evidence counts as failure

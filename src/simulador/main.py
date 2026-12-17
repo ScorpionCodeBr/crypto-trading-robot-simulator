@@ -233,15 +233,45 @@ def _cmd_funding_evidencia(args) -> None:
     from simulador.evidencia_funding import coletar_evidencia_funding
     resultado = coletar_evidencia_funding(Path(args.state))
     print(_json.dumps(resultado, indent=2, ensure_ascii=False))
-    print(f"\nGate P0.3 funding: {resultado['dias_consecutivos']} "
-          f"consecutive covered day(s), eligible="
-          f"{resultado['elegivel_7_dias']}; new shorts stay suspended "
-          f"until a dated verification decision (PORTAO.md).")
+    print(f"\nGate P0.3 funding, LIVE clock: "
+          f"{resultado['dias_consecutivos']} of 7 consecutive covered "
+          f"day(s) ({resultado['sequencia_horas']}h, "
+          f"{resultado['ciclos_na_sequencia']} cycles), eligible="
+          f"{resultado['elegivel_7_dias']}"
+          + (f", completes {resultado['elegivel_em']} if every coming "
+             f"cycle stays covered" if resultado["elegivel_em"] else "")
+          + "; new shorts stay suspended until a dated verification "
+            "decision (PORTAO.md).")
+    for rotulo, chave in (("OKX settled proxy", "liquidado_okx_proxy"),
+                          ("Binance official archive",
+                           "liquidado_binance_oficial")):
+        d = resultado.get(chave)
+        if d:
+            print(f"Settled-data coverage ({rotulo}): "
+                  f"{d['dias_completos_consecutivos']} consecutive "
+                  f"complete day(s), {d['dias_completos_total']} total, "
+                  f"latest {d['ultimo_dia_completo']} — data coverage "
+                  f"only; backfill never advances the live clock.")
+
+
+def _cmd_funding_coletar(args) -> None:
+    """Imports real settled funding (OKX proxy + Binance official
+    archive) into state/funding_liquidado.csv. Backfill is settled
+    data collected later, labelled as such in every row; it never
+    flips funding_verificado or reopens shorts."""
+    import json as _json
+    from datetime import datetime, timezone
+    from simulador.funding_liquidado import coletar_liquidado
+    resumo = coletar_liquidado(Path(args.state) / "funding_liquidado.csv",
+                               datetime.now(timezone.utc),
+                               coleta="backfill")
+    print(_json.dumps(resumo, indent=2, ensure_ascii=False))
 
 
 def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                     variante: str, funding_rates: dict, agora: str,
-                    funding_fontes: dict | None = None) -> dict:
+                    funding_fontes: dict | None = None,
+                    funding_liquidado: list | None = None) -> dict:
     """Runs one cycle of ONE thesis (controle or sleeve) and persists its state.
 
     Each thesis has its own virtual wallet and its own
@@ -256,6 +286,9 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
         carteira.cooldowns = estado.get("cooldowns", {})
     shorts_abertos = [m for m, p in carteira.posicoes.items()
                       if p.get("qtd", 0) < 0]
+    _posicoes_antes = {m: dict(p) for m, p in carteira.posicoes.items()}
+    _historico_antes = (_ler_csv_fin(historico_path)
+                        if historico_path.exists() else [])
     ciclo_atual = estado.get("ciclos", 0) + 1
     # Risk governor (gate P0.5): judge this wallet's value history
     # before deciding. Ruler sleeves ignore the verdict inside
@@ -278,8 +311,30 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                          "preco": 0.0, "score": 0.0, "motivo": _alerta,
                          "taxas_usd": 0.0, "valor_usd": 0.0,
                          "fonte_preco": "sem_serie"})
-    if shorts_abertos and not funding_rates:
-        for _m in shorts_abertos:
+    # Gate P0.3 re-measurement (2026-12-17): settlements charged as
+    # zero before the first hourly accrual, one auditable correction
+    # row each, idempotent through this wallet's own history. Later
+    # settlements are already accrued hourly and are never corrected
+    # again (no double count). No ledger, no correction.
+    if funding_liquidado:
+        from simulador.funding_liquidado import calcular_correcoes
+        _correcoes, _resumo_corr = calcular_correcoes(
+            _historico_antes, _posicoes_antes, funding_liquidado, agora)
+        for _c in _correcoes:
+            carteira.caixa_usd += _c["valor_usd"]
+            carteira.funding_acumulado_usd = round(
+                carteira.funding_acumulado_usd + _c["valor_usd"], 4)
+            _c["fonte_preco"] = _fontes.get(_c["moeda"], "sem_serie")
+            decisoes.append(_c)
+        if _correcoes:
+            print(f"[{variante}] Settled-funding corrections: "
+                  f"{_resumo_corr}")
+    # Per coin, not only when every source failed: a cycle missing
+    # one open short's rate must not count as covered (2026-12-17).
+    _sem_rate = [m for m in shorts_abertos
+                 if (funding_rates or {}).get(m) is None]
+    if _sem_rate:
+        for _m in _sem_rate:
             decisoes.append({"quando": agora, "moeda": _m, "acao": "funding",
                              "preco": 0.0, "score": 0.0,
                              "motivo": "Funding not calculated this cycle (Binance futures API and OKX fallback unavailable); nothing charged",
@@ -363,16 +418,30 @@ def _cmd_ciclo(args) -> None:
     if funding_rates:
         print(f"Funding rates this cycle: {funding_rates} "
               f"(sources: {funding_fontes})")
+    # Gate P0.3 fix (2026-12-17): record the fetched rate for EVERY
+    # shortable coin every cycle (the old applied-rows-only rule
+    # deadlocked once the last short closed), and keep the settled
+    # ledger current (OKX settled proxy + official Binance archive
+    # when a new month is published). A collection failure is
+    # printed and never fails the cycle; the observation row for a
+    # missing rate says so instead of skipping it.
+    from simulador.funding_liquidado import (
+        coletar_liquidado, ler_liquidado, registrar_observacoes)
+    registrar_observacoes(_Path("state/funding_observacoes.csv"), agora,
+                          funding_rates, funding_fontes)
+    _ledger = _Path("state/funding_liquidado.csv")
+    print(f"Settled funding: {coletar_liquidado(_ledger, datetime.now(_tz.utc))}")
+    funding_liquidado = ler_liquidado(_ledger)
     # Controle thesis: the usual files (state/estado.json etc.).
     _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
                     _Path("state/evolucao.csv"), "controle", funding_rates, agora,
-                    funding_fontes)
+                    funding_fontes, funding_liquidado)
     # Sleeves: parallel theses, each in its own files.
     for nome in SLEEVES:
         base = _Path("state/sleeves") / nome
         _rodar_uma_tese(series, config, base / "estado.json", base / "historico.csv",
                         base / "evolucao.csv", nome, funding_rates, agora,
-                        funding_fontes)
+                        funding_fontes, funding_liquidado)
     # Self-assessment: the agent writes a report to itself,
     # with the thesis's wins and mistakes so far. It goes to state/, which the
     # workflow commits back to the repository.
@@ -404,7 +473,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia", "funding-coletar"}
     # Compatibility: with no subcommand, uses the legacy CLI.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
@@ -480,6 +549,10 @@ def main() -> None:
     p = sub.add_parser("funding-evidencia", help="counts the gate P0.3 funding-verification streak from state/")
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_funding_evidencia)
+
+    p = sub.add_parser("funding-coletar", help="imports real settled funding (OKX proxy + Binance official archive) into state/")
+    p.add_argument("--state", default="state")
+    p.set_defaults(func=_cmd_funding_coletar)
 
     args = parser.parse_args()
     args.func(args)

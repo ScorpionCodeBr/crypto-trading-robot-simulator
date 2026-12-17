@@ -38,7 +38,9 @@ _EVOLUCAO = (
 def test_marca_canonica_contem_frase_e_referencia_ao_portao():
     assert FRASE in MARCA_PNL_SHORT_PROVISORIO
     assert "P0.3" in MARCA_PNL_SHORT_PROVISORIO
-    assert "unmeasured before 2026-12-16" in MARCA_PNL_SHORT_PROVISORIO
+    assert "charged as zero live" in MARCA_PNL_SHORT_PROVISORIO
+    assert "settled OKX proxy" in MARCA_PNL_SHORT_PROVISORIO
+    assert "backfill never advances" in MARCA_PNL_SHORT_PROVISORIO
     assert "OKX proxy" in MARCA_PNL_SHORT_PROVISORIO
     assert "not yet verified" in MARCA_PNL_SHORT_PROVISORIO
     assert "never measured" not in MARCA_PNL_SHORT_PROVISORIO

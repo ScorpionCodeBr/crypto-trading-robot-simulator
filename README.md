@@ -44,11 +44,15 @@ train +6.74%, test **−0.75%**. The controle-v2 variant never shorts
 (`permitir_short=False`), so the +5.82% contains **no short P&L**.
 Live returns of wallets that hold (or held) legacy shorts are
 different: Short P&L in this result is provisional — funding term only
-partly measured (gate P0.3, `PORTAO.md`): funding was unmeasured
-before 2026-12-16 (the Binance futures endpoint is region-blocked
-from the cloud runner); since then an OKX proxy rate is measured
-and applied, but it is not yet verified (needs >= 7 consecutive
-covered days), and new shorts are suspended until verification. Reproduce it exactly, offline, from a
+partly measured (gate P0.3, `PORTAO.md`): funding before
+2026-12-16 was charged as zero live (the Binance futures endpoint
+is region-blocked from the cloud runner) and is re-measured from
+settled OKX proxy rates where reconstructable, in auditable
+correction rows; since then an OKX proxy rate is measured and
+applied every cycle, but it is not yet verified (needs >= 7
+consecutive covered live days; settled-data backfill never
+advances that clock), and new shorts are suspended until
+verification. Reproduce it exactly, offline, from a
 clean checkout:
 
 ```bash
@@ -156,8 +160,10 @@ profits in the real market. It only shows that the code runs.
    under a restricted rule (score ≤ 35 and 7-day momentum below
    −10%, +10% stop) when they reopen. They are suspended because
    the Binance futures funding endpoint is region-blocked from the
-   cloud runner; funding was unmeasured before 2026-12-16 and is
-   since measured/applied via an OKX proxy that is not yet verified,
+   cloud runner; funding before 2026-12-16 was charged as zero
+   live and is re-measured from settled OKX proxy rates where
+   reconstructable; since then it is measured/applied every cycle
+   via an OKX proxy that is not yet verified,
    so no new short may open until verification (already-open legacy
    shorts are still managed and closed). Short P&L in this result is
    provisional — funding term only partly measured (gate P0.3,

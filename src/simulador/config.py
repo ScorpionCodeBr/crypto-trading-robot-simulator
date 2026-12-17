@@ -54,9 +54,13 @@ class Config:
     stop_short_pct: float = 0.10  # 10% — if it rises 10% from entry, it closes
     # Gate P0.3 (portao.py, approved 2026-12-15): funding resolved or
     # no new shorts. The Binance futures funding endpoint is
-    # unreachable from the cloud region; funding was unmeasured
-    # before 2026-12-16 and is since measured/applied via an OKX
-    # proxy, so historical short P&L stays provisional. This stays False — new
+    # unreachable from the cloud region; funding before 2026-12-16
+    # was charged as zero live and is re-measured from settled OKX
+    # proxy rates where reconstructable (funding_liquidado.py,
+    # 2026-12-17); since then an OKX proxy is measured/applied every
+    # cycle and every shortable coin is observed every cycle, so the
+    # clock can complete even with no short open. Historical short
+    # P&L stays provisional (proxy, unverified). This stays False — new
     # shorts suspended — until a funding source is verified applied
     # every cycle for at least 7 consecutive days and that record is
     # written down; only then may it flip, in a dated commit. Already

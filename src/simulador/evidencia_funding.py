@@ -8,11 +8,22 @@ is computed, never asserted from memory or from a commit date.
 
 Definitions (fixed here, before the streak completes; conservative):
 - A recorded cycle is a timestamp in `evolucao.csv`.
-- A cycle is COVERED only if it has at least one applied funding row
-  (motivo naming its source: Binance, or OKX labelled proxy) and no
-  "Funding not calculated" row. A cycle with no funding rows at all
-  (e.g. no open short) is NOT covered: the source was not exercised
-  that cycle, so it cannot count toward verification.
+- A cycle is COVERED only if the source was exercised and answered
+  that cycle, with no "Funding not calculated" row. Since the
+  2026-12-17 fix (funding_liquidado.py) every cycle records the
+  rate fetched for EVERY shortable coin in
+  `state/funding_observacoes.csv`, short or no short, and cycles
+  from the first observation on count only with all four coins ok.
+  Earlier cycles keep the original rule (at least one applied
+  funding row naming its source) — the old rule alone was a
+  deadlock: funding rows need an open short and new shorts are
+  suspended until verification, so the last short closing before
+  day 7 would have frozen the streak forever.
+- Settled-data coverage (`state/funding_liquidado.csv`, backfill
+  included) is reported SEPARATELY: complete UTC days of real
+  settled rates prove the data exists and let the zero-charged
+  period be re-measured, but importing history is not applying a
+  source live, so it never advances the 7-day live clock.
 - The current streak is the run of covered cycles ending at the
   latest recorded cycle, with no gap over MAX_GAP_HORAS between
   consecutive cycles. A missing/uncovered cycle or a long silence
@@ -69,7 +80,18 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
         "linhas_funding_aplicadas": 0,
         "linhas_funding_nao_calculadas": 0,
         "funding_verificado_alterado": False,
+        "sequencia_horas": 0.0,
+        "elegivel_em": None,
+        "liquidado_okx_proxy": None,
+        "liquidado_binance_oficial": None,
     }
+    # Settled-data coverage, independent of the live streak below.
+    from simulador.funding_liquidado import dias_completos, ler_liquidado
+    _liquidado = ler_liquidado(base / "funding_liquidado.csv")
+    if _liquidado:
+        resultado["liquidado_okx_proxy"] = dias_completos(_liquidado, "okx")
+        resultado["liquidado_binance_oficial"] = dias_completos(
+            _liquidado, "binance_vision")
     if not historico.exists() or not evolucao.exists():
         resultado["evidencia_ausente"] = True
         return resultado
@@ -100,11 +122,35 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
                 aplicadas.setdefault(quando, []).append(fonte)
                 resultado["linhas_funding_aplicadas"] += 1
 
+    # Per-cycle observations (2026-12-17 fix): all four shortable
+    # coins ok, recorded whether or not a short is open.
+    from simulador.funding_liquidado import MOEDAS as _MOEDAS_FUNDING
+    observacoes: dict[datetime, set] = {}
+    _obs = base / "funding_observacoes.csv"
+    if _obs.exists():
+        with _obs.open(encoding="utf-8", newline="") as f:
+            for linha in csv.DictReader(f):
+                if linha.get("status") == "ok":
+                    observacoes.setdefault(
+                        _parse_quando(linha["quando"]), set()).add(
+                            linha["moeda"])
+                else:
+                    observacoes.setdefault(
+                        _parse_quando(linha["quando"]), set())
+    primeira_obs = min(observacoes) if observacoes else None
+
+    def _coberto(ciclo: datetime) -> bool:
+        if ciclo in nao_calculadas:
+            return False
+        if primeira_obs is not None and ciclo >= primeira_obs:
+            return observacoes.get(ciclo, set()) >= set(_MOEDAS_FUNDING)
+        return ciclo in aplicadas
+
     # Walk backwards from the latest cycle while covered and gapless.
     sequencia: list[datetime] = []
     for i in range(len(ciclos) - 1, -1, -1):
         ciclo = ciclos[i]
-        if ciclo not in aplicadas or ciclo in nao_calculadas:
+        if not _coberto(ciclo):
             break
         if sequencia and (sequencia[-1] - ciclo) > timedelta(
                 hours=MAX_GAP_HORAS):
@@ -115,7 +161,7 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
     if sequencia:
         fontes: dict[str, int] = {}
         for ciclo in sequencia:
-            for fonte in aplicadas[ciclo]:
+            for fonte in aplicadas.get(ciclo, []):
                 fontes[fonte] = fontes.get(fonte, 0) + 1
         dias = int((sequencia[-1] - sequencia[0]).total_seconds()
                    // 86400)
@@ -125,5 +171,12 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
             "sequencia_inicio": sequencia[0].isoformat(),
             "fontes_na_sequencia": fontes,
             "elegivel_7_dias": dias >= DIAS_VERIFICACAO,
+            "sequencia_horas": round(
+                (sequencia[-1] - sequencia[0]).total_seconds() / 3600, 2),
+            # When the live clock completes IF every coming cycle
+            # stays covered — a date computed from the record, not
+            # a promise: one uncovered cycle restarts it.
+            "elegivel_em": (sequencia[0] + timedelta(
+                days=DIAS_VERIFICACAO)).isoformat(),
         })
     return resultado

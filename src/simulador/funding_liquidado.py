@@ -1,0 +1,415 @@
+"""Settled-funding ledger and honest backfill (gate P0.3, PORTAO.md).
+
+Why this exists (diagnosis, 2026-12-17): the funding-evidence
+collector showed "0 of the 7 complete days required" not because
+the OKX proxy had failed — it had applied a rate in 18 consecutive
+hourly cycles since 2026-12-16T21:00Z, i.e. under 24h, so 0 whole
+days was arithmetically correct — but the measurement had three
+structural defects that could keep it at 0 forever or overstate it:
+
+1. Deadlock: a cycle only counted if an applied funding row
+   existed, and funding rows are only written for OPEN shorts,
+   while new shorts are suspended until verification. If the last
+   open short closed before day 7, no cycle could ever count
+   again. Fix: `registrar_observacoes` records the rate fetched
+   for every shortable coin every cycle, short or no short.
+2. Leak: a cycle counted as covered with at least one applied
+   row, and "not calculated" was only recorded when NO coin had a
+   rate — a cycle missing one short's rate still counted. Fix:
+   per-coin "not calculated" rows (main.py) and, once observations
+   exist, coverage requires all four shortable coins.
+3. No settled record: the hourly accrual uses the current-period
+   indicative rate and nothing kept the rates that actually
+   SETTLED, so the unmeasured period before 2026-12-16 could
+   never be re-measured. Fix: this ledger.
+
+Sources, probed live 2026-12-17 (numbers in PORTAO.md):
+- Binance official archive (data.binance.vision, monthly
+  fundingRate zips): the real Binance settled rates, but monthly
+  only — November appeared on 2026-12-01, December was 404 on
+  2026-12-17. It can audit the proxy after the fact; it cannot
+  fund a live cycle or cover the current month.
+- OKX public funding-rate-history: settled (realized) rates,
+  8h, all four shortable coins, reachable from the cloud runner
+  (the same host the hourly proxy already uses). A PROXY for the
+  Binance rate, labelled as such in every row, never the Binance
+  rate itself. Bybit answered 403 (country block); Hyperliquid
+  settles hourly under a different mechanism.
+
+Backfill is real settled data imported later — every row carries
+its settlement timestamp, source, and when it was collected. It
+proves data coverage and lets the unmeasured period be
+re-measured; it does NOT prove the source was applied live for
+7 days, and nothing here flips `funding_verificado`, reopens
+shorts, or shortens the pre-registered gate. Paper only.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from simulador.config import Config
+from simulador.data import SIMBOLOS_BINANCE, SIMBOLOS_OKX
+
+MOEDAS = tuple(Config().short_moedas)
+CAMPOS_LIQUIDADO = ["liquidacao_em", "moeda", "simbolo", "taxa_8h",
+                    "intervalo_horas", "fonte", "tipo", "coletado_em",
+                    "coleta"]
+CAMPOS_OBSERVACAO = ["quando", "moeda", "taxa_8h", "fonte", "status"]
+# Plausible-range guard: venue caps for these coins are well under
+# 1% per 8h; 2.5% refuses garbage without refusing a real extreme.
+TAXA_MAX_ABS = 0.025
+HORAS_LIQUIDACAO = (0, 8, 16)
+
+
+def _validar_liquidacao(quando: datetime, taxa: float,
+                        agora: datetime) -> None:
+    if quando.tzinfo is None:
+        raise ValueError(f"settlement without timezone: {quando!r}")
+    q = quando.astimezone(timezone.utc)
+    if (q.hour, q.minute, q.second) not in [(h, 0, 0)
+                                            for h in HORAS_LIQUIDACAO]:
+        raise ValueError(f"settlement off the 8h grid: {q.isoformat()}")
+    if q > agora + timedelta(minutes=5):
+        raise ValueError(f"settlement in the future: {q.isoformat()}")
+    if not (-TAXA_MAX_ABS <= taxa <= TAXA_MAX_ABS):
+        raise ValueError(f"implausible funding rate: {taxa!r}")
+
+
+def ler_liquidado(caminho: str | Path) -> list[dict]:
+    caminho = Path(caminho)
+    if not caminho.exists():
+        return []
+    with caminho.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _gravar_liquidado(caminho: Path, linhas: list[dict]) -> None:
+    linhas = sorted(linhas, key=lambda r: (r["liquidacao_em"],
+                                           r["fonte"], r["moeda"]))
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with caminho.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CAMPOS_LIQUIDADO)
+        w.writeheader()
+        w.writerows({c: r.get(c, "") for c in CAMPOS_LIQUIDADO}
+                    for r in linhas)
+
+
+def mesclar_liquidado(caminho: str | Path, novas: list[dict]) -> dict:
+    """Idempotent merge keyed by (source, coin, settlement).
+
+    An existing row is never overwritten: if a source later reports
+    a different rate for the same settlement that is a conflict to
+    surface, not history to rewrite silently."""
+    caminho = Path(caminho)
+    linhas = ler_liquidado(caminho)
+    indice = {(r["fonte"], r["moeda"], r["liquidacao_em"]): r
+              for r in linhas}
+    inseridas = conflitos = 0
+    for r in novas:
+        chave = (r["fonte"], r["moeda"], r["liquidacao_em"])
+        if chave in indice:
+            if abs(float(indice[chave]["taxa_8h"])
+                   - float(r["taxa_8h"])) > 1e-12:
+                conflitos += 1
+            continue
+        indice[chave] = r
+        linhas.append(r)
+        inseridas += 1
+    if inseridas:
+        _gravar_liquidado(caminho, linhas)
+    return {"inseridas": inseridas, "conflitos": conflitos,
+            "total": len(linhas)}
+
+
+def _linha(quando, moeda, simbolo, taxa, fonte, tipo, agora, coleta):
+    _validar_liquidacao(quando, taxa, agora)
+    return {"liquidacao_em": quando.astimezone(timezone.utc).isoformat(),
+            "moeda": moeda, "simbolo": simbolo,
+            "taxa_8h": repr(float(taxa)), "intervalo_horas": "8",
+            "fonte": fonte, "tipo": tipo,
+            "coletado_em": agora.astimezone(timezone.utc).isoformat(),
+            "coleta": coleta}
+
+
+def buscar_okx_liquidado(agora: datetime, coleta: str = "ciclo",
+                         limite: int = 100, get=None) -> list[dict]:
+    """Settled OKX rates (realizedRate) for the four shortable coins."""
+    if get is None:
+        import requests
+        get = requests.get
+    linhas = []
+    for moeda in MOEDAS:
+        simbolo = SIMBOLOS_OKX[moeda]
+        resp = get("https://www.okx.com/api/v5/public/"
+                   "funding-rate-history",
+                   params={"instId": simbolo, "limit": limite},
+                   timeout=15)
+        if resp.status_code != 200:
+            raise RuntimeError(f"OKX history {simbolo}: "
+                               f"HTTP {resp.status_code}")
+        for d in resp.json().get("data") or []:
+            if d.get("instId") != simbolo:
+                raise ValueError(f"OKX row for wrong instrument: {d!r}")
+            quando = datetime.fromtimestamp(
+                int(d["fundingTime"]) / 1000, timezone.utc)
+            linhas.append(_linha(quando, moeda, simbolo,
+                                 float(d["realizedRate"]), "okx",
+                                 "proxy", agora, coleta))
+    return linhas
+
+
+def buscar_binance_oficial_mes(ano: int, mes: int, agora: datetime,
+                               coleta: str = "ciclo",
+                               get=None) -> list[dict]:
+    """One month of the official Binance archive; [] if unpublished.
+
+    Monthly only: the current month 404s until the next month
+    starts, which is exactly why this source audits the proxy
+    instead of replacing it live. calc_time carries a few ms of
+    jitter in the archive; it is snapped to the 8h grid only when
+    within a minute of it, otherwise validation refuses it."""
+    if get is None:
+        import requests
+        get = requests.get
+    linhas = []
+    for moeda in MOEDAS:
+        simbolo = SIMBOLOS_BINANCE[moeda]
+        nome = f"{simbolo}-fundingRate-{ano:04d}-{mes:02d}"
+        resp = get("https://data.binance.vision/data/futures/um/"
+                   f"monthly/fundingRate/{simbolo}/{nome}.zip",
+                   timeout=20)
+        if resp.status_code == 404:
+            continue
+        if resp.status_code != 200:
+            raise RuntimeError(f"Binance archive {nome}: "
+                               f"HTTP {resp.status_code}")
+        z = zipfile.ZipFile(io.BytesIO(resp.content))
+        texto = z.read(z.namelist()[0]).decode("utf-8")
+        for d in csv.DictReader(io.StringIO(texto)):
+            if int(d["funding_interval_hours"]) != 8:
+                raise ValueError(f"unexpected funding interval: {d!r}")
+            ms = int(d["calc_time"])
+            grade = round(ms / 28_800_000) * 28_800_000
+            if abs(ms - grade) > 60_000:
+                raise ValueError(f"calc_time off grid: {d!r}")
+            quando = datetime.fromtimestamp(grade / 1000, timezone.utc)
+            linhas.append(_linha(quando, moeda, simbolo,
+                                 float(d["last_funding_rate"]),
+                                 "binance_vision", "oficial", agora,
+                                 coleta))
+    return linhas
+
+
+def coletar_liquidado(caminho: str | Path, agora: datetime,
+                      coleta: str = "ciclo", get=None) -> dict:
+    """One collection pass; a failing source never fails the cycle.
+
+    OKX settled history every pass (100 settlements ≈ 33 days, so
+    a missed cycle self-heals); the official Binance month before
+    `agora` only when the ledger does not already hold it."""
+    resumo = {"erros": []}
+    try:
+        resumo["okx"] = mesclar_liquidado(
+            caminho, buscar_okx_liquidado(agora, coleta, get=get))
+    except Exception as e:  # network/source failure: recorded, not fatal
+        resumo["erros"].append(f"okx: {e}")
+    ano, mes = ((agora.year - 1, 12) if agora.month == 1
+                else (agora.year, agora.month - 1))
+    prefixo = f"{ano:04d}-{mes:02d}-"
+    ja_tem = {r["moeda"] for r in ler_liquidado(caminho)
+              if r["fonte"] == "binance_vision"
+              and r["liquidacao_em"].startswith(prefixo)}
+    if ja_tem != set(MOEDAS):
+        try:
+            resumo["binance_vision"] = mesclar_liquidado(
+                caminho, buscar_binance_oficial_mes(
+                    ano, mes, agora, coleta, get=get))
+        except Exception as e:
+            resumo["erros"].append(f"binance_vision: {e}")
+    return resumo
+
+
+def dias_completos(linhas: list[dict], fonte: str) -> dict:
+    """Complete UTC days of settled data: all 4 coins x 3 settlements.
+
+    A day missing one settlement of one coin is not complete; the
+    streak is consecutive complete days ending at the latest one.
+    This measures DATA coverage — never live verification."""
+    por_dia: dict[str, set] = {}
+    for r in linhas:
+        if r["fonte"] != fonte:
+            continue
+        q = datetime.fromisoformat(r["liquidacao_em"])
+        por_dia.setdefault(q.date().isoformat(), set()).add(
+            (r["moeda"], q.hour))
+    esperado = {(m, h) for m in MOEDAS for h in HORAS_LIQUIDACAO}
+    completos = sorted(d for d, v in por_dia.items() if v >= esperado)
+    sequencia = 0
+    if completos:
+        dia = datetime.fromisoformat(completos[-1]).date()
+        conjunto = set(completos)
+        while dia.isoformat() in conjunto:
+            sequencia += 1
+            dia -= timedelta(days=1)
+    return {"dias_completos_total": len(completos),
+            "dias_completos_consecutivos": sequencia,
+            "ultimo_dia_completo": completos[-1] if completos else None}
+
+
+def registrar_observacoes(caminho: str | Path, quando: str,
+                          rates: dict, fontes: dict | None) -> None:
+    """Every cycle, every shortable coin, short or no short.
+
+    This is what breaks the deadlock: the source is exercised and
+    recorded even when no short is open, so verification can
+    complete after the last short closes. A missing rate is
+    recorded as unavailable, never skipped."""
+    caminho = Path(caminho)
+    existentes = set()
+    if caminho.exists():
+        with caminho.open(encoding="utf-8", newline="") as f:
+            existentes = {(r["quando"], r["moeda"])
+                          for r in csv.DictReader(f)}
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    novo = not caminho.exists()
+    with caminho.open("a", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CAMPOS_OBSERVACAO)
+        if novo:
+            w.writeheader()
+        for moeda in MOEDAS:
+            if (quando, moeda) in existentes:
+                continue
+            taxa = (rates or {}).get(moeda)
+            w.writerow({
+                "quando": quando, "moeda": moeda,
+                "taxa_8h": "" if taxa is None else repr(float(taxa)),
+                "fonte": (fontes or {}).get(moeda, ""),
+                "status": "ok" if taxa is not None else "indisponivel"})
+
+
+# ------------------------------------------------------------------
+# Re-measurement of the period charged as zero (before the first
+# hourly accrual). Settled OKX proxy rate x position value, one
+# auditable correction row per settlement, idempotent through the
+# wallet's own history. What cannot be reconstructed is skipped
+# and counted, never guessed.
+# ------------------------------------------------------------------
+
+def _quando(texto: str) -> datetime:
+    q = datetime.fromisoformat(texto)
+    if q.tzinfo is None:
+        raise ValueError(f"timestamp without timezone: {texto!r}")
+    return q
+
+
+def calcular_correcoes(historico: list[dict], posicoes: dict,
+                       liquidado: list[dict], agora: str) -> tuple[list[dict], dict]:
+    """Correction decisions for settlements charged as zero.
+
+    A settlement qualifies only when: it is an OKX settled proxy
+    row strictly before the wallet's first applied hourly funding
+    (later settlements are already accrued hourly — correcting
+    them too would double-count); a funding row in the cycle just
+    before it proves the short was open; a recorded price for the
+    coin exists within 2h before it (the notional basis, named in
+    the row — the venue's exact mark price is not in our record);
+    and the quantity is known (current position, or the recorded
+    short opening). Positive rate: the short receives."""
+    aplicadas = [_quando(r["quando"]) for r in historico
+                 if r.get("acao") == "funding"
+                 and "source:" in (r.get("motivo") or "")]
+    resumo = {"correcoes": 0, "total_usd": 0.0, "sem_qtd": 0,
+              "sem_preco": 0}
+    if not aplicadas:
+        return [], resumo
+    corte = min(aplicadas)
+    ja = set()
+    for r in historico:
+        if r.get("acao") == "funding_correcao":
+            # motivo carries "settlement <ISO>;" — the idempotency key
+            m = re.search(r"settlement ([0-9T:+-]+);",
+                          r.get("motivo") or "")
+            if m:
+                ja.add((r["moeda"], m.group(1)))
+    funding_por_moeda: dict[str, list[datetime]] = {}
+    precos: dict[str, list[tuple[datetime, float]]] = {}
+    aberturas: dict[str, list[dict]] = {}
+    for r in historico:
+        moeda = r.get("moeda") or ""
+        if moeda not in MOEDAS:
+            continue
+        q = _quando(r["quando"])
+        if r.get("acao") == "funding":
+            funding_por_moeda.setdefault(moeda, []).append(q)
+        if r.get("acao") == "short":
+            aberturas.setdefault(moeda, []).append(r)
+        try:
+            preco = float(r.get("preco") or 0)
+        except ValueError:
+            preco = 0.0
+        if preco > 0:
+            precos.setdefault(moeda, []).append((q, preco))
+    for lista in list(funding_por_moeda.values()) + list(precos.values()):
+        lista.sort()
+
+    decisoes = []
+    for s in sorted(liquidado, key=lambda r: r["liquidacao_em"]):
+        if s["fonte"] != "okx":
+            continue
+        moeda, t = s["moeda"], _quando(s["liquidacao_em"])
+        if t >= corte or (moeda, s["liquidacao_em"]) in ja:
+            continue
+        ciclos = [q for q in funding_por_moeda.get(moeda, []) if q <= t]
+        if not ciclos or t - ciclos[-1] > timedelta(hours=2):
+            continue  # no proof the short was open at settlement
+        # Quantity: exact current position when this settlement
+        # belongs to it; else the recorded opening; else skip.
+        abertas = [r for r in aberturas.get(moeda, [])
+                   if _quando(r["quando"]) <= t]
+        pos = (posicoes or {}).get(moeda) or {}
+        qtd = base_qtd = None
+        ultima_abertura = (max((_quando(r["quando"])
+                                for r in aberturas.get(moeda, [])),
+                               default=None))
+        if pos.get("qtd", 0) < 0 and (ultima_abertura is None
+                                      or t >= ultima_abertura):
+            qtd, base_qtd = abs(pos["qtd"]), "current position"
+        elif abertas:
+            r = abertas[-1]
+            preco_ab = float(r["preco"])
+            valor = float(r.get("valor_usd") or 0)
+            taxa_ab = float(r.get("taxas_usd") or 0)
+            if preco_ab > 0 and valor > taxa_ab:
+                qtd = (valor - taxa_ab) / preco_ab
+                base_qtd = "recorded short opening"
+        if not qtd:
+            resumo["sem_qtd"] += 1
+            continue
+        candidatos = [(q, p) for q, p in precos.get(moeda, []) if q <= t]
+        if not candidatos or t - candidatos[-1][0] > timedelta(hours=2):
+            resumo["sem_preco"] += 1
+            continue
+        preco_quando, preco = candidatos[-1]
+        taxa = float(s["taxa_8h"])
+        valor = round(qtd * preco * taxa, 4)
+        decisoes.append({
+            "quando": agora, "moeda": moeda,
+            "acao": "funding_correcao", "preco": preco, "score": 0.0,
+            "motivo": (f"settled-funding correction (gate P0.3 "
+                       f"re-measurement, was charged as zero): "
+                       f"settlement {s['liquidacao_em']}; OKX settled "
+                       f"proxy rate {taxa:.6%} per 8h (proxy for the "
+                       f"Binance rate, not the Binance rate itself); "
+                       f"qty {qtd} ({base_qtd}) x recorded price "
+                       f"US$ {preco} at {preco_quando.isoformat()}; "
+                       f"US$ {valor:+.4f} to the short; new shorts "
+                       f"still suspended"),
+            "taxas_usd": 0.0, "valor_usd": valor})
+    resumo["correcoes"] = len(decisoes)
+    resumo["total_usd"] = round(sum(d["valor_usd"] for d in decisoes), 4)
+    return decisoes, resumo

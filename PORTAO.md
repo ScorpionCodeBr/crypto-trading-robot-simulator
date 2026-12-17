@@ -1119,3 +1119,89 @@ mainnet, no real money, thesis and gate rules untouched; new shorts
 remain suspended while funding is unverified (P0.3: 15 consecutive
 covered cycles with the OKX proxy applied at the 2026-12-17 11:17
 UTC cycle, 0 whole days, not eligible).
+
+## P0.3 funding "0 of 7 days": diagnosis and structural fix (2026-12-17)
+
+The owner asked why the panel showed "funding unverified: 0 of the
+7 complete days required" and ordered it fixed. Diagnosis from the
+committed record, not from memory: the OKX proxy had NOT failed —
+18 consecutive covered hourly cycles since 2026-12-16T21:00Z
+(17.35h at the 2026-12-17T14:21Z cycle, 36 applied rows, no gap
+over 2h in the whole record), so 0 WHOLE days was correct
+arithmetic. The real defects were structural:
+
+1. **Deadlock.** A cycle counted only with an applied funding row;
+   funding rows need an open short; new shorts are suspended until
+   verification. If the last legacy short closed before day 7, no
+   cycle could ever count again and the gate could never pass.
+2. **Leak.** "Not calculated" was recorded only when NO coin had a
+   rate, and one applied row covered a cycle — a cycle missing one
+   open short's rate still counted.
+3. **No settled record.** The hourly accrual uses the
+   current-period indicative rate; nothing kept the rates that
+   actually settled, so the period charged as zero before
+   2026-12-16 could never be re-measured.
+
+Routes probed live 2026-12-17: Binance futures API HTTP 451
+(region-blocked, as before); the OFFICIAL Binance archive
+(data.binance.vision monthly fundingRate) has the real settled
+Binance rates for BTC/ETH/BNB/SOL but is monthly only — November
+published 2026-12-01, December still 404 on 2026-12-17 — so it can
+audit the proxy after the fact, never fund a live cycle. Bybit 403
+(country block); Hyperliquid settles hourly under a different
+mechanism. OKX `funding-rate-history` returns settled
+(realizedRate) 8h rates for all four coins from the host the cloud
+cycles already reach. Proxy error measured on the 50 overlapping
+settlements per coin (2026-11-14..30, ledger vs official archive):
+mean absolute error 0.25–0.48 bp per 8h (BTC 0.262, ETH 0.311,
+BNB 0.479, SOL 0.253), max ~1.0 bp, same sign 32–41 of 50. On a
+US$ 800 short that is roughly US$ 0.02–0.04 per settlement of
+proxy error — small, real, and now measured instead of assumed.
+
+Implemented (`src/simulador/funding_liquidado.py`, tests
+`tests/test_funding_liquidado.py`):
+
+- Every cycle records the fetched rate for EVERY shortable coin in
+  `state/funding_observacoes.csv`, short or no short, missing rates
+  recorded as unavailable. From the first observation on, a cycle
+  counts only with all four coins ok and no "not calculated" row
+  (now recorded per missing coin). Earlier cycles keep the original
+  rule, so the running streak is neither reset nor inflated.
+- `state/funding_liquidado.csv`: settled rates with provenance in
+  every row (settlement, source, official/proxy, collected-at,
+  backfill/cycle), validated (8h grid, plausible range, not
+  future), idempotent merge that never overwrites a settlement.
+  Collected every cycle (OKX history self-heals a missed cycle;
+  the official Binance month is imported when published).
+  Backfill on 2026-12-17: 400 OKX settled rows = 32 consecutive
+  complete UTC days (latest 2026-12-16), 360 official Binance rows
+  = 30 complete days (November).
+- Re-measurement: settlements charged as zero before each wallet's
+  first hourly accrual become one auditable `funding_correcao` row
+  each (settled proxy rate x known quantity x recorded price named
+  in the row; the venue's exact mark price is not in our record),
+  idempotent through the wallet's own history, applied by the
+  cycle itself. Settlements after the cut are already accrued
+  hourly and are never corrected again. Measured on the
+  2026-12-17T14:21Z state: controle 119 settlements +US$ 0.4755,
+  entrada_antecipada 116 +US$ 0.9223, take_profit 90 +US$ 0.5034
+  (25 SOL settlements skipped and counted — that closed position's
+  quantity is not in the record), tese_antiga 21 +US$ 0.6217. The
+  missing funding term was cents, not the size of the result; short
+  P&L stays provisional because the rate is a proxy and unverified.
+
+What this does NOT do, on purpose: importing settled history is
+not applying a source live, so the 32 complete data days never
+advance the pre-registered 7-day live clock, `funding_verificado`
+stays False and new shorts stay suspended. The live clock read
+0/7 whole days (17.35h) on 2026-12-17 and completes
+2026-12-23T21:00Z if every coming cycle stays covered — now
+mechanically possible even if every short closes, which it was not
+before. Reinterpreting the gate so backfilled coverage would count
+as verification is a criterion change only the owner can make, in a
+new dated version; it was not made here. Known limit kept visible:
+the live hourly accrual still uses the current-period indicative
+proxy rate pro-rata, with the settled ledger as the audit trail;
+switching the cash basis mid-verification would break the streak's
+meaning for cents. Fictitious money only, thesis and gate
+thresholds untouched.
