@@ -3165,3 +3165,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-17T20:28:49.016438+00:00,stellar,parado,0.1216,41.6,no strong signal to trade,0.0,0.0,binance
 2026-12-17T20:28:49.016438+00:00,hedera-hashgraph,parado,0.0479,36.9,no strong signal to trade,0.0,0.0,binance
 2026-12-17T20:28:49.016438+00:00,cosmos,parado,0.946,38.6,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,bitcoin,parado,46013.87,33.4,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,ethereum,parado,1491.76,38.5,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,solana,parado,58.04,35.7,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,cardano,parado,0.1301,39.8,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,chainlink,parado,7.64,40.2,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,binancecoin,parado,446.2,40.7,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,ripple,parado,0.7819,35.4,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,dogecoin,parado,0.0473,36.9,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,avalanche-2,parado,6.037,45.0,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,polkadot,parado,0.585,42.6,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,tron,parado,0.2808,62.8,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,litecoin,parado,41.96,64.3,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,near,parado,2.308,23.6,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,sui,parado,0.5776,33.6,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,uniswap,parado,4.123,37.5,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,aptos,parado,0.351,32.8,buy paused to preserve the stablecoin reserve (USDC): cash would fall below 20% of the total,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,arbitrum,parado,0.1066,44.5,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,stellar,parado,0.1213,41.6,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,hedera-hashgraph,parado,0.0478,36.9,no strong signal to trade,0.0,0.0,binance
+2026-12-17T21:29:56.769511+00:00,cosmos,parado,0.953,38.6,no strong signal to trade,0.0,0.0,binance
