@@ -15,6 +15,7 @@ from simulador.testnet import (
     GuardContext,
     OrderIntent,
     build_unsigned_order_payload,
+    build_unsigned_quantity_payload,
     client_order_id,
     validate_endpoint,
     validate_order_intent,
@@ -398,3 +399,44 @@ def test_quantity_conversion_refuses_below_minimums_and_bad_inputs():
                  (True, "30000", "0.001"), ("400", "30000", "inf")]:
         with pytest.raises(ValueError, match="_invalid"):
             convert_notional_to_quantity(*args)
+
+
+def test_quantity_payload_joins_guard_and_floored_conversion():
+    # Hand literal: US$ 400 at 30000, step 0.00001 -> 0.01333 BTC,
+    # effective 399.9, remainder 0.1 (never above the approved 400).
+    payload = build_unsigned_quantity_payload(
+        buy(), GuardContext(cash_usd=CASH),
+        "https://testnet.binance.vision", "30000", "0.00001")
+    assert payload["quantity"] == "0.01333"
+    assert payload["effectiveNotionalUsd"] == "399.9"
+    assert payload["remainderUsd"] == "0.1"
+    assert payload["notionalUsd"] == "400.00"
+    assert payload["unsigned"] is True
+    assert Decimal(payload["effectiveNotionalUsd"]) \
+        + Decimal(payload["remainderUsd"]) == Decimal("400")
+
+
+def test_quantity_payload_refuses_guard_or_conversion_failure():
+    ctx = GuardContext(cash_usd=CASH)
+    # Guard refusal (over the US$ 400 per-coin cap): no payload shaped.
+    with pytest.raises(ValueError, match="per_coin_cap_exceeded"):
+        build_unsigned_quantity_payload(
+            buy(401.0), ctx, "https://testnet.binance.vision",
+            "30000", "0.00001")
+    # Mainnet refused even with valid conversion inputs.
+    with pytest.raises(ValueError, match="endpoint_not_allowlisted"):
+        build_unsigned_quantity_payload(
+            buy(), ctx, "https://api.binance.com", "30000", "0.00001")
+    # Conversion refusal (below min notional): never rounded up.
+    with pytest.raises(ValueError, match="quantity_below_min_notional"):
+        build_unsigned_quantity_payload(
+            buy(), ctx, "https://testnet.binance.vision",
+            "30000", "0.01", min_notional_usd="350")
+    # Opening a new short still refused while funding is unverified.
+    short = OrderIntent(side="sell", symbol="ETHUSDT", notional_usd=300.0,
+                        reference="ciclo-1-short-eth", short=True)
+    with pytest.raises(ValueError,
+                       match="shorts_suspended_funding_unverified"):
+        build_unsigned_quantity_payload(
+            short, ctx, "https://testnet.binancefuture.com",
+            "1378.47", "0.001")

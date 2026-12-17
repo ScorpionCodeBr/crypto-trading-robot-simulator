@@ -539,3 +539,33 @@ def convert_notional_to_quantity(notional_usd, price_usd, step_size,
         effective_notional_usd=format(effective.normalize(), "f"),
         remainder_usd=format((notional - effective).normalize(), "f"),
     )
+
+
+def build_unsigned_quantity_payload(intent, context, endpoint_url,
+                                    price_usd, step_size,
+                                    min_qty="0", min_notional_usd="0"):
+    """Guard-approved rehearsal payload sized in base-asset quantity.
+
+    Advance-front slice (gate P2 preparation, 2026-12-16): joins the
+    two rehearsal halves — ``build_unsigned_order_payload`` re-runs
+    both guard checks (endpoint allowlist + intent limits, book
+    match) and ``convert_notional_to_quantity`` floors the approved
+    notional to the caller-supplied lot filters. The result carries
+    ``quantity`` (what the exchange would receive), the
+    ``effectiveNotionalUsd`` that quantity is worth at the supplied
+    price (never above the guard-approved notional) and the unspent
+    ``remainderUsd``. Any guard or conversion refusal propagates as
+    ValueError with its stable code; no payload is shaped for a
+    refused order. Still a rehearsal artifact: unsigned, no
+    timestamp, no credential, no network call, no order placed.
+    Price and filters are caller-supplied (at P2, from the testnet's
+    own exchangeInfo); nothing is fetched or assumed here.
+    """
+    payload = build_unsigned_order_payload(intent, context, endpoint_url)
+    conv = convert_notional_to_quantity(
+        payload["notionalUsd"], price_usd, step_size,
+        min_qty=min_qty, min_notional_usd=min_notional_usd)
+    payload["quantity"] = conv.quantity
+    payload["effectiveNotionalUsd"] = conv.effective_notional_usd
+    payload["remainderUsd"] = conv.remainder_usd
+    return payload

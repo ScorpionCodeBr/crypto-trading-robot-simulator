@@ -905,3 +905,29 @@ mainnet, no real money, thesis and gate rules untouched; new shorts
 remain suspended while funding is unverified (P0.3: 5 consecutive
 covered cycles with the OKX proxy applied at the 2026-12-17 01:05
 UTC cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: quantity-sized rehearsal payload (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `build_unsigned_quantity_payload`
+in `src/simulador/testnet.py` joins the two rehearsal halves — the
+unsigned payload builder re-runs both guard checks (endpoint
+allowlist + intent limits, book match) and the notional converter
+floors the guard-approved notional to caller-supplied lot filters
+(price, step size, min quantity, min notional; at P2, from the
+testnet's own exchangeInfo). The payload now carries `quantity`
+(what the exchange would receive), `effectiveNotionalUsd` (never
+above the approved notional, so the caps stay true after sizing)
+and the unspent `remainderUsd`; any guard or conversion refusal
+propagates with its stable code and no payload is shaped. Verified
+by hand literals (US$ 400 at 30000, step 0.00001 -> quantity
+0.01333, effective 399.9, remainder 0.1, summing exactly to the
+approved 400) plus refusal cases (over-cap, mainnet, below min
+notional, new short while funding unverified); 281 tests green.
+Preparation only, not P2 progress: P2 still comes only after P1,
+still requires at least 14 testnet days and the owner's later
+real-person account/key step. No mainnet, no real money, thesis
+and gate rules untouched; new shorts remain suspended while
+funding is unverified (P0.3: 5 consecutive covered cycles with the
+OKX proxy applied at the 2026-12-17 01:05 UTC cycle, 0 whole days,
+not eligible).
