@@ -25,6 +25,7 @@ from simulador.testnet import (
     select_symbol_entry,
     validate_market_order_allowed,
     validate_price_against_filter,
+    validate_symbol_assets,
     validate_endpoint,
     validate_order_intent,
 )
@@ -456,6 +457,8 @@ def spot_entry(**over):
     entry = {
         "symbol": "BTCUSDT",
         "status": "TRADING",
+        "baseAsset": "BTC",
+        "quoteAsset": "USDT",
         "orderTypes": ["LIMIT", "LIMIT_MAKER", "MARKET"],
         "filters": [
             {"filterType": "PRICE_FILTER", "minPrice": "0.01000000",
@@ -824,3 +827,48 @@ def test_quantity_payload_refuses_entry_without_market_orders():
         build_unsigned_quantity_payload_from_exchange_info_document(
             buy(), ctx, "https://testnet.binance.vision", "30000",
             exchange_info_doc(spot_entry(orderTypes=["LIMIT"])))
+
+
+# --- exchangeInfo baseAsset/quoteAsset coherence (hand-written) ------
+
+def test_validate_symbol_assets_literals_and_refusals():
+    # Spot fixture by hand: BTC + USDT composes BTCUSDT.
+    assert validate_symbol_assets(spot_entry()) == ("BTC", "USDT")
+    # Assets naming another pair: filters are not BTCUSDT's.
+    with pytest.raises(
+            ValueError, match="exchange_info_assets_mismatch"):
+        validate_symbol_assets(
+            spot_entry(baseAsset="ETH", quoteAsset="BTC"))
+    # Quote asset is not the symbol's stablecoin suffix.
+    with pytest.raises(
+            ValueError, match="exchange_info_assets_mismatch"):
+        validate_symbol_assets(spot_entry(quoteAsset="USDC"))
+    # Missing assets: never assumed from the symbol alone.
+    entry = spot_entry()
+    del entry["baseAsset"]
+    with pytest.raises(
+            ValueError, match="exchange_info_assets_invalid"):
+        validate_symbol_assets(entry)
+    # Malformed assets: lowercase, empty, non-string.
+    for bad in ("btc", "", 1, None):
+        with pytest.raises(
+                ValueError, match="exchange_info_assets_invalid"):
+            validate_symbol_assets(spot_entry(baseAsset=bad))
+
+
+def test_quantity_payload_refuses_entry_with_mismatched_assets():
+    ctx = GuardContext(cash_usd=CASH)
+    # Same hand literal as before (US$ 400 at 30000), but the entry's
+    # assets name ETH/BTC under a BTCUSDT label: no payload is shaped.
+    with pytest.raises(
+            ValueError, match="exchange_info_assets_mismatch"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            spot_entry(baseAsset="ETH", quoteAsset="BTC"))
+    # Whole-document path enforces it too.
+    with pytest.raises(
+            ValueError, match="exchange_info_assets_mismatch"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc(
+                spot_entry(baseAsset="ETH", quoteAsset="BTC")))

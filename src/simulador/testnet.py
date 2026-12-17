@@ -877,6 +877,42 @@ def validate_market_order_allowed(symbol_entry) -> tuple:
     return tuple(order_types)
 
 
+def validate_symbol_assets(symbol_entry) -> tuple:
+    """Check the entry's baseAsset/quoteAsset compose its symbol.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): the
+    rehearsal sized orders from an entry matched only by ``symbol``,
+    but nothing checked the entry's own ``baseAsset``/``quoteAsset``
+    — an entry labelled BTCUSDT whose assets say ETH/BTC (a stale,
+    spliced or wrong-book document) would rehearse BTC sizing
+    against another pair's filters. Refuses (ValueError with a
+    stable code): the shared entry-shell failures, missing or
+    malformed assets, a quote asset that is not the symbol's
+    USDT/USDC suffix, a base asset that is not the symbol's prefix,
+    and a stablecoin base (the cash asset is never traded). Returns
+    ``(base_asset, quote_asset)`` when coherent; the assets are
+    never assumed from the symbol alone.
+    """
+    symbol, _by_type = _filters_by_type(symbol_entry)
+    base = symbol_entry.get("baseAsset")
+    quote = symbol_entry.get("quoteAsset")
+    if not isinstance(base, str) or not re.match(r"^[A-Z0-9]{2,12}$", base) \
+            or not isinstance(quote, str) \
+            or not re.match(r"^[A-Z0-9]{2,12}$", quote):
+        raise ValueError("exchange_info_assets_invalid: baseAsset and "
+                         "quoteAsset must be uppercase asset codes; "
+                         "they are never assumed from the symbol")
+    if quote not in ("USDT", "USDC") or symbol != base + quote:
+        raise ValueError("exchange_info_assets_mismatch: entry symbol "
+                         f"{symbol} does not compose from baseAsset "
+                         f"{base} + quoteAsset {quote}; refusing to "
+                         "size against another pair's filters")
+    if base in ("USDT", "USDC"):
+        raise ValueError("exchange_info_base_is_stablecoin: the cash "
+                         "stablecoin is never the traded base asset")
+    return (base, quote)
+
+
 def build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, symbol_entry):
     """Quantity payload sized by a caller-supplied exchangeInfo entry.
@@ -896,7 +932,10 @@ def build_unsigned_quantity_payload_from_exchange_info(
     the entry's maxNotional ceiling, when it carries one, is refused
     the same way (2026-12-17). The entry must also allow MARKET
     orders in its ``orderTypes`` (2026-12-17: the payload is a
-    MARKET order; a LIMIT-only entry is refused). Still unsigned, no timestamp, no
+    MARKET order; a LIMIT-only entry is refused), and its
+    ``baseAsset``/``quoteAsset`` must compose the symbol
+    (2026-12-17: an entry whose assets name another pair is
+    refused). Still unsigned, no timestamp, no
     credential, no network call, no order placed.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
@@ -906,6 +945,7 @@ def build_unsigned_quantity_payload_from_exchange_info(
             "exchange_info_symbol_mismatch: filters are for "
             f"{filters.symbol}, intent is {payload['symbol']}")
     validate_market_order_allowed(symbol_entry)
+    validate_symbol_assets(symbol_entry)
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
     market = extract_market_lot_filters(symbol_entry)

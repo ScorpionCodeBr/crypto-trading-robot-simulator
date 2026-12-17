@@ -1072,3 +1072,27 @@ money, thesis and gate rules untouched; new shorts remain suspended
 while funding is unverified (P0.3: 10 consecutive covered cycles
 with the OKX proxy applied at the 2026-12-17 06:11 UTC cycle, 0
 whole days, not eligible).
+
+## P2 testnet preparation: baseAsset/quoteAsset coherence (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: the rehearsal sized orders from an
+exchangeInfo entry matched only by `symbol`, but nothing checked the
+entry's own `baseAsset`/`quoteAsset` — an entry labelled BTCUSDT
+whose assets say ETH/BTC (a stale, spliced or wrong-book document)
+would rehearse BTC sizing against another pair's filters. Now
+`validate_symbol_assets` in `src/simulador/testnet.py` reads the
+assets fail-closed (missing/malformed refused, never assumed from
+the symbol; base+quote must compose the symbol with a USDT/USDC
+quote; a stablecoin base is refused) and
+`build_unsigned_quantity_payload_from_exchange_info` (and the
+whole-document path through it) refuses an incoherent entry.
+Verified by hand literals (fixture BTC+USDT accepted; ETH/BTC and
+quote-mismatch, missing and malformed assets refused; no payload
+shaped in either path); 298 tests green. Preparation only, not P2
+progress: P2 still comes only after P1, still requires at least 14
+testnet days and the owner's later real-person account/key step. No
+mainnet, no real money, thesis and gate rules untouched; new shorts
+remain suspended while funding is unverified (P0.3: 12 consecutive
+covered cycles with the OKX proxy applied at the 2026-12-17 08:13
+UTC cycle, 0 whole days, not eligible).
