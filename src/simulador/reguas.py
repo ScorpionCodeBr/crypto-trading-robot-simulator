@@ -29,9 +29,10 @@ flip the status here, add the evidence, run
 ``python -m simulador.reguas`` to regenerate REGUAS.md, and let
 tests/test_reguas.py prove document and code still agree.
 
-State at the 2026-12-17 rulers/panel commit: parallel fronts
-(execution, validation, theses, testnet) were in flight and are listed
-as named open slices; the integrator closes them here with evidence.
+The five parallel fronts of 2026-12-17 and their integration closed
+the slices their evidence actually proved, shadow/offline counting
+only where the criterion said so; what remains open or blocked says
+exactly why, next to the slice.
 Nothing here is a promise of profit; paper trading only.
 """
 from dataclasses import dataclass
@@ -108,31 +109,56 @@ SIMULADOR_V1 = (
     _f("S14", "Faithful simulated execution, behind a flag",
        "Spread, volatility-scaled slippage, rejection, partial fill, "
        "latency/downtime; default stays today's model so the live P1 "
-       "sample is not broken; snapshots re-run as diagnosis.", "open",
-       "execution front, 2026-12-17"),
+       "sample is not broken; snapshots re-run as diagnosis.", "closed",
+       "execucao_simulada.py shadow/off (ATIVO_NO_VIVO=False), "
+       "validacao.sensibilidade_custos re-runs snapshots with "
+       "pessimistic fills; EXECUCAO_FIEL.md. Limit: spread/depth are "
+       "declared assumptions, no book is collected yet"),
     _f("S15", "Advanced validation",
        "Rolling walk-forward, bootstrap/Monte Carlo, cost sensitivity "
        "1x/2x/5x, multiple-comparison correction in code; diagnosis "
-       "only, no retune on the same snapshots.", "open",
-       "validation front, 2026-12-17"),
+       "only, no retune on the same snapshots.", "closed",
+       "validacao.py (rolling segments, purged folds, bootstrap/"
+       "permutation, 1x/2x/5x, PBO that refuses thin samples, "
+       "lookahead detector); VALIDATION_AND_SHADOW_RISK.md. Auxiliary "
+       "diagnostic, never P1 evidence"),
     _f("S16", "Data circuit breakers, fail-closed",
        "Stale price, absurd jump, divergent source, depeg, delisted "
-       "coin refuse the datum; thresholds pre-registered.", "open",
-       "execution/data front, 2026-12-17"),
+       "coin refuse the datum; thresholds pre-registered.", "closed",
+       "qualidade_dados.py; wired every cycle in shadow "
+       "(sombra_ciclo.py records what would have been refused, blocks "
+       "nothing inside the running sample; active mode fails closed "
+       "and needs a dated decision). Limit: no timestamps or second "
+       "source on live series yet, staleness reads unknown"),
     _f("S17", "Atomic state, replay and reconciliation",
        "Tmp+replace writes, checksum, history replayed against state "
        "with divergences named (including labelled legacy residue).",
-       "open", "parallel front, 2026-12-17"),
+       "closed",
+       "estado_atomico.py wired into salvar/carregar_estado "
+       "(tmp+fsync+replace, backups, loud recovery, hash-chained "
+       "journal tested offline); reconciliacao_estado.py replays "
+       "history against state, legacy labelled, clean on the live "
+       "record 2026-12-17. Limits: journal not wired to the cycle, "
+       "cash/shorts not replayed (declared in the output)"),
     _f("S18", "Risk diagnostics and shadow limits",
        "Correlation/beta/volatility/stress over the snapshots; daily "
        "loss limit and kill switch in shadow (records what it would "
        "have done; switching live needs a dated owner decision).",
-       "open", "validation/risk front, 2026-12-17"),
+       "closed",
+       "risco_sombra.py (correlation/effective bets, beta, "
+       "correlated stress, volatility, capped Kelly diagnostic); "
+       "daily-loss and kill-switch shadow recorded every cycle by "
+       "sombra_ciclo.py, wallets untouched; switching live needs a "
+       "dated owner decision"),
     _f("S19", "New candidate theses, pre-registered",
        "Candidates registered before evaluation, judged against "
        "buy-and-hold/DCA/control net of fees, discarded with numbers "
-       "when they fail; no in-place retune.", "open",
-       "theses front, 2026-12-17"),
+       "when they fail; no in-place retune.", "closed",
+       "teses_torneio.py nine long-only theses, THESES.md; "
+       "julgamento_torneio.py re-runs both rulers from each birth on "
+       "the committed price tape, net of fees and closing costs, no "
+       "verdict before the floor. Their evidence is market time, "
+       "not this slice"),
     _f("S20", "Safe cycle push active in the workflow + alerts",
        "Cycle commit survives a concurrent push (fetch/merge/retry, "
        "never force) in the live workflow, and a stalled cycle raises "
@@ -148,7 +174,15 @@ SIMULADOR_V1 = (
     _f("S22", "Final acceptance as a user",
        "Hidden rigorous clients run the finished simulator from the "
        "manual only; real flaws fixed and re-verified before v1.0 is "
-       "declared.", "open", "after S14-S20 integrate"),
+       "declared.", "closed",
+       "clean-clone acceptance 2026-12-17: fresh venv from the manual, "
+       "demo, panel, judgement, reconciliation, two synthetic cycles "
+       "on a copy of the live state (9 sleeves born, 11 intact, panel "
+       "with 20, shadow files), full suite green. Real flaws found "
+       "and fixed first: stale five-thesis manual, breakers/shadow "
+       "risk built but never called, reconciliation divergence that "
+       "halted nothing, missing beta/stress and history-vs-state. "
+       "v1.0 is NOT declared while S20 is blocked"),
 )
 
 ROBO_PRONTO_PARA_PORTAO = (
@@ -158,52 +192,78 @@ ROBO_PRONTO_PARA_PORTAO = (
     _f("R02", "Order-intent interface",
        "Strategy emits intents (reason, reference price, validity), "
        "never orders; paper and adapter consume the same contract.",
-       "open", "execution front, 2026-12-17"),
+       "open",
+       "two intent contracts exist (execucao_simulada.IntencaoOrdem, "
+       "testnet.OrderIntent) but the live strategy still trades "
+       "directly and emits neither; the bridge must not break the "
+       "running sample"),
     _f("R03", "Pre-trade risk",
        "Per-asset/total/direction exposure, max order size, deviation "
        "vs reference price (fat-finger), daily loss limit; numbers "
        "registered, refusals recorded.", "open",
-       "execution/risk front, 2026-12-17"),
+       "order_machine.pre_trade_check covers every leg and records "
+       "refusals, but PreTradeLimits deliberately has no defaults: "
+       "the numbers are pre-registered at P2, not invented by code"),
     _f("R04", "Idempotent order state machine",
        "Sent/partial/filled/rejected/expired persisted; deterministic "
        "client id; restart resumes without duplicating an order.",
-       "open", "testnet front, 2026-12-17"),
+       "closed",
+       "order_machine.py (deterministic client id, legal states, "
+       "unknown survives restart and resolves by query, mock tests)"),
     _f("R05", "Testnet adapter, locked by the gate",
        "Injectable transport (mock in tests), refuses in code while P1 "
-       "is not approved, no key, no account, no mainnet path.", "open",
-       "testnet front, 2026-12-17"),
+       "is not approved, no key, no account, no mainnet path.", "closed",
+       "exchange_adapter.py refuses to exist without P1 passed plus "
+       "an express dated decision; in-memory mock only, no network "
+       "transport ships in this repository"),
     _f("R06", "Offline testnet safety guard",
        "Endpoint allowlist, symbol filters, unsigned payload, "
        "clock-skew and response reconciliation, tested offline.",
        "closed", "testnet.py; tests/test_testnet.py"),
     _f("R07", "Reconciliation wallet x statement",
        "Internal state reconciled against an exchange statement "
-       "(mock), divergence halts new orders.", "open",
-       "testnet front, 2026-12-17"),
+       "(mock), divergence halts new orders.", "closed",
+       "order_machine.reconcile_with_exchange; integration fix "
+       "2026-12-17: a divergence engages the kill switch, opening "
+       "orders halt, reduce-only closes still work (tested)"),
     _f("R08", "Secret handling without a real secret",
        "Loader outside the repo, log redaction, signing tested with a "
-       "public vector, withdrawal-enabled key refused (mock).", "open",
-       "testnet front, 2026-12-17"),
+       "public vector, withdrawal-enabled key refused (mock).", "closed",
+       "credential_guard.py (repo paths refused, 0600, redaction, "
+       "HMAC public vector, least privilege fail-closed); no real "
+       "secret exists"),
     _f("R09", "Rate limits and unknown-state timeouts",
        "429 backoff honouring Retry-After, hard stop on ban, timeout "
        "means unknown -- query by client id, never resend blind.",
-       "open", "execution/testnet front, 2026-12-17"),
+       "closed",
+       "rede.py wired into data.py (Retry-After is a floor, ban stops "
+       "the source; the old code retried a ban) and "
+       "exchange_adapter.py/order_machine.py (timeout = unknown, "
+       "query by client id, never blind resend)"),
     _f("R10", "Operational kill switch, rehearsed on paper",
        "One flag/file stops new orders and is tested end to end, with "
-       "a written rule for who re-arms it and when.", "open",
-       "risk front, 2026-12-17"),
+       "a written rule for who re-arms it and when.", "closed",
+       "kill_switch.py (flag file, corrupt = stopped, recorded "
+       "engage/release, no automatic re-arm), rehearsed against the "
+       "mock; RUNBOOK_TESTNET.md emergency order"),
     _f("R11", "Atomic state and replay",
        "Same criterion as S17; a crash mid-write loses nothing and "
-       "replay reproduces the state.", "open", "shared with S17"),
+       "replay reproduces the state.", "closed", "shared with S17, same "
+       "evidence and same declared limits"),
     _f("R12", "Health, alerts and dead-man's switch",
        "Cycle health structured; silence itself alerts within a "
-       "stated bound.", "open", "shared with S20 alerts"),
+       "stated bound.", "open",
+       "monitoramento.py computes health/dead-man status and the panel "
+       "shows a late cycle, but no scheduled alerter in this "
+       "repository turns silence into an actionable alert yet "
+       "(shared with S20)"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
-       "robot.", "open", "shared with S14"),
+       "robot.", "closed", "shared with S14, same evidence and limits"),
     _f("R14", "Data circuit breakers",
        "Same criterion as S16, fail-closed before any order path.",
-       "open", "shared with S16"),
+       "closed", "shared with S16: shadow-wired, active mode fail-closed, "
+       "activation is a dated decision"),
     _f("R15", "Unified panel/monitoring",
        "Same criterion as S13; one read-only view of value, fees, "
        "clocks and health.", "closed", "painel.py"),
@@ -218,12 +278,17 @@ ROBO_PRONTO_PARA_PORTAO = (
     _f("R18", "Hosting and operations runbook",
        "Where the robot would run 24/7, deploys gated by tests, "
        "backup/restore and incident steps rehearsed on paper; no "
-       "account created.", "open", "after R05/R10"),
+       "account created.", "open",
+       "RUNBOOK_TESTNET.md covers emergency stop, keys and the P2 "
+       "checklist; where a robot would run 24/7 and a rehearsed "
+       "backup/restore are still missing"),
     _f("R19", "End-to-end mock rehearsal, adversarial",
        "Decision -> intent -> risk -> adapter (mock) -> fills -> "
        "reconciliation -> panel, including timeout, rejection, "
        "partial fill and kill switch.", "open",
-       "after R02-R10 integrate"),
+       "every piece is rehearsed against the mock, but one chain from "
+       "a strategy decision to the panel needs the R02 intent bridge "
+       "first; a test-only glue would fake it"),
     _f("R20", "Denominators, roadmap and version",
        "Same criterion as S21: closed rulers in code, current roadmaps, one consistent version, test-checked.", "closed", "reguas.py/REGUAS.md"),
 )
