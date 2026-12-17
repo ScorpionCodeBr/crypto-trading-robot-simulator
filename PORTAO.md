@@ -880,3 +880,28 @@ refused while funding is unverified (P0.3). This is preparation only,
 not P2 progress: P2 still comes only after P1, still requires at
 least 14 testnet days and the owner's later real-person account/key
 step. No mainnet, no real money, thesis and gate rules untouched.
+
+## P2 testnet preparation: notional-to-quantity conversion (2026-12-16)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `convert_notional_to_quantity` in
+`src/simulador/testnet.py` is the pure arithmetic half of turning a
+guard-approved dollar notional into a base-asset quantity. Price and
+lot filters (step size, min quantity, min notional) are supplied by
+the caller — at P2, fetched from the testnet's own exchangeInfo;
+nothing is invented, cached or fetched here, and no order is placed.
+Quantity is floored to a whole multiple of the step size with Decimal
+arithmetic, so the effective notional can never exceed the
+guard-approved notional (the per-coin/short caps stay true after
+conversion), and a floored quantity below min_qty/min_notional is
+refused rather than rounded up. Verified by hand-computed literals
+(US$ 400 at 30000, step 0.00001 -> 0.01333, effective 399.90) plus an
+invariant oracle (effective <= approved, remainder < one step's
+worth, quantity a whole step multiple) — not a re-derivation with
+the implementation's own formula. Preparation only, not P2 progress:
+P2 still comes only after P1, still requires at least 14 testnet
+days and the owner's later real-person account/key step. No
+mainnet, no real money, thesis and gate rules untouched; new shorts
+remain suspended while funding is unverified (P0.3: 5 consecutive
+covered cycles with the OKX proxy applied at the 2026-12-17 01:05
+UTC cycle, 0 whole days, not eligible).

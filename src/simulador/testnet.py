@@ -40,6 +40,7 @@ import hashlib
 import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from urllib.parse import urlsplit
 
 from .config import Config
@@ -449,3 +450,92 @@ def build_unsigned_order_payload(intent, context, endpoint_url) -> dict:
     if intent.short:
         payload["leverage"] = 1
     return payload
+
+
+# --- Notional -> quantity conversion (rehearsal only) -------------------
+#
+# The payload builder above deliberately keeps size in dollars: turning
+# dollars into a base-asset quantity needs a live price and the
+# exchange's lot filters, which belong to the real P2 layer. This
+# converter is the pure arithmetic half of that step, ready for P2:
+# the caller must supply price and filters explicitly (fetched from
+# the testnet exchangeInfo at P2 time); nothing here invents, caches
+# or fetches them. Rounding is always DOWN to the step size, so the
+# converted order can never exceed the guard-approved notional — the
+# per-coin/short caps the guard checked stay true after conversion.
+
+
+@dataclass(frozen=True)
+class QuantityConversion:
+    """Result of converting a guard-approved notional to a quantity.
+
+    All fields are decimal strings (exchange-shaped, no float dust):
+    ``quantity`` is a whole multiple of the step size,
+    ``effective_notional_usd`` is quantity x price and never exceeds
+    the approved notional, ``remainder_usd`` is the unspent difference
+    (always >= 0 and smaller than one step's worth at the price).
+    """
+
+    quantity: str
+    effective_notional_usd: str
+    remainder_usd: str
+
+
+def _as_decimal(name, value):
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"{name}_invalid: must be a finite decimal number")
+    try:
+        dec = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError(f"{name}_invalid: must be a finite decimal number")
+    if not dec.is_finite():
+        raise ValueError(f"{name}_invalid: must be a finite decimal number")
+    return dec
+
+
+def convert_notional_to_quantity(notional_usd, price_usd, step_size,
+                                 min_qty="0", min_notional_usd="0"):
+    """Convert an approved dollar notional to a base-asset quantity.
+
+    Pure and offline: ``price_usd``, ``step_size``, ``min_qty`` and
+    ``min_notional_usd`` are supplied by the caller (at P2, from the
+    testnet's own filters); this function fetches and assumes nothing.
+    Quantity is floored to a whole multiple of ``step_size`` so the
+    effective notional never exceeds ``notional_usd``. Raises
+    ValueError with a stable code when an input is invalid or the
+    floored quantity falls below ``min_qty`` / ``min_notional_usd``
+    (fail closed: a too-small order is refused, never rounded up
+    past the guard-approved size).
+    """
+    notional = _as_decimal("notional_usd", notional_usd)
+    price = _as_decimal("price_usd", price_usd)
+    step = _as_decimal("step_size", step_size)
+    min_q = _as_decimal("min_qty", min_qty)
+    min_n = _as_decimal("min_notional_usd", min_notional_usd)
+    if notional <= 0:
+        raise ValueError("notional_usd_invalid: must be positive")
+    if price <= 0:
+        raise ValueError("price_usd_invalid: must be positive")
+    if step <= 0:
+        raise ValueError("step_size_invalid: must be positive")
+    if min_q < 0:
+        raise ValueError("min_qty_invalid: must be >= 0")
+    if min_n < 0:
+        raise ValueError("min_notional_usd_invalid: must be >= 0")
+
+    steps = (notional / price / step).to_integral_value(rounding=ROUND_FLOOR)
+    quantity = steps * step
+    effective = quantity * price
+    if quantity <= 0 or quantity < min_q:
+        raise ValueError(
+            "quantity_below_min_qty: floored quantity is below min_qty "
+            "(refused, never rounded up past the approved notional)")
+    if effective < min_n:
+        raise ValueError(
+            "quantity_below_min_notional: floored quantity is worth "
+            "less than min_notional_usd at the supplied price")
+    return QuantityConversion(
+        quantity=format(quantity.normalize(), "f"),
+        effective_notional_usd=format(effective.normalize(), "f"),
+        remainder_usd=format((notional - effective).normalize(), "f"),
+    )

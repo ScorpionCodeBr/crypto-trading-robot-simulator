@@ -346,3 +346,55 @@ def test_payload_close_short_on_futures_and_new_short_still_suspended():
     with pytest.raises(
             ValueError, match="shorts_suspended_funding_unverified"):
         build_unsigned_order_payload(open_short, ctx(), FUTURES)
+
+
+# --- notional -> quantity conversion (rehearsal only) ---------------------
+# Hand-computed literals: 400/30000 = 0.013333..., floored to step
+# 0.00001 -> 0.01333, worth 0.01333*30000 = 399.90, remainder 0.10.
+# 300/1378.47 = 0.21764..., floored to step 0.001 -> 0.217, worth
+# 0.217*1378.47 = 299.12799, remainder 0.87201.
+
+from decimal import Decimal
+
+from simulador.testnet import convert_notional_to_quantity
+
+
+def test_quantity_conversion_floors_and_never_exceeds_notional():
+    conv = convert_notional_to_quantity("400", "30000", "0.00001")
+    assert conv.quantity == "0.01333"
+    assert conv.effective_notional_usd == "399.9"
+    assert conv.remainder_usd == "0.1"
+    conv = convert_notional_to_quantity("300", "1378.47", "0.001")
+    assert conv.quantity == "0.217"
+    assert conv.effective_notional_usd == "299.12799"
+    assert conv.remainder_usd == "0.87201"
+    # Invariant oracle (not the implementation's formula): effective
+    # notional never exceeds the approved notional, remainder is
+    # non-negative and smaller than one step's worth, and the
+    # quantity is a whole multiple of the step.
+    for notional, price, step in [
+            ("400", "44038.21", "0.00001"), ("800", "54.2", "0.01"),
+            ("40", "0.2802", "1"), ("400", "430.45", "0.001")]:
+        conv = convert_notional_to_quantity(notional, price, step)
+        assert Decimal(conv.effective_notional_usd) <= Decimal(notional)
+        assert Decimal(0) <= Decimal(conv.remainder_usd) \
+            < Decimal(step) * Decimal(price)
+        assert Decimal(conv.quantity) % Decimal(step) == 0
+
+
+def test_quantity_conversion_refuses_below_minimums_and_bad_inputs():
+    # Step 0.01 at 30000: floored qty 0.01 is worth 300 < 350 minimum.
+    with pytest.raises(ValueError, match="quantity_below_min_notional"):
+        convert_notional_to_quantity(
+            "400", "30000", "0.01", min_notional_usd="350")
+    with pytest.raises(ValueError, match="quantity_below_min_qty"):
+        convert_notional_to_quantity("400", "30000", "0.00001",
+                                     min_qty="0.02")
+    # Notional smaller than one step's worth floors to zero: refused.
+    with pytest.raises(ValueError, match="quantity_below_min_qty"):
+        convert_notional_to_quantity("10", "30000", "0.001")
+    for args in [("400", "0", "0.001"), ("400", "30000", "0"),
+                 ("-400", "30000", "0.001"), ("400", "nan", "0.001"),
+                 (True, "30000", "0.001"), ("400", "30000", "inf")]:
+        with pytest.raises(ValueError, match="_invalid"):
+            convert_notional_to_quantity(*args)
