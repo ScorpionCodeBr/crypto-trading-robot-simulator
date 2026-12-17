@@ -17,8 +17,10 @@ from simulador.testnet import (
     build_unsigned_order_payload,
     build_unsigned_quantity_payload,
     build_unsigned_quantity_payload_from_exchange_info,
+    build_unsigned_quantity_payload_from_exchange_info_document,
     client_order_id,
     extract_lot_filters,
+    select_symbol_entry,
     validate_endpoint,
     validate_order_intent,
 )
@@ -541,3 +543,59 @@ def test_quantity_payload_from_exchange_info_joins_all_three():
         build_unsigned_quantity_payload_from_exchange_info(
             buy(401.0), ctx, "https://testnet.binance.vision",
             "30000", spot_entry())
+
+
+# --- whole exchangeInfo document (hand-written, no network) -------------
+
+def exchange_info_doc(*entries):
+    return {"timezone": "UTC", "symbols": list(entries)}
+
+
+def test_select_symbol_entry_picks_the_named_entry_only():
+    eth = spot_entry(symbol="ETHUSDT")
+    doc = exchange_info_doc(eth, spot_entry())
+    assert select_symbol_entry(doc, "BTCUSDT")["symbol"] == "BTCUSDT"
+    assert select_symbol_entry(doc, "ETHUSDT") is eth
+
+
+def test_select_symbol_entry_refuses_absent_duplicate_or_malformed():
+    with pytest.raises(ValueError, match="exchange_info_symbol_absent"):
+        select_symbol_entry(
+            exchange_info_doc(spot_entry(symbol="ETHUSDT")), "BTCUSDT")
+    # Present twice: never guess which entry's filters win.
+    with pytest.raises(ValueError, match="exchange_info_symbol_duplicated"):
+        select_symbol_entry(
+            exchange_info_doc(spot_entry(), spot_entry()), "BTCUSDT")
+    with pytest.raises(ValueError,
+                       match="exchange_info_document_not_a_dict"):
+        select_symbol_entry([spot_entry()], "BTCUSDT")
+    with pytest.raises(ValueError, match="exchange_info_symbols_invalid"):
+        select_symbol_entry({"symbols": {"BTCUSDT": spot_entry()}},
+                            "BTCUSDT")
+    with pytest.raises(ValueError, match="exchange_info_entry_invalid"):
+        select_symbol_entry(exchange_info_doc(spot_entry(), "BTCUSDT"),
+                            "BTCUSDT")
+    with pytest.raises(ValueError, match="exchange_info_symbol_invalid"):
+        select_symbol_entry(exchange_info_doc(spot_entry()), "btcusdt")
+
+
+def test_quantity_payload_from_exchange_info_document_joins_all():
+    ctx = GuardContext(cash_usd=CASH)
+    doc = exchange_info_doc(spot_entry(symbol="ETHUSDT"), spot_entry())
+    # Same hand literal: US$ 400 at 30000, step 0.00001 -> 0.01333.
+    payload = build_unsigned_quantity_payload_from_exchange_info_document(
+        buy(), ctx, "https://testnet.binance.vision", "30000", doc)
+    assert payload["quantity"] == "0.01333"
+    assert payload["effectiveNotionalUsd"] == "399.9"
+    assert payload["remainderUsd"] == "0.1"
+    assert payload["unsigned"] is True
+    # Symbol absent from the document: refused, filters never assumed.
+    with pytest.raises(ValueError, match="exchange_info_symbol_absent"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc(spot_entry(symbol="ETHUSDT")))
+    # Guard refusal still wins before the document is read.
+    with pytest.raises(ValueError, match="per_coin_cap_exceeded"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(401.0), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc())

@@ -714,3 +714,73 @@ def build_unsigned_quantity_payload_from_exchange_info(
     payload["effectiveNotionalUsd"] = conv.effective_notional_usd
     payload["remainderUsd"] = conv.remainder_usd
     return payload
+
+
+# --- Whole exchangeInfo document (rehearsal only) -------------------------
+#
+# At P2 the caller fetches ONE exchangeInfo document whose "symbols"
+# list carries every symbol's entry; the extractor above reads a
+# single entry. Selecting that entry is its own fail-closed step: a
+# symbol absent from the document, or present twice with possibly
+# different filters, must be refused rather than guessed — picking
+# the first match would silently rehearse against whichever entry
+# the document happened to list first. Still caller-supplied and
+# offline: nothing is fetched, cached or assumed here.
+
+
+def select_symbol_entry(exchange_info, symbol) -> dict:
+    """Select one symbol's entry from a caller-supplied exchangeInfo.
+
+    Refuses (ValueError with a stable code): a non-dict document, an
+    invalid requested symbol, a missing/non-list "symbols", a
+    non-dict entry or an entry without a string symbol (a malformed
+    document is never partially trusted), the symbol absent, and the
+    symbol present more than once.
+    """
+    if not isinstance(exchange_info, dict):
+        raise ValueError("exchange_info_document_not_a_dict: exchangeInfo "
+                         "must be a dict")
+    if not isinstance(symbol, str) or not _SYMBOL_RE.match(symbol):
+        raise ValueError("exchange_info_symbol_invalid: requested symbol "
+                         "must look like BTCUSDT")
+    symbols = exchange_info.get("symbols")
+    if not isinstance(symbols, list):
+        raise ValueError("exchange_info_symbols_invalid: symbols must be "
+                         "a list of symbol entries")
+    matches = []
+    for entry in symbols:
+        if not isinstance(entry, dict) or not isinstance(
+                entry.get("symbol"), str):
+            raise ValueError("exchange_info_entry_invalid: every symbols "
+                             "entry must be a dict with a string symbol")
+        if entry["symbol"] == symbol:
+            matches.append(entry)
+    if not matches:
+        raise ValueError(f"exchange_info_symbol_absent: {symbol} is not "
+                         "in the supplied exchangeInfo; its filters are "
+                         "never assumed")
+    if len(matches) > 1:
+        raise ValueError(f"exchange_info_symbol_duplicated: {symbol} "
+                         "appears more than once; refusing to guess "
+                         "which entry wins")
+    return matches[0]
+
+
+def build_unsigned_quantity_payload_from_exchange_info_document(
+        intent, context, endpoint_url, price_usd, exchange_info):
+    """Quantity payload sized from a whole exchangeInfo document.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): the entry
+    for the intent's own symbol is selected fail-closed from the
+    caller-supplied document (absent/duplicated refused), then the
+    guard + floored converter + lot-filter path above runs unchanged.
+    Still unsigned, no timestamp, no credential, no network call, no
+    order placed; the document is supplied by the caller (at P2,
+    fetched from the testnet's own exchangeInfo), never fetched or
+    invented here.
+    """
+    payload = build_unsigned_order_payload(intent, context, endpoint_url)
+    entry = select_symbol_entry(exchange_info, payload["symbol"])
+    return build_unsigned_quantity_payload_from_exchange_info(
+        intent, context, endpoint_url, price_usd, entry)
+

@@ -955,3 +955,25 @@ mainnet, no real money, thesis and gate rules untouched; new
 shorts remain suspended while funding is unverified (P0.3: 6
 consecutive covered cycles with the OKX proxy applied at the
 2026-12-17 02:06 UTC cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: whole exchangeInfo document selection (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `select_symbol_entry` in
+`src/simulador/testnet.py` selects one symbol's entry from a
+caller-supplied whole exchangeInfo document (the shape the testnet
+will publish at P2), refusing a non-dict document, a missing/non-list
+"symbols", a malformed entry, an absent symbol and a duplicated
+symbol rather than guessing which entry's filters win.
+`build_unsigned_quantity_payload_from_exchange_info_document` joins
+guard + selection + floored converter + extracted lot filters, with
+the guard refusal still winning before the document is read.
+Verified by hand-written documents (US$ 400 at 30000, step 0.00001
+-> quantity 0.01333, effective 399.9, remainder 0.1) plus refusal
+cases; 287 tests green. Preparation only, not P2 progress: P2 still
+comes only after P1, still requires at least 14 testnet days and the
+owner's later real-person account/key step. No mainnet, no real
+money, thesis and gate rules untouched; new shorts remain suspended
+while funding is unverified (P0.3: 7 consecutive covered cycles with
+the OKX proxy applied at the 2026-12-17 03:07 UTC cycle, 0 whole
+days, not eligible).
