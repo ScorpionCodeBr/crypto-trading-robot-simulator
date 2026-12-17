@@ -26,6 +26,7 @@ from simulador.testnet import (
     validate_market_order_allowed,
     validate_price_against_filter,
     validate_symbol_assets,
+    validate_spot_permission,
     validate_spot_trading_allowed,
     validate_endpoint,
     validate_order_intent,
@@ -462,6 +463,7 @@ def spot_entry(**over):
         "quoteAsset": "USDT",
         "orderTypes": ["LIMIT", "LIMIT_MAKER", "MARKET"],
         "isSpotTradingAllowed": True,
+        "permissions": ["SPOT", "MARGIN"],
         "filters": [
             {"filterType": "PRICE_FILTER", "minPrice": "0.01000000",
              "maxPrice": "1000000.00000000", "tickSize": "0.01000000"},
@@ -930,3 +932,57 @@ def test_quantity_payload_refuses_spot_disallowed_entry():
     assert payload["environment"] == "futures_testnet"
     assert payload["quantity"] == "0.1"
     assert payload["effectiveNotionalUsd"] == "300"
+
+
+# --- exchangeInfo permissions/permissionSets (hand-written) -----------
+
+def test_validate_spot_permission_literals_and_refusals():
+    # Older shape: permissions list affirming SPOT.
+    assert validate_spot_permission(spot_entry()) is True
+    # Newer shape alone: permissionSets affirming SPOT.
+    entry = spot_entry(permissionSets=[["SPOT", "MARGIN"]])
+    del entry["permissions"]
+    assert validate_spot_permission(entry) is True
+    # Margin-only permissions: no spot rehearsal.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_permission_missing"):
+        validate_spot_permission(spot_entry(permissions=["MARGIN"]))
+    # Neither field present: spot permission is never assumed.
+    entry = spot_entry()
+    del entry["permissions"]
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_permission_missing"):
+        validate_spot_permission(entry)
+    # Fields disagreeing: refused, never the permissive one.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_permission_missing"):
+        validate_spot_permission(spot_entry(
+            permissionSets=[["MARGIN"]]))
+    # Malformed shapes are not evidence.
+    for bad in ("SPOT", [], ["SPOT", "SPOT"], [1], None):
+        with pytest.raises(
+                ValueError, match="exchange_info_permissions_invalid"):
+            validate_spot_permission(spot_entry(permissions=bad))
+    for bad in ("SPOT", [], [[]], [["SPOT", "SPOT"]], [1]):
+        entry = spot_entry(permissionSets=bad)
+        del entry["permissions"]
+        with pytest.raises(
+                ValueError,
+                match="exchange_info_permission_sets_invalid"):
+            validate_spot_permission(entry)
+
+
+def test_quantity_payload_refuses_margin_only_entry():
+    ctx = GuardContext(cash_usd=CASH)
+    # Same hand literal (US$ 400 at 30000), margin-only entry.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_permission_missing"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            spot_entry(permissions=["MARGIN"]))
+    # Whole-document path enforces it too.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_permission_missing"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc(spot_entry(permissions=["MARGIN"])))

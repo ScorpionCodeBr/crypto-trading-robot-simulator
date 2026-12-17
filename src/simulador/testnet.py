@@ -936,6 +936,59 @@ def validate_spot_trading_allowed(symbol_entry) -> bool:
     return True
 
 
+def validate_spot_permission(symbol_entry) -> bool:
+    """Check a spot entry's permissions affirm SPOT.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): spot
+    exchangeInfo entries also carry the symbol's permissions —
+    ``permissions: ["SPOT", ...]`` in the older shape,
+    ``permissionSets: [["SPOT", ...]]`` in the newer one — and an
+    entry whose permissions name only e.g. MARGIN would rehearse a
+    spot payload the exchange rejects, even with
+    ``isSpotTradingAllowed`` affirmed. Refuses (ValueError with a
+    stable code): the shared entry-shell failures, neither field
+    present, a present field malformed (non-list, empty, non-string
+    or duplicated entries), and SPOT not affirmed in every present
+    field (two fields disagreeing is refused, never resolved by
+    picking the permissive one). Spot-book only, like
+    ``validate_spot_trading_allowed``: futures entries do not carry
+    these fields and are not judged by them.
+    """
+    _symbol, _by_type = _filters_by_type(symbol_entry)
+    affirmed = []
+    permissions = symbol_entry.get("permissions")
+    if "permissions" in symbol_entry:
+        if not isinstance(permissions, list) or not permissions \
+                or not all(isinstance(p, str) and p
+                           for p in permissions) \
+                or len(set(permissions)) != len(permissions):
+            raise ValueError("exchange_info_permissions_invalid: "
+                             "permissions must be a non-empty list "
+                             "of distinct strings; spot permission "
+                             "is never assumed")
+        affirmed.append("SPOT" in permissions)
+    permission_sets = symbol_entry.get("permissionSets")
+    if "permissionSets" in symbol_entry:
+        if not isinstance(permission_sets, list) \
+                or not permission_sets or not all(
+                    isinstance(s, list) and s and all(
+                        isinstance(p, str) and p for p in s)
+                    and len(set(s)) == len(s)
+                    for s in permission_sets):
+            raise ValueError("exchange_info_permission_sets_invalid: "
+                             "permissionSets must be a non-empty "
+                             "list of non-empty lists of distinct "
+                             "strings; spot permission is never "
+                             "assumed")
+        affirmed.append(any("SPOT" in s for s in permission_sets))
+    if not affirmed or not all(affirmed):
+        raise ValueError("exchange_info_spot_permission_missing: "
+                         "entry does not affirm SPOT in its "
+                         "permissions/permissionSets; spot "
+                         "permission is never assumed")
+    return True
+
+
 def build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, symbol_entry):
     """Quantity payload sized by a caller-supplied exchangeInfo entry.
@@ -961,7 +1014,9 @@ def build_unsigned_quantity_payload_from_exchange_info(
     refused), and on the spot book the entry must affirm
     ``isSpotTradingAllowed`` (2026-12-17: a TRADING but
     spot-disallowed entry is refused; futures entries carry no
-    such flag and are not judged by it). Still unsigned, no timestamp, no
+    such flag and are not judged by it) and affirm SPOT in its
+    ``permissions``/``permissionSets`` (2026-12-17: a margin-only
+    permission list is refused the same way). Still unsigned, no timestamp, no
     credential, no network call, no order placed.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
@@ -974,6 +1029,7 @@ def build_unsigned_quantity_payload_from_exchange_info(
     validate_symbol_assets(symbol_entry)
     if payload["environment"] == "spot_testnet":
         validate_spot_trading_allowed(symbol_entry)
+        validate_spot_permission(symbol_entry)
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
     market = extract_market_lot_filters(symbol_entry)
