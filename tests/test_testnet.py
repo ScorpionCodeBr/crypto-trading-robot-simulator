@@ -20,7 +20,9 @@ from simulador.testnet import (
     build_unsigned_quantity_payload_from_exchange_info_document,
     client_order_id,
     extract_lot_filters,
+    extract_price_filter,
     select_symbol_entry,
+    validate_price_against_filter,
     validate_endpoint,
     validate_order_intent,
 )
@@ -531,6 +533,8 @@ def test_quantity_payload_from_exchange_info_joins_all_three():
             spot_entry(symbol="ETHUSDT"))
     # Floored quantity above maxQty is refused, not silently shrunk.
     tiny_max = spot_entry(filters=[
+        {"filterType": "PRICE_FILTER", "minPrice": "0.01",
+         "maxPrice": "1000000", "tickSize": "0.01"},
         {"filterType": "LOT_SIZE", "minQty": "0.00001",
          "maxQty": "0.001", "stepSize": "0.00001"},
         {"filterType": "NOTIONAL", "minNotional": "5"}])
@@ -599,3 +603,60 @@ def test_quantity_payload_from_exchange_info_document_joins_all():
         build_unsigned_quantity_payload_from_exchange_info_document(
             buy(401.0), ctx, "https://testnet.binance.vision", "30000",
             exchange_info_doc())
+
+
+# --- exchangeInfo PRICE_FILTER (hand-written entries, no network) -------
+
+def test_extract_price_filter_literals_and_refusals():
+    # Spot fixture by hand: tick 0.01, min 0.01, max 1000000.
+    pf = extract_price_filter(spot_entry())
+    assert (pf.symbol, pf.tick_size, pf.min_price, pf.max_price) == (
+        "BTCUSDT", "0.01", "0.01", "1000000")
+    # Missing PRICE_FILTER: the tick is never assumed.
+    with pytest.raises(ValueError,
+                       match="exchange_info_price_filter_missing"):
+        extract_price_filter(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+    with pytest.raises(ValueError, match="tick_size_invalid"):
+        extract_price_filter(spot_entry(filters=[
+            {"filterType": "PRICE_FILTER", "minPrice": "0.01",
+             "maxPrice": "100", "tickSize": "0"}]))
+    with pytest.raises(ValueError, match="max_price_invalid"):
+        extract_price_filter(spot_entry(filters=[
+            {"filterType": "PRICE_FILTER", "minPrice": "10",
+             "maxPrice": "5", "tickSize": "0.01"}]))
+
+
+def test_validate_price_against_filter_tick_and_range():
+    pf = extract_price_filter(spot_entry())
+    # 30000 is a whole multiple of tick 0.01, inside [0.01, 1000000].
+    assert validate_price_against_filter("30000", pf) == "30000"
+    assert validate_price_against_filter("30000.01", pf) == "30000.01"
+    # Half a tick off: refused, never rounded to the tick.
+    with pytest.raises(ValueError, match="price_off_tick"):
+        validate_price_against_filter("30000.005", pf)
+    with pytest.raises(ValueError, match="price_below_min_price"):
+        validate_price_against_filter("0.001", pf)
+    with pytest.raises(ValueError, match="price_above_max_price"):
+        validate_price_against_filter("1000000.01", pf)
+
+
+def test_quantity_payload_refuses_off_tick_or_unfiltered_price():
+    ctx = GuardContext(cash_usd=CASH)
+    # Off-tick supplied price: no payload is shaped.
+    with pytest.raises(ValueError, match="price_off_tick"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000.005",
+            spot_entry())
+    # Entry without PRICE_FILTER: refused, tick never assumed.
+    no_price_filter = spot_entry(filters=[
+        {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "NOTIONAL", "minNotional": "5"}])
+    with pytest.raises(ValueError,
+                       match="exchange_info_price_filter_missing"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            no_price_filter)

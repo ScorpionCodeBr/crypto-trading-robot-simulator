@@ -977,3 +977,26 @@ money, thesis and gate rules untouched; new shorts remain suspended
 while funding is unverified (P0.3: 7 consecutive covered cycles with
 the OKX proxy applied at the 2026-12-17 03:07 UTC cycle, 0 whole
 days, not eligible).
+
+## P2 testnet preparation: PRICE_FILTER price validation (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `extract_price_filter` and
+`validate_price_against_filter` in `src/simulador/testnet.py` close
+the gap where the quantity rehearsal accepted any caller-supplied
+price unchecked — the price must now satisfy the entry's own
+PRICE_FILTER (tickSize/minPrice/maxPrice): positive, inside the
+range and an exact whole multiple of the tick, refused rather than
+rounded (rounding would silently change the guard-approved size).
+A missing PRICE_FILTER is refused, never assumed, and
+`build_unsigned_quantity_payload_from_exchange_info` (and therefore
+the whole-document path) enforces it after the guard and the symbol
+match. Verified by hand literals (tick 0.01: 30000 and 30000.01
+accepted, 30000.005 off-tick refused, below-min/above-max refused)
+plus missing-filter and incoherent-filter refusals; 290 tests
+green. Preparation only, not P2 progress: P2 still comes only after
+P1, still requires at least 14 testnet days and the owner's later
+real-person account/key step. No mainnet, no real money, thesis and
+gate rules untouched; new shorts remain suspended while funding is
+unverified (P0.3: OKX proxy applied again at the 2026-12-17 04:08
+UTC cycle, 0 whole days, not eligible).

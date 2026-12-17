@@ -601,14 +601,13 @@ class LotFilters:
     min_notional_usd: str
 
 
-def extract_lot_filters(symbol_entry) -> LotFilters:
-    """Extract lot filters from a caller-supplied exchangeInfo entry.
+def _filters_by_type(symbol_entry):
+    """Validate one exchangeInfo entry's shell; return (symbol, by_type).
 
-    Refuses (ValueError with a stable code): a non-dict entry, an
-    invalid symbol, a status other than TRADING, a missing/duplicated
-    LOT_SIZE filter, a missing min-notional filter, MIN_NOTIONAL and
-    NOTIONAL disagreeing, and any non-decimal or incoherent value
-    (step <= 0, negative mins, max_qty below min_qty).
+    Shared fail-closed front door for every filter extractor: a
+    non-dict entry, an invalid symbol, a status other than TRADING, a
+    malformed filters list or a duplicated filterType is refused
+    before any filter value is read.
     """
     if not isinstance(symbol_entry, dict):
         raise ValueError("exchange_info_not_a_dict: symbol entry must be a dict")
@@ -634,6 +633,19 @@ def extract_lot_filters(symbol_entry) -> LotFilters:
             raise ValueError(f"exchange_info_filter_duplicated: {ftype} "
                              "appears twice; refusing to guess which wins")
         by_type[ftype] = entry
+    return symbol, by_type
+
+
+def extract_lot_filters(symbol_entry) -> LotFilters:
+    """Extract lot filters from a caller-supplied exchangeInfo entry.
+
+    Refuses (ValueError with a stable code): a non-dict entry, an
+    invalid symbol, a status other than TRADING, a missing/duplicated
+    LOT_SIZE filter, a missing min-notional filter, MIN_NOTIONAL and
+    NOTIONAL disagreeing, and any non-decimal or incoherent value
+    (step <= 0, negative mins, max_qty below min_qty).
+    """
+    symbol, by_type = _filters_by_type(symbol_entry)
 
     lot = by_type.get("LOT_SIZE")
     if lot is None:
@@ -681,6 +693,86 @@ def extract_lot_filters(symbol_entry) -> LotFilters:
     )
 
 
+@dataclass(frozen=True)
+class PriceFilter:
+    """PRICE_FILTER extracted from one exchangeInfo symbol entry.
+
+    All fields are decimal strings exactly as validated: ``tick_size``
+    (> 0), ``min_price`` and ``max_price`` (max_price None when the
+    entry carries none).
+    """
+
+    symbol: str
+    tick_size: str
+    min_price: str
+    max_price: str | None
+
+
+def extract_price_filter(symbol_entry) -> PriceFilter:
+    """Extract PRICE_FILTER from a caller-supplied exchangeInfo entry.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): the
+    quantity rehearsal takes a caller-supplied price, and until now
+    nothing checked that price against the entry's own PRICE_FILTER
+    (tickSize/minPrice/maxPrice) — an off-tick or out-of-range price
+    would rehearse a size the exchange rejects. Refuses (ValueError
+    with a stable code): the shared entry-shell failures, a missing
+    PRICE_FILTER (the tick is never assumed), and any non-decimal or
+    incoherent value (tick <= 0, negative min, max below min).
+    """
+    symbol, by_type = _filters_by_type(symbol_entry)
+    entry = by_type.get("PRICE_FILTER")
+    if entry is None:
+        raise ValueError("exchange_info_price_filter_missing: no "
+                         "PRICE_FILTER; the tick size is never assumed")
+    tick = _as_decimal("tick_size", entry.get("tickSize"))
+    min_p = _as_decimal("min_price", entry.get("minPrice"))
+    max_p = (_as_decimal("max_price", entry["maxPrice"])
+             if entry.get("maxPrice") is not None else None)
+    if tick <= 0:
+        raise ValueError("tick_size_invalid: must be positive")
+    if min_p < 0:
+        raise ValueError("min_price_invalid: must be >= 0")
+    if max_p is not None and (max_p <= 0 or max_p < min_p):
+        raise ValueError("max_price_invalid: must be positive and >= min_price")
+    return PriceFilter(
+        symbol=symbol,
+        tick_size=format(tick.normalize(), "f"),
+        min_price=format(min_p.normalize(), "f"),
+        max_price=(format(max_p.normalize(), "f")
+                   if max_p is not None else None),
+    )
+
+
+def validate_price_against_filter(price_usd, price_filter) -> str:
+    """Check a caller-supplied price against an extracted PriceFilter.
+
+    Returns the price as a normalized decimal string when it is
+    positive, inside [min_price, max_price] and an exact whole
+    multiple of tick_size; otherwise raises ValueError with a stable
+    code. The price is refused, never rounded to the tick: rounding
+    would silently change the size the guard approved.
+    """
+    if not isinstance(price_filter, PriceFilter):
+        raise ValueError("price_filter_wrong_type: price_filter must be "
+                         "a PriceFilter from extract_price_filter")
+    price = _as_decimal("price_usd", price_usd)
+    if price <= 0:
+        raise ValueError("price_usd_invalid: must be positive")
+    if price < Decimal(price_filter.min_price):
+        raise ValueError("price_below_min_price: supplied price is below "
+                         "the entry's minPrice")
+    if price_filter.max_price is not None and \
+            price > Decimal(price_filter.max_price):
+        raise ValueError("price_above_max_price: supplied price is above "
+                         "the entry's maxPrice")
+    if price % Decimal(price_filter.tick_size) != 0:
+        raise ValueError("price_off_tick: supplied price is not a whole "
+                         "multiple of the entry's tickSize (refused, "
+                         "never rounded)")
+    return format(price.normalize(), "f")
+
+
 def build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, symbol_entry):
     """Quantity payload sized by a caller-supplied exchangeInfo entry.
@@ -690,10 +782,11 @@ def build_unsigned_quantity_payload_from_exchange_info(
     rehearsal size comes from the same filter shape the testnet will
     publish at P2 — supplied by the caller, never fetched or invented
     here. The entry's symbol must match the intent's (filters for the
-    wrong symbol are refused, not applied), and a floored quantity
-    above the entry's maxQty is refused rather than silently shrunk.
-    Still unsigned, no timestamp, no credential, no network call, no
-    order placed.
+    wrong symbol are refused, not applied), the supplied price must
+    satisfy the entry's PRICE_FILTER (tick/min/max, 2026-12-17), and
+    a floored quantity above the entry's maxQty is refused rather
+    than silently shrunk. Still unsigned, no timestamp, no
+    credential, no network call, no order placed.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
     filters = extract_lot_filters(symbol_entry)
@@ -701,6 +794,8 @@ def build_unsigned_quantity_payload_from_exchange_info(
         raise ValueError(
             "exchange_info_symbol_mismatch: filters are for "
             f"{filters.symbol}, intent is {payload['symbol']}")
+    validate_price_against_filter(price_usd,
+                                  extract_price_filter(symbol_entry))
     conv = convert_notional_to_quantity(
         payload["notionalUsd"], price_usd, filters.step_size,
         min_qty=filters.min_qty,
