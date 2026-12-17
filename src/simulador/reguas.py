@@ -167,9 +167,15 @@ SIMULADOR_V1 = (
        "and ACTIVATED in agendado.yml on 2026-12-17 after the owner "
        "granted the 'workflow' scope (fetch-depth 0 so the merge has "
        "a base); alerta-ciclo.yml added the same day, rehearsed "
-       "green/red locally. Open, not closed: closure needs the next "
-       "real cycle pushing through the script plus a live alerter "
-       "run, read from the runs themselves (OPERACAO.md)"),
+       "green/red locally. Live reading 2026-12-17: cycle run "
+       "50150222014 pushed state through the script ('pushed on "
+       "attempt 1', commit d8a8440), a second cycle followed "
+       "(57147c9), and alerter run 50146197161 read green ('last "
+       "cycle 0.7h ago'). Still open, honestly: no concurrent push "
+       "has yet rejected a live cycle, so the fetch/merge/retry "
+       "path is proven by tests, not by a live race; and 100% on "
+       "either ruler is barred until the evidence gate (P1) and "
+       "the quality gates are met in their own terms"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
        "Portuguese, one consistent version, all test-checked.",
@@ -265,17 +271,21 @@ ROBO_PRONTO_PARA_PORTAO = (
        "evidence and same declared limits"),
     _f("R12", "Health, alerts and dead-man's switch",
        "Cycle health structured; silence itself alerts within a "
-       "stated bound.", "open",
+       "stated bound.", "closed",
        "monitoramento.py computes health/dead-man status, the panel "
        "shows a late cycle, and alerta_ciclo.py (2026-12-17, tested, "
        "stdlib-only, read-only) exits 1 late / 2 dead-no-data-"
        "unreadable with a stated bound (hourly checker: within one "
        "interval of the 2.5h/6h thresholds, plus host jitter); the "
        "alerta-ciclo.yml activated 2026-12-17 once the 'workflow' "
-       "scope was granted, rehearsed green/red locally. NOT closed "
-       "until a live scheduled/dispatched alerter run is read green "
-       "and the cycle push half (S20) is verified live; a checker "
-       "that never runs alerts nobody (declared residual risk)"),
+       "scope was granted, rehearsed green/red locally. Closed "
+       "2026-12-17 on its stated criterion, read from the runs: "
+       "dispatched alerter run 50146197161 green ('OK, last cycle "
+       "0.7h ago', thresholds 2.5h/6h, hourly schedule in the "
+       "workflow) and the cycle push half verified live (run "
+       "50150222014, 'push_estado: pushed on attempt 1'). Declared "
+       "residuals: the red path is rehearsed locally, not yet seen "
+       "live, and host schedule jitter can delay a checker"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),

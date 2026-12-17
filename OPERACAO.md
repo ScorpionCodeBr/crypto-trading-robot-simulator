@@ -127,3 +127,20 @@ S20 and R12 are **not closed by this commit**: closure still requires
 the next real cycle pushing state through the script and a live
 alerter run, verified from the runs themselves. Until that reading,
 both stay open in `REGUAS.md`.
+
+## Live reading 2026-12-17 (evening): push and alerter verified, race still test-only
+
+Read from the runs themselves: alerter run 50146197161 (dispatched,
+20:07Z) green -- "OK [ok] last cycle 0.7h ago", thresholds late >2.5h /
+dead >6h, hourly schedule (`50 * * * *`) in the workflow. Cycle run
+50150222014 (20:28Z) saved state through the script --
+`push_estado: pushed on attempt 1`, commit d8a8440 -- and the next
+cycle followed at 21:30Z (57147c9). R12 therefore closes on its stated
+criterion. S20 stays **open**: attempt 1 means no concurrent push has
+yet rejected a live cycle, so fetch/merge/retry is proven by
+`tests/test_push_estado.py`, not by a live race; the first real
+rejection (or a deliberately timed code push in a cycle window) is the
+remaining evidence. Separately, 100% on either ruler remains barred
+until the evidence gate (P1: >=30 live days, >=30 closed trades, two
+regimes) and the quality gates are met in their own terms -- closing
+the last instrument slice would not by itself declare v1.0.
