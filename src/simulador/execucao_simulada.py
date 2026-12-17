@@ -46,6 +46,12 @@ import math
 from dataclasses import dataclass, field
 
 from simulador.config import DEFAULT_CONFIG, Config
+# The intent contract lives in intencao.py (ruler R02, 2026-12-17):
+# one strategy-facing contract for paper and for the guard/adapter
+# projection, in a neutral module so the live cycle can carry it in
+# shadow without importing this faithful-execution model, which
+# stays off inside the running sample. Re-exported here unchanged.
+from simulador.intencao import VALIDADE_PADRAO_S, IntencaoOrdem  # noqa: F401
 
 # The live cycle must not import this module while this is False.
 # Flipping it is a dated decision for a new sample, never a patch
@@ -74,7 +80,7 @@ class ParametrosExecucao:
     fator_deriva_adversa: float = 1.0
     # An intent older than this is stale and refused, not executed at
     # a price its signal never saw. Hourly cycle: 10 minutes.
-    validade_sinal_s: float = 600.0
+    validade_sinal_s: float = VALIDADE_PADRAO_S
     # Fat-finger / price-band filter: a reference or limit price this
     # far from the mid is rejected before anything else.
     desvio_maximo_pct: float = 0.10
@@ -108,28 +114,6 @@ class CondicoesMercado:
     latencia_s: float = 2.0
     preco_apos_latencia: float | None = None  # measured later mid, if known
     mercado_aberto: bool = True              # downtime/halt when False
-
-
-@dataclass(frozen=True)
-class IntencaoOrdem:
-    """A strategy emits an intent, never an order (see EXECUCAO_FIEL.md)."""
-    id_cliente: str                 # deterministic: cycle+model+sequence
-    moeda: str
-    lado: str                       # "comprar" | "vender"
-    valor_usd: float                # notional intended, at reference price
-    preco_referencia: float         # price the signal saw
-    tipo: str = "long"              # "long" (spot fee) | "short" (futures fee)
-    preco_limite: float | None = None
-    taxa_maker_pct: float | None = None   # required for a limit intent
-    idade_sinal_s: float = 0.0
-
-    def __post_init__(self):
-        if self.lado not in ("comprar", "vender"):
-            raise ValueError(f"lado invalido: {self.lado!r}")
-        if self.tipo not in ("long", "short"):
-            raise ValueError(f"tipo invalido: {self.tipo!r}")
-        if not self.id_cliente:
-            raise ValueError("id_cliente e obrigatorio (idempotencia)")
 
 
 @dataclass

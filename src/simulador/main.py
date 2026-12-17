@@ -301,6 +301,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     shorts_abertos = [m for m, p in carteira.posicoes.items()
                       if p.get("qtd", 0) < 0]
     _posicoes_antes = {m: dict(p) for m, p in carteira.posicoes.items()}
+    _caixa_inicio = carteira.caixa_usd
     _historico_antes = (_ler_csv_fin(historico_path)
                         if historico_path.exists() else [])
     ciclo_atual = estado.get("ciclos", 0) + 1
@@ -400,6 +401,30 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     if historico_tem_short or any(
             p.get("qtd", 0) < 0 for p in carteira.posicoes.values()):
         print(f"[{variante}] ⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
+    # Shadow order intents (ruler R02, 2026-12-17): only now, after
+    # the cycle has decided, traded and persisted, reconstruct one
+    # canonical intent per trade actually made (decision rows + the
+    # before/after book), record the offline guard's verdict, and
+    # touch nothing else. The live path still trades directly --
+    # refactoring it mid-sample would break the P1 measurement -- so
+    # this tape is the equivalence oracle that refactor must later
+    # reproduce, not a claim that the strategy already emits intents.
+    # Fail-open like every shadow: an alert, never a dead cycle.
+    try:
+        from simulador.intencoes_sombra import registrar_intencoes_sombra
+        _sombra = registrar_intencoes_sombra(
+            estado_path.parent / "intencoes_sombra.csv",
+            modelo=variante, ciclo=ciclo_atual, agora=agora,
+            decisoes=decisoes, posicoes_antes=_posicoes_antes,
+            posicoes_depois={m: dict(p)
+                             for m, p in carteira.posicoes.items()},
+            caixa_inicio_usd=_caixa_inicio, config=config)
+        if _sombra["gravadas"] or _sombra["divergencias"]:
+            print(f"[{variante}] Shadow intents: {_sombra}")
+    except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample
+        print(f"ALERT: [{variante}] shadow intents failed "
+              f"({type(_e).__name__}: {_e}); cycle continues, the "
+              "wallet and history above are already persisted")
     return evolucao
 
 

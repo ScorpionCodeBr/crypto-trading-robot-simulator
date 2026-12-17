@@ -193,10 +193,20 @@ ROBO_PRONTO_PARA_PORTAO = (
        "Strategy emits intents (reason, reference price, validity), "
        "never orders; paper and adapter consume the same contract.",
        "open",
-       "two intent contracts exist (execucao_simulada.IntencaoOrdem, "
-       "testnet.OrderIntent) but the live strategy still trades "
-       "directly and emits neither; the bridge must not break the "
-       "running sample"),
+       "one contract since 2026-12-17 (intencao.IntencaoOrdem: reason, "
+       "reference price, validity, reduce-only, exact close quantity; "
+       "paper reads it directly, testnet.OrderIntent is only its guard "
+       "projection) and a live shadow tape (intencoes_sombra.py: after "
+       "each cycle persists, one intent per trade actually made, from "
+       "the decision rows + the before/after book, equivalence checked "
+       "against that record, divergences named, offline guard verdict "
+       "recorded, fail-open; all 20 live models map 1:1 in tests, and "
+       "the tape already shows 8-12% slices refused by the guard's 4% "
+       "per-coin cap -- R03 numbers, not changed here). NOT closed: "
+       "the strategy still trades directly and the intent is "
+       "reconstructed after the trade; emitting before execution and "
+       "consuming it back belongs to a new sample or a dated decision, "
+       "with this tape as the trade-for-trade oracle"),
     _f("R03", "Pre-trade risk",
        "Per-asset/total/direction exposure, max order size, deviation "
        "vs reference price (fat-finger), daily loss limit; numbers "
@@ -292,9 +302,11 @@ ROBO_PRONTO_PARA_PORTAO = (
        "Decision -> intent -> risk -> adapter (mock) -> fills -> "
        "reconciliation -> panel, including timeout, rejection, "
        "partial fill and kill switch.", "open",
-       "every piece is rehearsed against the mock, but one chain from "
-       "a strategy decision to the panel needs the R02 intent bridge "
-       "first; a test-only glue would fake it"),
+       "every piece is rehearsed against the mock and the R02 shadow "
+       "tape now supplies real cycle intents, but one chain from a "
+       "strategy decision to the panel still needs the strategy to "
+       "emit before execution (R02's remaining step); a test-only "
+       "glue would fake it"),
     _f("R20", "Denominators, roadmap and version",
        "Same criterion as S21: closed rulers in code, current roadmaps, one consistent version, test-checked.", "closed", "reguas.py/REGUAS.md"),
 )
