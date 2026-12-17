@@ -1,0 +1,16 @@
+{
+  "caixa_usd": 9400.0,
+  "posicoes": {
+    "litecoin": {
+      "qtd": 14.516598,
+      "preco_medio": 41.27,
+      "ciclo_entrada": 1,
+      "maior_fechamento": 40.3
+    }
+  },
+  "ciclos": 1,
+  "trades": 1,
+  "funding_acumulado_usd": 0.0,
+  "cooldowns": {},
+  "atualizado_em": "2026-12-17T16:23:44.659761+00:00"
+}

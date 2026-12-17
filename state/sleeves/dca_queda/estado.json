@@ -1,0 +1,38 @@
+{
+  "caixa_usd": 8400.0,
+  "posicoes": {
+    "bitcoin": {
+      "qtd": 0.008757,
+      "preco_medio": 45611.34,
+      "ciclo_entrada": 1,
+      "tranches": 1,
+      "preco_ultima_tranche": 45611.34
+    },
+    "ethereum": {
+      "qtd": 0.271887,
+      "preco_medio": 1468.99,
+      "ciclo_entrada": 1,
+      "tranches": 1,
+      "preco_ultima_tranche": 1468.99
+    },
+    "solana": {
+      "qtd": 6.964255,
+      "preco_medio": 57.35,
+      "ciclo_entrada": 1,
+      "tranches": 1,
+      "preco_ultima_tranche": 57.35
+    },
+    "binancecoin": {
+      "qtd": 0.904848,
+      "preco_medio": 441.4,
+      "ciclo_entrada": 1,
+      "tranches": 1,
+      "preco_ultima_tranche": 441.4
+    }
+  },
+  "ciclos": 1,
+  "trades": 4,
+  "funding_acumulado_usd": 0.0,
+  "cooldowns": {},
+  "atualizado_em": "2026-12-17T16:23:44.658309+00:00"
+}

@@ -1,0 +1,75 @@
+{
+  "caixa_usd": 3500.0,
+  "posicoes": {
+    "sui": {
+      "qtd": 881.133074,
+      "preco_medio": 0.5666,
+      "ciclo_entrada": 1
+    },
+    "chainlink": {
+      "qtd": 66.125828,
+      "preco_medio": 7.55,
+      "ciclo_entrada": 1
+    },
+    "binancecoin": {
+      "qtd": 1.13106,
+      "preco_medio": 441.4,
+      "ciclo_entrada": 1
+    },
+    "dogecoin": {
+      "qtd": 10667.735043,
+      "preco_medio": 0.0468,
+      "ciclo_entrada": 1
+    },
+    "ripple": {
+      "qtd": 649.557637,
+      "preco_medio": 0.7686,
+      "ciclo_entrada": 1
+    },
+    "cosmos": {
+      "qtd": 535.675966,
+      "preco_medio": 0.932,
+      "ciclo_entrada": 1
+    },
+    "polkadot": {
+      "qtd": 866.753472,
+      "preco_medio": 0.576,
+      "ciclo_entrada": 1
+    },
+    "solana": {
+      "qtd": 8.705318,
+      "preco_medio": 57.35,
+      "ciclo_entrada": 1
+    },
+    "bitcoin": {
+      "qtd": 0.010946,
+      "preco_medio": 45611.34,
+      "ciclo_entrada": 1
+    },
+    "near": {
+      "qtd": 214.178464,
+      "preco_medio": 2.331,
+      "ciclo_entrada": 1
+    },
+    "cardano": {
+      "qtd": 3870.155039,
+      "preco_medio": 0.129,
+      "ciclo_entrada": 1
+    },
+    "uniswap": {
+      "qtd": 123.18036,
+      "preco_medio": 4.053,
+      "ciclo_entrada": 1
+    },
+    "ethereum": {
+      "qtd": 0.339859,
+      "preco_medio": 1468.99,
+      "ciclo_entrada": 1
+    }
+  },
+  "ciclos": 1,
+  "trades": 13,
+  "funding_acumulado_usd": 0.0,
+  "cooldowns": {},
+  "atualizado_em": "2026-12-17T16:23:44.650264+00:00"
+}
