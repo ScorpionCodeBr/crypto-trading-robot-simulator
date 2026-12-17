@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 11656.61,
+  "caixa_usd": 11656.64,
   "posicoes": {
     "bitcoin": {
       "qtd": -0.017109,
@@ -25,9 +25,9 @@
       "preco_medio": 0.275
     }
   },
-  "ciclos": 275,
+  "ciclos": 276,
   "trades": 5,
-  "funding_acumulado_usd": 0.9849,
+  "funding_acumulado_usd": 1.0134,
   "cooldowns": {},
-  "atualizado_em": "2026-12-17T19:27:30.677196+00:00"
+  "atualizado_em": "2026-12-17T20:28:55.207127+00:00"
 }
