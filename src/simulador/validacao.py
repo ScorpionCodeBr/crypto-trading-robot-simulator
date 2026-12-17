@@ -1,0 +1,531 @@
+"""Honest validation toolkit — auxiliary diagnostics, never gate evidence.
+
+Everything in this module looks at the PAST. A backtest, however
+carefully sliced, cannot manufacture the live evidence the gate
+requires (PORTAO.md, P1: >=30 live days and >=30 closed live trades,
+beating the rulers in the same window). So every result produced here
+carries ``ROTULO_AUXILIAR`` and ``evidencia_p1=False``, and nothing
+here can approve a thesis, swap a thesis, or retune a parameter.
+Its only jobs are to make self-deception harder:
+
+- **Rolling segments** (walk-forward in the only sense available
+  here): the theses have FROZEN parameters — nothing is fitted on a
+  train slice — so a classic train/test walk-forward would be theatre.
+  What is real is running the same frozen engine on consecutive,
+  non-overlapping test windows, each scored only from closes before
+  the window, and reporting how many windows were negative and how
+  thin each window's sample is.
+- **Purged folds with embargo** for labelled trades (entry day, exit
+  day): a trade whose holding period overlaps the test fold, or sits
+  inside the embargo after it, is removed from training. Applicable
+  when someone one day fits something on trades; today it is the
+  correct splitter kept ready and tested, not a claim that fitting
+  happens.
+- **Monte Carlo of the closed-trade sequence**: bootstrap (resample
+  with replacement — "what if the same kind of trades happened
+  again") and permutation (same trades, shuffled order — sequence /
+  drawdown risk). Both ignore correlation between coins, cash
+  constraints and regime change, and say so in the result.
+- **Stressed costs** (default 2x every fee/slippage rate) and a
+  **pessimistic shadow** fill provision (extra spread + slippage on
+  every trade), run through the same live engine.
+- **No-lookahead detector**: metamorphic test — multiply every price
+  after a cut day by a large factor; any decision on or before the
+  cut that changes was peeking at the future. Also strips the open
+  day's live price (``preco_atual``) so validation only ever sees
+  CLOSED candles.
+- **Simplified PBO**: combinatorial selection disappointment across
+  segments (pick the best variant in-sample, check whether it lands
+  below the median out-of-sample). With a handful of segments this
+  number is unstable; below the declared floors it refuses to answer
+  instead of faking precision.
+
+Parameters are ours, declared in ``ParametrosValidacao`` with their
+reasons — no ready-made numbers imported from any paper. Fictitious
+money only; this module reads series and results, it never touches
+live state.
+"""
+from __future__ import annotations
+
+import itertools
+import random
+import statistics
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+
+from .backtest import rodar_backtest
+from .config import Config
+from .data import SeriePrecos
+
+ROTULO_AUXILIAR = (
+    "AUXILIARY DIAGNOSTIC (past data): not P1 evidence, cannot approve "
+    "or swap a thesis, cannot retune parameters. Live time is the only "
+    "evidence the gate accepts."
+)
+
+_AQUECIMENTO_DIAS = 31  # the engine needs 31 closed days to score
+
+
+@dataclass(frozen=True)
+class ParametrosValidacao:
+    """Declared, calibrated to this simulator — not copied thresholds.
+
+    - ``min_trades_fechados=30``: the same floor the gate already uses
+      for a live judgement (PORTAO.md). A diagnostic sample thinner
+      than the live floor is labelled insufficient, never averaged
+      into confidence.
+    - ``min_trades_monte_carlo=10``: below this a bootstrap distribution
+      is a reshuffle of anecdotes; the function refuses.
+    - ``janela_teste_dias=30``: our recorded snapshots hold 121 daily
+      closes (90 tradable days after warm-up); 30-day non-overlapping
+      windows give 3 independent segments per snapshot — few, and the
+      report says few, instead of overlapping windows pretending to
+      be many samples.
+    - ``embargo_dias=7``: the score's longest fast input is 7-day
+      momentum, so a label within 7 days after a test fold still
+      shares score inputs with it.
+    - ``fator_custos_estressados=2.0``: doubling every rate covers a
+      worse fee tier plus slippage twice the provision; 5x is offered
+      in sensitivity runs as the absurd bound.
+    - Pessimistic shadow: we have NO order-book data, so spread is a
+      declared provision, not a measurement: 0.20% full spread
+      (10 bp paid per side — deliberately wide for liquid coins,
+      plausible for the thinner altcoins in the list) plus 0.30%
+      extra slippage per trade for gaps and hourly cadence. Total
+      +0.40% per trade on top of the base 0.15% long cost.
+    - ``min_segmentos_pbo=4`` / ``min_variantes_pbo=3``: below that,
+      selection disappointment has no resolution at all.
+    """
+
+    min_trades_fechados: int = 30
+    min_trades_monte_carlo: int = 10
+    janela_teste_dias: int = 30
+    embargo_dias: int = 7
+    fator_custos_estressados: float = 2.0
+    shadow_spread_pct: float = 0.0020
+    shadow_slippage_extra_pct: float = 0.0030
+    min_segmentos_pbo: int = 4
+    min_variantes_pbo: int = 3
+
+
+PARAMETROS = ParametrosValidacao()
+
+
+def _rotular(resultado: dict) -> dict:
+    resultado["rotulo"] = ROTULO_AUXILIAR
+    resultado["evidencia_p1"] = False
+    resultado["pode_trocar_tese"] = False
+    return resultado
+
+
+def somente_candles_fechados(series: list[SeriePrecos]) -> list[SeriePrecos]:
+    """Copy of the series with the open day's live price removed.
+
+    ``SeriePrecos.precos`` are closed daily closes by contract and
+    ``preco_atual`` is the still-open day. Validation must never see
+    the open candle — not for scoring, not for execution — so it is
+    stripped here rather than trusted away.
+    """
+    return [SeriePrecos(s.moeda, list(s.precos), fonte=s.fonte,
+                        preco_atual=None) for s in series]
+
+
+def amostra_suficiente(trades_fechados: int,
+                       params: ParametrosValidacao = PARAMETROS) -> dict:
+    ok = trades_fechados >= params.min_trades_fechados
+    return _rotular({
+        "trades_fechados": trades_fechados,
+        "minimo": params.min_trades_fechados,
+        "suficiente": ok,
+        "leitura": ("sample reaches the declared floor (still only a "
+                    "diagnostic)" if ok else
+                    f"INSUFFICIENT SAMPLE: {trades_fechados} closed trades "
+                    f"< {params.min_trades_fechados}; any average over this "
+                    "is anecdote, not evidence"),
+    })
+
+
+# ---------------------------------------------------------------- segments
+
+def walk_forward_rolante(series: list[SeriePrecos], variante: str = "controle",
+                         config: Config | None = None,
+                         params: ParametrosValidacao = PARAMETROS,
+                         passo_dias: int | None = None) -> dict:
+    """Frozen engine on consecutive test windows (see module docstring).
+
+    Each window ``[a, b)`` is run as ``precos[a-31:b]`` through the
+    public backtest, so scoring sees exactly the 31 closed days before
+    the window and nothing after any decision day. Windows do not
+    overlap unless the caller forces a smaller ``passo_dias`` — and
+    then the result flags them as correlated.
+    """
+    series = somente_candles_fechados(series)
+    config = config or Config()
+    if not series:
+        return _rotular({"variante": variante, "segmentos": [],
+                         "num_segmentos": 0,
+                         "leitura": "REFUSED: no series, no segments"})
+    dias = min(len(s.precos) for s in series)
+    janela = params.janela_teste_dias
+    passo = passo_dias or janela
+    segmentos = []
+    inicio = _AQUECIMENTO_DIAS
+    while inicio + janela <= dias:
+        fim = inicio + janela
+        fatia = [SeriePrecos(s.moeda, s.precos[inicio - _AQUECIMENTO_DIAS:fim],
+                             fonte=s.fonte) for s in series]
+        r = rodar_backtest(fatia, config, variante=variante)
+        segmentos.append({
+            "inicio_dia": inicio, "fim_dia": fim,
+            "retorno_pct": r["retorno_pct"],
+            "drawdown_max_pct": r["drawdown_max_pct"],
+            "trades": r["num_trades"],
+            "trades_fechados": r["trades_fechados"],
+            "taxas_usd": r["taxas_total_usd"],
+            "amostra_suficiente": (
+                r["trades_fechados"] >= params.min_trades_fechados),
+        })
+        inicio += passo
+    retornos = [s["retorno_pct"] for s in segmentos]
+    fechados = sum(s["trades_fechados"] for s in segmentos)
+    return _rotular({
+        "variante": variante,
+        "metodo": ("rolling non-overlapping segments of the FROZEN engine; "
+                   "nothing is fitted, so there is no train slice to leak"
+                   if passo >= janela else
+                   "OVERLAPPING rolling segments — correlated windows, "
+                   "do not count them as independent samples"),
+        "segmentos": segmentos,
+        "num_segmentos": len(segmentos),
+        "segmentos_positivos": sum(1 for r in retornos if r > 0),
+        "segmentos_negativos": sum(1 for r in retornos if r < 0),
+        "retorno_mediano_pct": (round(statistics.median(retornos), 2)
+                                if retornos else None),
+        "pior_segmento_pct": min(retornos) if retornos else None,
+        "trades_fechados_total": fechados,
+        "amostra": amostra_suficiente(fechados, params)["leitura"],
+        "limites": ("daily closes only (intra-day stops fire at the close); "
+                    "survivor universe of coins still listed when recorded; "
+                    "few segments per snapshot"),
+    })
+
+
+def folds_purgados(trades: list[dict], num_folds: int = 4,
+                   params: ParametrosValidacao = PARAMETROS) -> list[dict]:
+    """Purged K-fold with embargo over labelled trades.
+
+    ``trades`` items need ``dia_entrada`` and ``dia_saida``. Folds are
+    chronological blocks of the timeline. For each test fold, training
+    keeps only trades that END before the fold starts, or START at
+    least ``embargo_dias`` after the fold ends — a holding period that
+    touches the test window shares prices with it and is purged.
+    """
+    if num_folds < 2:
+        raise ValueError("num_folds must be >= 2")
+    for t in trades:
+        if t["dia_saida"] < t["dia_entrada"]:
+            raise ValueError(f"trade exits before it enters: {t}")
+    if not trades:
+        return []
+    lo = min(t["dia_entrada"] for t in trades)
+    hi = max(t["dia_saida"] for t in trades)
+    largura = max(1, (hi - lo + 1) / num_folds)
+    folds = []
+    for k in range(num_folds):
+        a = lo + k * largura
+        b = hi + 1 if k == num_folds - 1 else lo + (k + 1) * largura
+        teste = [t for t in trades if a <= t["dia_entrada"] < b]
+        ids_teste = {id(t) for t in teste}
+        treino, purgados = [], 0
+        for t in trades:
+            if id(t) in ids_teste:
+                continue
+            if t["dia_saida"] < a or t["dia_entrada"] >= b + params.embargo_dias:
+                treino.append(t)
+            else:
+                purgados += 1
+        folds.append({"fold": k, "inicio_dia": a, "fim_dia": b,
+                      "teste": teste, "treino": treino,
+                      "purgados": purgados,
+                      "embargo_dias": params.embargo_dias})
+    return folds
+
+
+# ---------------------------------------------------------------- lookahead
+
+_EPOCA = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
+def decisoes_do_motor(series: list[SeriePrecos],
+                      variante: str = "controle",
+                      config: Config | None = None) -> list[dict]:
+    """Backtest decisions with the decision day made explicit."""
+    r = rodar_backtest(somente_candles_fechados(series), config or Config(),
+                       variante=variante)
+    saida = []
+    for d in r["decisoes"]:
+        quando = datetime.fromisoformat(d["quando"])
+        saida.append({"dia": (quando - _EPOCA).days, "moeda": d["moeda"],
+                      "acao": d["acao"], "preco": d["preco"],
+                      "valor_usd": d["valor_usd"]})
+    return saida
+
+
+def detectar_lookahead(executar, series: list[SeriePrecos], dia_corte: int,
+                       fator: float = 3.0) -> dict:
+    """Metamorphic no-lookahead test for any ``series -> decisions`` fn.
+
+    Prices AFTER ``dia_corte`` are multiplied by ``fator`` (and the open
+    candle is poisoned too). Decisions on or before the cut must be
+    bit-for-bit the same; if one changes, the function used the future.
+    """
+    base = [d for d in executar(series) if d["dia"] <= dia_corte]
+    envenenadas = []
+    for s in series:
+        precos = [p if i <= dia_corte else round(p * fator, 8)
+                  for i, p in enumerate(s.precos)]
+        envenenadas.append(SeriePrecos(s.moeda, precos, fonte=s.fonte,
+                                       preco_atual=999999.0))
+    depois = [d for d in executar(envenenadas) if d["dia"] <= dia_corte]
+    detectado = base != depois
+    primeira = None
+    if detectado:
+        for x, y in itertools.zip_longest(base, depois):
+            if x != y:
+                primeira = {"original": x, "com_futuro_envenenado": y}
+                break
+    return _rotular({
+        "dia_corte": dia_corte, "fator": fator,
+        "decisoes_ate_o_corte": len(base),
+        "lookahead_detectado": detectado,
+        "primeira_divergencia": primeira,
+        "leitura": ("LOOKAHEAD: a decision before the cut changed when only "
+                    "the future changed" if detectado else
+                    "no lookahead detected at this cut (one cut is a check, "
+                    "not a proof for every day)"),
+    })
+
+
+# ---------------------------------------------------------------- costs
+
+def config_custos_estressados(config: Config | None = None,
+                              fator: float = PARAMETROS.fator_custos_estressados
+                              ) -> Config:
+    """Every fee/slippage rate multiplied by ``fator``; rules untouched."""
+    c = config or Config()
+    return replace(c, taxa_spot_pct=c.taxa_spot_pct * fator,
+                   taxa_futures_pct=c.taxa_futures_pct * fator,
+                   slippage_pct=c.slippage_pct * fator,
+                   gas_usd=c.gas_usd * fator)
+
+
+def config_shadow_pessimista(config: Config | None = None,
+                             params: ParametrosValidacao = PARAMETROS) -> Config:
+    """Base fees + declared adverse-fill provision on every trade.
+
+    Half the spread is paid per side; extra slippage covers gaps at
+    hourly cadence. It is a provision, not a book measurement — we
+    record no order book, and inventing maker fills would be fiction
+    inside fiction.
+    """
+    c = config or Config()
+    extra = params.shadow_spread_pct / 2 + params.shadow_slippage_extra_pct
+    return replace(c, slippage_pct=c.slippage_pct + extra)
+
+
+def sensibilidade_custos(series: list[SeriePrecos], variante: str = "controle",
+                         config: Config | None = None,
+                         fatores: tuple = (1.0, 2.0, 5.0),
+                         params: ParametrosValidacao = PARAMETROS) -> dict:
+    """Same engine, same data, base / stressed / pessimistic-shadow costs."""
+    series = somente_candles_fechados(series)
+    config = config or Config()
+    cenarios = {}
+    for f in fatores:
+        cfg = config if f == 1.0 else config_custos_estressados(config, f)
+        r = rodar_backtest(series, cfg, variante=variante)
+        cenarios[f"custos_{f:g}x"] = {
+            "retorno_pct": r["retorno_pct"], "taxas_usd": r["taxas_total_usd"],
+            "trades": r["num_trades"], "trades_fechados": r["trades_fechados"],
+            "drawdown_max_pct": r["drawdown_max_pct"]}
+    r = rodar_backtest(series, config_shadow_pessimista(config, params),
+                       variante=variante)
+    cenarios["shadow_pessimista"] = {
+        "retorno_pct": r["retorno_pct"], "taxas_usd": r["taxas_total_usd"],
+        "trades": r["num_trades"], "trades_fechados": r["trades_fechados"],
+        "drawdown_max_pct": r["drawdown_max_pct"],
+        "provisao_extra_por_trade_pct": round(
+            (params.shadow_spread_pct / 2
+             + params.shadow_slippage_extra_pct) * 100, 3)}
+    base = cenarios.get("custos_1x", {})
+    return _rotular({
+        "variante": variante, "cenarios": cenarios,
+        "sobrevive_2x": (cenarios["custos_2x"]["retorno_pct"] > 0
+                         if "custos_2x" in cenarios else None),
+        "leitura": ("a result that only exists at 1x costs is a fee "
+                    "assumption, not an edge; decisions may also change "
+                    "slightly with cash, which is part of the stress"),
+        "amostra": amostra_suficiente(base.get("trades_fechados", 0),
+                                      params)["leitura"],
+    })
+
+
+# ---------------------------------------------------------------- Monte Carlo
+
+def _percentil(ordenados: list[float], q: float) -> float:
+    i = min(len(ordenados) - 1, max(0, round(q * (len(ordenados) - 1))))
+    return round(ordenados[i], 2)
+
+
+def _curva_de_trades(retornos: list[float], fracao: float) -> tuple[float, float]:
+    valor, pico, pior = 1.0, 1.0, 0.0
+    for r in retornos:
+        valor *= max(0.0, 1.0 + fracao * r)
+        pico = max(pico, valor)
+        pior = max(pior, (pico - valor) / pico if pico else 0.0)
+    return (valor - 1.0) * 100, pior * 100
+
+
+def monte_carlo_trades(retornos_fechados: list[float],
+                       fracao_capital_por_trade: float = 0.04,
+                       simulacoes: int = 2000, seed: int = 20261217,
+                       params: ParametrosValidacao = PARAMETROS) -> dict:
+    """Bootstrap + permutation of closed-trade returns (fractions, e.g.
+    0.10 = +10% on the position). ``fracao_capital_por_trade`` defaults
+    to the live 4% slice. Deterministic for a given seed.
+
+    Declared blindness: trades are treated as independent and
+    sequential — in reality 20 coins crash together, cash is shared,
+    and regimes change. Read the bad percentiles as a FLOOR on how bad
+    it can get, not a forecast.
+    """
+    n = len(retornos_fechados)
+    if n < params.min_trades_monte_carlo:
+        return _rotular({
+            "trades_fechados": n, "simulacoes": 0, "resultado": None,
+            "leitura": (f"REFUSED: {n} closed trades < "
+                        f"{params.min_trades_monte_carlo}; a distribution "
+                        "over anecdotes would be fake precision")})
+    rng = random.Random(seed)
+    boot_ret, boot_dd, perm_dd = [], [], []
+    for _ in range(simulacoes):
+        amostra = [retornos_fechados[rng.randrange(n)] for _ in range(n)]
+        r, dd = _curva_de_trades(amostra, fracao_capital_por_trade)
+        boot_ret.append(r)
+        boot_dd.append(dd)
+        embaralhados = list(retornos_fechados)
+        rng.shuffle(embaralhados)
+        perm_dd.append(_curva_de_trades(embaralhados,
+                                        fracao_capital_por_trade)[1])
+    boot_ret.sort(); boot_dd.sort(); perm_dd.sort()
+    return _rotular({
+        "trades_fechados": n, "simulacoes": simulacoes, "seed": seed,
+        "fracao_capital_por_trade": fracao_capital_por_trade,
+        "amostra": amostra_suficiente(n, params)["leitura"],
+        "bootstrap_retorno_pct": {
+            "p5": _percentil(boot_ret, .05), "p25": _percentil(boot_ret, .25),
+            "mediana": _percentil(boot_ret, .5),
+            "p75": _percentil(boot_ret, .75), "p95": _percentil(boot_ret, .95),
+            "prob_negativo_pct": round(
+                sum(1 for r in boot_ret if r < 0) / simulacoes * 100, 1)},
+        "bootstrap_drawdown_pct": {"mediana": _percentil(boot_dd, .5),
+                                   "p95": _percentil(boot_dd, .95)},
+        "permutacao_drawdown_pct": {"mediana": _percentil(perm_dd, .5),
+                                    "p95": _percentil(perm_dd, .95),
+                                    "pior": round(perm_dd[-1], 2)},
+        "limites": ("independent sequential CLOSED trades assumed; "
+                    "correlation, shared cash, regime change and the "
+                    "mark-to-market of positions still open ignored — "
+                    "measured 2026-12-17 on a recorded snapshot, the "
+                    "bootstrap drawdown p95 was about half the actual "
+                    "curve drawdown. Bad tails are understated"),
+    })
+
+
+# ---------------------------------------------------------------- PBO-lite
+
+def pbo_simplificado(retornos_por_variante: dict[str, list[float]],
+                     params: ParametrosValidacao = PARAMETROS) -> dict:
+    """Selection disappointment across segments (declared PBO equivalent).
+
+    For every way to split the segments in half, pick the variant with
+    the best mean return in-sample and check whether it lands below
+    the median out-of-sample. This is the combinatorial idea behind
+    PBO with mean segment return instead of Sharpe and very few
+    segments — a smoke alarm for "we picked the winner of the past",
+    NOT a precise probability. Below the floors it refuses.
+    """
+    variantes = sorted(retornos_por_variante)
+    comprimentos = {len(v) for v in retornos_por_variante.values()}
+    if len(comprimentos) > 1:
+        raise ValueError("every variant needs the same number of segments")
+    n = comprimentos.pop() if comprimentos else 0
+    if n < params.min_segmentos_pbo or len(variantes) < params.min_variantes_pbo:
+        return _rotular({
+            "pbo_pct": None, "segmentos": n, "variantes": len(variantes),
+            "leitura": (f"REFUSED: {n} segments / {len(variantes)} variants "
+                        f"below the floors ({params.min_segmentos_pbo}/"
+                        f"{params.min_variantes_pbo}); a PBO here would be "
+                        "a coin flip wearing a lab coat")})
+    metade = n // 2
+    decepcoes = total = 0
+    for dentro in itertools.combinations(range(n), metade):
+        fora = [i for i in range(n) if i not in dentro]
+        media_in = {v: statistics.mean(retornos_por_variante[v][i]
+                                       for i in dentro) for v in variantes}
+        escolhida = max(variantes, key=lambda v: media_in[v])
+        media_out = {v: statistics.mean(retornos_por_variante[v][i]
+                                        for i in fora) for v in variantes}
+        mediana = statistics.median(media_out.values())
+        total += 1
+        if media_out[escolhida] < mediana:
+            decepcoes += 1
+    return _rotular({
+        "pbo_pct": round(decepcoes / total * 100, 1),
+        "combinacoes": total, "segmentos": n, "variantes": len(variantes),
+        "leitura": ("share of splits where the in-sample winner landed "
+                    "below the out-of-sample median; ~50% = selection was "
+                    "noise. Few segments => unstable; no threshold here "
+                    "approves anything"),
+    })
+
+
+def retornos_fechados_das_decisoes(decisoes: list[dict]) -> list[dict]:
+    """Closed-trade price returns reconstructed from recorded decisions.
+
+    Tracks the weighted entry per coin (the theses do not pyramid; the
+    DCA ruler does, hence weighted). A ``venda`` closes whatever is
+    open — long or short — and the return is the price move only,
+    exactly as the backtest win rate measures it; fees live in the
+    cost ruler, not hidden inside the return. A sell with no tracked
+    entry (history started mid-position) is skipped, never guessed.
+    """
+    abertas: dict[str, dict] = {}
+    fechados = []
+    for d in decisoes:
+        acao, moeda, preco = d.get("acao"), d.get("moeda"), d.get("preco")
+        if not preco or moeda is None:
+            continue
+        if acao in ("compra", "short"):
+            sinal = 1 if acao == "compra" else -1
+            qtd = abs(float(d.get("valor_usd", 0.0))) / preco or 1.0
+            atual = abertas.get(moeda)
+            if atual and atual["sinal"] == sinal:
+                total = atual["qtd"] + qtd
+                atual["preco_medio"] = (
+                    atual["preco_medio"] * atual["qtd"] + preco * qtd) / total
+                atual["qtd"] = total
+            else:
+                abertas[moeda] = {"sinal": sinal, "preco_medio": preco,
+                                  "qtd": qtd, "quando": d.get("quando", "")}
+        elif acao == "venda" and moeda in abertas:
+            pos = abertas.pop(moeda)
+            entrada = pos["preco_medio"]
+            retorno = ((preco - entrada) / entrada if pos["sinal"] > 0
+                       else (entrada - preco) / entrada)
+            fechados.append({"moeda": moeda, "retorno": round(retorno, 6),
+                             "preco_entrada": entrada, "preco_saida": preco,
+                             "quando_entrada": pos["quando"],
+                             "quando_saida": d.get("quando", ""),
+                             "short": pos["sinal"] < 0})
+    return fechados
