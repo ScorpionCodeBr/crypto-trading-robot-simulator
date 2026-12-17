@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 10849.03,
+  "caixa_usd": 10849.05,
   "posicoes": {
     "ethereum": {
       "qtd": -0.561538,
@@ -20,9 +20,9 @@
       "preco_medio": 0.275
     }
   },
-  "ciclos": 301,
+  "ciclos": 302,
   "trades": 11,
-  "funding_acumulado_usd": 0.1505,
+  "funding_acumulado_usd": 0.1703,
   "cooldowns": {},
-  "atualizado_em": "2026-12-17T10:16:19.827697+00:00"
+  "atualizado_em": "2026-12-17T11:17:37.448831+00:00"
 }
