@@ -20,6 +20,7 @@ from simulador.testnet import (
     build_unsigned_quantity_payload_from_exchange_info_document,
     client_order_id,
     extract_lot_filters,
+    extract_market_lot_filters,
     extract_price_filter,
     select_symbol_entry,
     validate_price_against_filter,
@@ -459,6 +460,8 @@ def spot_entry(**over):
              "maxPrice": "1000000.00000000", "tickSize": "0.01000000"},
             {"filterType": "LOT_SIZE", "minQty": "0.00001000",
              "maxQty": "9000.00000000", "stepSize": "0.00001000"},
+            {"filterType": "MARKET_LOT_SIZE", "minQty": "0.00001000",
+             "maxQty": "9000.00000000", "stepSize": "0.00001000"},
             {"filterType": "NOTIONAL", "minNotional": "5.00000000",
              "maxNotional": "9000000.00000000"},
         ],
@@ -531,11 +534,13 @@ def test_quantity_payload_from_exchange_info_joins_all_three():
         build_unsigned_quantity_payload_from_exchange_info(
             buy(), ctx, "https://testnet.binance.vision", "30000",
             spot_entry(symbol="ETHUSDT"))
-    # Floored quantity above maxQty is refused, not silently shrunk.
+    # Floored quantity above MARKET_LOT_SIZE maxQty is refused.
     tiny_max = spot_entry(filters=[
         {"filterType": "PRICE_FILTER", "minPrice": "0.01",
          "maxPrice": "1000000", "tickSize": "0.01"},
         {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "MARKET_LOT_SIZE", "minQty": "0.00001",
          "maxQty": "0.001", "stepSize": "0.00001"},
         {"filterType": "NOTIONAL", "minNotional": "5"}])
     with pytest.raises(ValueError, match="quantity_above_max_qty"):
@@ -701,14 +706,73 @@ def test_quantity_payload_refuses_above_max_notional():
          "maxPrice": "1000000", "tickSize": "0.01"},
         {"filterType": "LOT_SIZE", "minQty": "0.00001",
          "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "MARKET_LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
         {"filterType": "NOTIONAL", "minNotional": "5",
          "maxNotional": "399"}])
     with pytest.raises(ValueError, match="notional_above_max_notional"):
         build_unsigned_quantity_payload_from_exchange_info(
             buy(), ctx, "https://testnet.binance.vision", "30000", capped)
     # Ceiling exactly at the effective notional (399.9) is accepted.
-    capped["filters"][2]["maxNotional"] = "399.9"
+    capped["filters"][3]["maxNotional"] = "399.9"
     payload = build_unsigned_quantity_payload_from_exchange_info(
         buy(), ctx, "https://testnet.binance.vision", "30000", capped)
     assert payload["quantity"] == "0.01333"
     assert payload["effectiveNotionalUsd"] == "399.9"
+
+
+# --- exchangeInfo MARKET_LOT_SIZE (hand-written entries, no network) ----
+
+def test_extract_market_lot_filters_literals_and_refusals():
+    # Spot fixture by hand: market step/min 0.00001, max 9000.
+    mf = extract_market_lot_filters(spot_entry())
+    assert (mf.symbol, mf.step_size, mf.min_qty, mf.max_qty) == (
+        "BTCUSDT", "0.00001", "0.00001", "9000")
+    # Missing MARKET_LOT_SIZE: never assumed from LOT_SIZE.
+    with pytest.raises(
+            ValueError, match="exchange_info_market_lot_size_missing"):
+        extract_market_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+    with pytest.raises(ValueError, match="market_step_size_invalid"):
+        extract_market_lot_filters(spot_entry(filters=[
+            {"filterType": "MARKET_LOT_SIZE", "minQty": "0",
+             "stepSize": "0"}]))
+    with pytest.raises(ValueError, match="market_max_qty_invalid"):
+        extract_market_lot_filters(spot_entry(filters=[
+            {"filterType": "MARKET_LOT_SIZE", "minQty": "0.01",
+             "maxQty": "0.001", "stepSize": "0.001"}]))
+
+
+def test_quantity_payload_sized_by_market_lot_size_not_lot_size():
+    ctx = GuardContext(cash_usd=CASH)
+    # LOT_SIZE step is fine (0.00001) but the MARKET step is coarser
+    # (0.001): the payload is a MARKET order, so by hand US$ 400 at
+    # 30000 floors to 0.013 (not 0.01333), effective 390, rest 10.
+    coarse_market = spot_entry(filters=[
+        {"filterType": "PRICE_FILTER", "minPrice": "0.01",
+         "maxPrice": "1000000", "tickSize": "0.01"},
+        {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "MARKET_LOT_SIZE", "minQty": "0.001",
+         "maxQty": "9000", "stepSize": "0.001"},
+        {"filterType": "NOTIONAL", "minNotional": "5"}])
+    payload = build_unsigned_quantity_payload_from_exchange_info(
+        buy(), ctx, "https://testnet.binance.vision", "30000",
+        coarse_market)
+    assert payload["quantity"] == "0.013"
+    assert payload["effectiveNotionalUsd"] == "390"
+    assert payload["remainderUsd"] == "10"
+    # Entry without MARKET_LOT_SIZE: refused, step never assumed.
+    no_market = spot_entry(filters=[
+        {"filterType": "PRICE_FILTER", "minPrice": "0.01",
+         "maxPrice": "1000000", "tickSize": "0.01"},
+        {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "NOTIONAL", "minNotional": "5"}])
+    with pytest.raises(
+            ValueError, match="exchange_info_market_lot_size_missing"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            no_market)

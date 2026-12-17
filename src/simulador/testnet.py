@@ -713,6 +713,60 @@ def extract_lot_filters(symbol_entry) -> LotFilters:
 
 
 @dataclass(frozen=True)
+class MarketLotFilters:
+    """MARKET_LOT_SIZE extracted from one exchangeInfo symbol entry.
+
+    The rehearsal payload is a MARKET order, and the exchange judges
+    market-order quantities by MARKET_LOT_SIZE (minQty/maxQty/
+    stepSize), not by LOT_SIZE — sizing by LOT_SIZE alone could
+    rehearse a quantity the market filter rejects (e.g. a finer
+    LOT_SIZE step than the market step). All fields are decimal
+    strings exactly as validated; ``max_qty`` is None when the entry
+    carries none.
+    """
+
+    symbol: str
+    step_size: str
+    min_qty: str
+    max_qty: str | None
+
+
+def extract_market_lot_filters(symbol_entry) -> MarketLotFilters:
+    """Extract MARKET_LOT_SIZE from a caller-supplied entry.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): refuses
+    (ValueError with a stable code) the shared entry-shell failures,
+    a missing MARKET_LOT_SIZE (the market step is never assumed from
+    LOT_SIZE), and any non-decimal or incoherent value (step <= 0,
+    negative min, max below min).
+    """
+    symbol, by_type = _filters_by_type(symbol_entry)
+    entry = by_type.get("MARKET_LOT_SIZE")
+    if entry is None:
+        raise ValueError("exchange_info_market_lot_size_missing: no "
+                         "MARKET_LOT_SIZE filter; the market-order "
+                         "step size is never assumed from LOT_SIZE")
+    step = _as_decimal("market_step_size", entry.get("stepSize"))
+    min_q = _as_decimal("market_min_qty", entry.get("minQty"))
+    max_q = (_as_decimal("market_max_qty", entry["maxQty"])
+             if entry.get("maxQty") is not None else None)
+    if step <= 0:
+        raise ValueError("market_step_size_invalid: must be positive")
+    if min_q < 0:
+        raise ValueError("market_min_qty_invalid: must be >= 0")
+    if max_q is not None and (max_q <= 0 or max_q < min_q):
+        raise ValueError("market_max_qty_invalid: must be positive "
+                         "and >= market min_qty")
+    return MarketLotFilters(
+        symbol=symbol,
+        step_size=format(step.normalize(), "f"),
+        min_qty=format(min_q.normalize(), "f"),
+        max_qty=(format(max_q.normalize(), "f")
+                 if max_q is not None else None),
+    )
+
+
+@dataclass(frozen=True)
 class PriceFilter:
     """PRICE_FILTER extracted from one exchangeInfo symbol entry.
 
@@ -802,8 +856,11 @@ def build_unsigned_quantity_payload_from_exchange_info(
     publish at P2 — supplied by the caller, never fetched or invented
     here. The entry's symbol must match the intent's (filters for the
     wrong symbol are refused, not applied), the supplied price must
-    satisfy the entry's PRICE_FILTER (tick/min/max, 2026-12-17), a
-    floored quantity above the entry's maxQty is refused rather
+    satisfy the entry's PRICE_FILTER (tick/min/max, 2026-12-17), and
+    the quantity is floored to the entry's MARKET_LOT_SIZE step/min
+    (2026-12-17: the payload is a MARKET order, so the market filter
+    sizes it, not LOT_SIZE; a missing MARKET_LOT_SIZE is refused).
+    A floored quantity above the market maxQty is refused rather
     than silently shrunk, and an effective (floored) notional above
     the entry's maxNotional ceiling, when it carries one, is refused
     the same way (2026-12-17). Still unsigned, no timestamp, no
@@ -817,15 +874,17 @@ def build_unsigned_quantity_payload_from_exchange_info(
             f"{filters.symbol}, intent is {payload['symbol']}")
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
+    market = extract_market_lot_filters(symbol_entry)
     conv = convert_notional_to_quantity(
-        payload["notionalUsd"], price_usd, filters.step_size,
-        min_qty=filters.min_qty,
+        payload["notionalUsd"], price_usd, market.step_size,
+        min_qty=market.min_qty,
         min_notional_usd=filters.min_notional_usd)
-    if filters.max_qty is not None and \
-            Decimal(conv.quantity) > Decimal(filters.max_qty):
+    if market.max_qty is not None and \
+            Decimal(conv.quantity) > Decimal(market.max_qty):
         raise ValueError(
             "quantity_above_max_qty: floored quantity exceeds the "
-            "entry's maxQty (refused, never silently shrunk)")
+            "entry's MARKET_LOT_SIZE maxQty (refused, never "
+            "silently shrunk)")
     if filters.max_notional_usd is not None and \
             Decimal(conv.effective_notional_usd) > \
             Decimal(filters.max_notional_usd):

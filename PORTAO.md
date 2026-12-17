@@ -1024,3 +1024,29 @@ real money, thesis and gate rules untouched; new shorts remain
 suspended while funding is unverified (P0.3: 9 consecutive covered
 cycles with the OKX proxy applied at the 2026-12-17 05:10 UTC
 cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: MARKET_LOT_SIZE sizing (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: the rehearsal payload is a MARKET
+order, but `build_unsigned_quantity_payload_from_exchange_info` in
+`src/simulador/testnet.py` floored the quantity to the entry's
+LOT_SIZE step — the filter the exchange applies to limit-style
+orders, while market-order quantities are judged by
+MARKET_LOT_SIZE. A finer LOT_SIZE step than the market step would
+rehearse a quantity the exchange rejects. Now
+`extract_market_lot_filters` reads MARKET_LOT_SIZE fail-closed
+(missing refused, never assumed from LOT_SIZE; step/min/max
+coherence checked) and the conversion floors to the market
+step/min, with the market maxQty refused rather than shrunk;
+LOT_SIZE still supplies the notional bounds. Verified by hand
+literals (LOT_SIZE step 0.00001, MARKET_LOT_SIZE step 0.001:
+US$ 400 at 30000 -> quantity 0.013, effective 390, remainder 10;
+missing/incoherent market filter refused); 294 tests green.
+Preparation only, not P2 progress: P2 still comes only after P1,
+still requires at least 14 testnet days and the owner's later
+real-person account/key step. No mainnet, no real money, thesis
+and gate rules untouched; new shorts remain suspended while
+funding is unverified (P0.3: 10 consecutive covered cycles with
+the OKX proxy applied at the 2026-12-17 06:11 UTC cycle, 0 whole
+days, not eligible).
