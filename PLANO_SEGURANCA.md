@@ -52,8 +52,11 @@ These limits live in the code and on the server, not on goodwill:
 - **Minimum reserve:** 20% always in USDC — the robot never invests
   everything.
 - **Stop:** long closes at −15%, short closes at +10%.
-- **Kill switch:** one command that stops everything immediately and
-  returns everything to USDC. Any anomaly triggers it.
+- **Kill switch:** one command that stops new orders immediately.
+  It never liquidates positions on its own — closing is a separate,
+  human, reduce-only decision (RUNBOOK_TESTNET.md, which prevails
+  over this older summary; corrected 2026-12-17). Any anomaly
+  triggers it.
 
 ## 5. The server
 
@@ -88,7 +91,8 @@ These limits live in the code and on the server, not on goodwill:
 
 ## 8. If something goes wrong — incident response
 
-1. **Stop everything:** kill switch, everything to USDC.
+1. **Stop new orders:** kill switch on. Cancelling orders and
+   closing positions are separate human decisions (RUNBOOK_TESTNET.md).
 2. **Revoke:** API keys and sessions, generate new ones.
 3. **Preserve:** copy logs and state before touching anything.
 4. **Diagnose:** what happened, how much was lost, which hypothesis

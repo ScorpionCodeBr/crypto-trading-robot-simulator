@@ -278,10 +278,16 @@ ROBO_PRONTO_PARA_PORTAO = (
     _f("R18", "Hosting and operations runbook",
        "Where the robot would run 24/7, deploys gated by tests, "
        "backup/restore and incident steps rehearsed on paper; no "
-       "account created.", "open",
-       "RUNBOOK_TESTNET.md covers emergency stop, keys and the P2 "
-       "checklist; where a robot would run 24/7 and a rehearsed "
-       "backup/restore are still missing"),
+       "account created.", "closed",
+       "OPERATIONS_RUNBOOK.md: one small single-purpose cloud VM by "
+       "criteria (static IP, NTP, one writer; home PC, serverless, "
+       "replicas and the CI scheduler rejected with reasons), deploys "
+       "as named test-green commits never inside a cycle window, "
+       "encrypted off-box backup design, dead-man's switch and "
+       "incident table; paper restore rehearsed twice 2026-12-17 "
+       "(36 then 65 state files SHA-256 identical, funding collector "
+       "byte-identical). No account, server or provider chosen; the "
+       "encrypted-backup drill belongs to the P2 checklist"),
     _f("R19", "End-to-end mock rehearsal, adversarial",
        "Decision -> intent -> risk -> adapter (mock) -> fills -> "
        "reconciliation -> panel, including timeout, rejection, "

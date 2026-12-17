@@ -53,7 +53,7 @@ ready for the gate, **not** that real money is authorised.
 | S21 | Denominators, roadmap and version | closed | Closed rulers in code, roadmap current in English and Portuguese, one consistent version, all test-checked. | reguas.py/REGUAS.md, ROADMAP.md, ROADMAP.pt-BR.md |
 | S22 | Final acceptance as a user | closed | Hidden rigorous clients run the finished simulator from the manual only; real flaws fixed and re-verified before v1.0 is declared. | clean-clone acceptance 2026-12-17: fresh venv from the manual, demo, panel, judgement, reconciliation, two synthetic cycles on a copy of the live state (9 sleeves born, 11 intact, panel with 20, shadow files), full suite green. Real flaws found and fixed first: stale five-thesis manual, breakers/shadow risk built but never called, reconciliation divergence that halted nothing, missing beta/stress and history-vs-state. v1.0 is NOT declared while S20 is blocked |
 
-## Real robot, ready for the gate (engineering) — 15/20 = 75.0%
+## Real robot, ready for the gate (engineering) — 16/20 = 80.0%
 
 | Slice | Name | State | Closing criterion | Evidence |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ ready for the gate, **not** that real money is authorised.
 | R15 | Unified panel/monitoring | closed | Same criterion as S13; one read-only view of value, fees, clocks and health. | painel.py |
 | R16 | P2 evidence format and collector | closed | Testnet days/failures/kill-switch evidence collected mechanically; empty record reads as not started. | evidencia_p2.py |
 | R17 | Security plan | closed | Trade-only key, withdrawals off, IP whitelist, sub-account, hard limits, incident response, written before any key exists. | PLANO_SEGURANCA.md |
-| R18 | Hosting and operations runbook | open | Where the robot would run 24/7, deploys gated by tests, backup/restore and incident steps rehearsed on paper; no account created. | RUNBOOK_TESTNET.md covers emergency stop, keys and the P2 checklist; where a robot would run 24/7 and a rehearsed backup/restore are still missing |
+| R18 | Hosting and operations runbook | closed | Where the robot would run 24/7, deploys gated by tests, backup/restore and incident steps rehearsed on paper; no account created. | OPERATIONS_RUNBOOK.md: one small single-purpose cloud VM by criteria (static IP, NTP, one writer; home PC, serverless, replicas and the CI scheduler rejected with reasons), deploys as named test-green commits never inside a cycle window, encrypted off-box backup design, dead-man's switch and incident table; paper restore rehearsed twice 2026-12-17 (36 then 65 state files SHA-256 identical, funding collector byte-identical). No account, server or provider chosen; the encrypted-backup drill belongs to the P2 checklist |
 | R19 | End-to-end mock rehearsal, adversarial | open | Decision -> intent -> risk -> adapter (mock) -> fills -> reconciliation -> panel, including timeout, rejection, partial fill and kill switch. | every piece is rehearsed against the mock, but one chain from a strategy decision to the panel needs the R02 intent bridge first; a test-only glue would fake it |
 | R20 | Denominators, roadmap and version | closed | Same criterion as S21: closed rulers in code, current roadmaps, one consistent version, test-checked. | reguas.py/REGUAS.md |
 
