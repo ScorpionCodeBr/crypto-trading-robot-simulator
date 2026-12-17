@@ -26,6 +26,7 @@ from simulador.testnet import (
     validate_market_order_allowed,
     validate_price_against_filter,
     validate_symbol_assets,
+    validate_spot_trading_allowed,
     validate_endpoint,
     validate_order_intent,
 )
@@ -460,6 +461,7 @@ def spot_entry(**over):
         "baseAsset": "BTC",
         "quoteAsset": "USDT",
         "orderTypes": ["LIMIT", "LIMIT_MAKER", "MARKET"],
+        "isSpotTradingAllowed": True,
         "filters": [
             {"filterType": "PRICE_FILTER", "minPrice": "0.01000000",
              "maxPrice": "1000000.00000000", "tickSize": "0.01000000"},
@@ -872,3 +874,59 @@ def test_quantity_payload_refuses_entry_with_mismatched_assets():
             buy(), ctx, "https://testnet.binance.vision", "30000",
             exchange_info_doc(
                 spot_entry(baseAsset="ETH", quoteAsset="BTC")))
+
+
+# --- exchangeInfo isSpotTradingAllowed (hand-written) -----------------
+
+def test_validate_spot_trading_allowed_literals_and_refusals():
+    assert validate_spot_trading_allowed(spot_entry()) is True
+    # TRADING but spot-disallowed: no spot rehearsal.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_trading_not_allowed"):
+        validate_spot_trading_allowed(
+            spot_entry(isSpotTradingAllowed=False))
+    # Absent flag: spot permission is never assumed.
+    entry = spot_entry()
+    del entry["isSpotTradingAllowed"]
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_trading_not_allowed"):
+        validate_spot_trading_allowed(entry)
+    # Non-bool lookalikes are not evidence.
+    for bad in (1, "true", None):
+        with pytest.raises(
+                ValueError,
+                match="exchange_info_spot_trading_not_allowed"):
+            validate_spot_trading_allowed(
+                spot_entry(isSpotTradingAllowed=bad))
+
+
+def test_quantity_payload_refuses_spot_disallowed_entry():
+    ctx = GuardContext(cash_usd=CASH)
+    # Same hand literal (US$ 400 at 30000), spot-disallowed entry.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_trading_not_allowed"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            spot_entry(isSpotTradingAllowed=False))
+    # Whole-document path enforces it too.
+    with pytest.raises(
+            ValueError, match="exchange_info_spot_trading_not_allowed"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc(spot_entry(isSpotTradingAllowed=False)))
+    # Futures book is not judged by the spot flag: closing a short
+    # rehearses from an entry carrying no such flag at all.
+    # Hand literal: US$ 300 at 3000, market step 0.00001 -> 0.1.
+    close_short = OrderIntent(
+        side="buy", symbol="ETHUSDT", notional_usd=300.0,
+        reference="ciclo-9-fecha-short-eth", reduce_only=True,
+        short=True)
+    eth = spot_entry(symbol="ETHUSDT", baseAsset="ETH")
+    del eth["isSpotTradingAllowed"]
+    payload = build_unsigned_quantity_payload_from_exchange_info(
+        close_short,
+        GuardContext(cash_usd=CASH, existing_position_usd=300.0),
+        "https://testnet.binancefuture.com", "3000", eth)
+    assert payload["environment"] == "futures_testnet"
+    assert payload["quantity"] == "0.1"
+    assert payload["effectiveNotionalUsd"] == "300"

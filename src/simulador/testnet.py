@@ -913,6 +913,29 @@ def validate_symbol_assets(symbol_entry) -> tuple:
     return (base, quote)
 
 
+def validate_spot_trading_allowed(symbol_entry) -> bool:
+    """Check a spot entry actually allows spot trading.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): a spot
+    exchangeInfo entry can be TRADING yet carry
+    ``isSpotTradingAllowed: false`` (e.g. margin-only or delisting
+    symbols), and until now such an entry still sized a spot
+    rehearsal payload the exchange would reject. Refuses
+    (ValueError with a stable code): the shared entry-shell
+    failures, and the flag absent, false or non-bool (``1`` /
+    ``"true"`` are not evidence; spot permission is never assumed).
+    Spot-book only: futures entries do not carry this flag, so the
+    payload builder applies it only on the spot testnet.
+    """
+    _symbol, _by_type = _filters_by_type(symbol_entry)
+    flag = symbol_entry.get("isSpotTradingAllowed")
+    if flag is not True:
+        raise ValueError("exchange_info_spot_trading_not_allowed: "
+                         "entry does not affirm isSpotTradingAllowed; "
+                         "spot permission is never assumed")
+    return True
+
+
 def build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, symbol_entry):
     """Quantity payload sized by a caller-supplied exchangeInfo entry.
@@ -935,7 +958,10 @@ def build_unsigned_quantity_payload_from_exchange_info(
     MARKET order; a LIMIT-only entry is refused), and its
     ``baseAsset``/``quoteAsset`` must compose the symbol
     (2026-12-17: an entry whose assets name another pair is
-    refused). Still unsigned, no timestamp, no
+    refused), and on the spot book the entry must affirm
+    ``isSpotTradingAllowed`` (2026-12-17: a TRADING but
+    spot-disallowed entry is refused; futures entries carry no
+    such flag and are not judged by it). Still unsigned, no timestamp, no
     credential, no network call, no order placed.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
@@ -946,6 +972,8 @@ def build_unsigned_quantity_payload_from_exchange_info(
             f"{filters.symbol}, intent is {payload['symbol']}")
     validate_market_order_allowed(symbol_entry)
     validate_symbol_assets(symbol_entry)
+    if payload["environment"] == "spot_testnet":
+        validate_spot_trading_allowed(symbol_entry)
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
     market = extract_market_lot_filters(symbol_entry)
