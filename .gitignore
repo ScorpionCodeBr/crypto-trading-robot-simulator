@@ -29,3 +29,12 @@ data/*
 results/
 # Estado do agente 24/7 — este SIM vai para o GitHub, para acompanhar
 !state/
+
+# Atomic-state sidecars (estado_atomico.py): local durability, not history.
+# The committed state/ remains the record; backups/locks/temps never enter git.
+*.json.bak1
+*.json.bak2
+*.json.bak3
+*.json.lock
+*.csv.lock
+*.tmp
