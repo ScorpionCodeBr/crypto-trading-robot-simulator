@@ -162,14 +162,14 @@ SIMULADOR_V1 = (
     _f("S20", "Safe cycle push active in the workflow + alerts",
        "Cycle commit survives a concurrent push (fetch/merge/retry, "
        "never force) in the live workflow, and a stalled cycle raises "
-       "an actionable alert.", "blocked",
-       "scripts/push_estado.sh is written and tested "
-       "(tests/test_push_estado.py), but the available token has no "
-       "'workflow' scope, so .github/workflows/ cannot be pushed; "
-       "see OPERACAO.md. Alerts half also written and tested "
-       "2026-12-17 (alerta_ciclo.py dead-man's switch, exit 0/1/2, "
-       "exact separate workflow in OPERACAO.md), waiting on the same "
-       "scope. Not closed until both run live"),
+       "an actionable alert.", "open",
+       "scripts/push_estado.sh tested (tests/test_push_estado.py) "
+       "and ACTIVATED in agendado.yml on 2026-12-17 after the owner "
+       "granted the 'workflow' scope (fetch-depth 0 so the merge has "
+       "a base); alerta-ciclo.yml added the same day, rehearsed "
+       "green/red locally. Open, not closed: closure needs the next "
+       "real cycle pushing through the script plus a live alerter "
+       "run, read from the runs themselves (OPERACAO.md)"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
        "Portuguese, one consistent version, all test-checked.",
@@ -185,7 +185,7 @@ SIMULADOR_V1 = (
        "and fixed first: stale five-thesis manual, breakers/shadow "
        "risk built but never called, reconciliation divergence that "
        "halted nothing, missing beta/stress and history-vs-state. "
-       "v1.0 is NOT declared while S20 is blocked"),
+       "v1.0 is NOT declared while S20 is open"),
 )
 
 ROBO_PRONTO_PARA_PORTAO = (
@@ -271,10 +271,11 @@ ROBO_PRONTO_PARA_PORTAO = (
        "stdlib-only, read-only) exits 1 late / 2 dead-no-data-"
        "unreadable with a stated bound (hourly checker: within one "
        "interval of the 2.5h/6h thresholds, plus host jitter); the "
-       "exact separate scheduled workflow is in OPERACAO.md. NOT "
-       "closed: no scheduled alerter runs live yet -- same missing "
-       "'workflow' token scope as S20, and a checker that never runs "
-       "alerts nobody (declared residual risk)"),
+       "alerta-ciclo.yml activated 2026-12-17 once the 'workflow' "
+       "scope was granted, rehearsed green/red locally. NOT closed "
+       "until a live scheduled/dispatched alerter run is read green "
+       "and the cycle push half (S20) is verified live; a checker "
+       "that never runs alerts nobody (declared residual risk)"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),
@@ -345,9 +346,10 @@ PORTOES_DECLARADOS = (
      "with an amount accepted as losable in full."),
     ("Workflow token scope",
      "Activating the safe cycle push (S20) needs a token with the "
-     "'workflow' scope; the current one has gist/read:org/repo. Until "
-     "the owner re-authorises, the tested script waits in scripts/ "
-     "and the live cycle keeps its simple push (OPERACAO.md)."),
+     "'workflow' scope; GRANTED by the owner 2026-12-17 and both "
+     "workflows activated that day. What remains is live "
+     "verification of the next cycle and alerter run, not a human "
+     "act (OPERACAO.md)."),
 )
 
 

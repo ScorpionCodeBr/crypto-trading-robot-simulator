@@ -112,3 +112,18 @@ Then rehearse it once with `--agora` set a day ahead (it must go red)
 and once for real (green), and only then close the alerts half of
 S20 and R12. Until that day both stay open/blocked in `REGUAS.md`:
 code waiting on a scope is not an alert anyone receives.
+
+## Update 2026-12-17 (later): scope granted, both workflows activated
+
+The owner re-authorised the token with the `workflow` scope on
+2026-12-17 (verified by `gh auth status`: gist, read:org, repo,
+workflow). The exact changes above were then applied: the cycle's save
+step runs `bash scripts/push_estado.sh main` (checkout now uses
+`fetch-depth: 0`, because merging `origin/main` needs a merge base a
+depth-1 clone does not have), and `.github/workflows/alerta-ciclo.yml`
+exists as written above. Local rehearsal before pushing: real state
+green (exit 0), `--agora` a day-plus ahead red (exit 2, "morto").
+S20 and R12 are **not closed by this commit**: closure still requires
+the next real cycle pushing state through the script and a live
+alerter run, verified from the runs themselves. Until that reading,
+both stay open in `REGUAS.md`.

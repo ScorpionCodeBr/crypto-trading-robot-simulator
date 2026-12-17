@@ -1,0 +1,19 @@
+name: Cycle dead-man's switch
+on:
+  schedule:
+    - cron: "50 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alerta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Alert if the hourly cycle went silent
+        run: PYTHONPATH=src python -m simulador.alerta_ciclo

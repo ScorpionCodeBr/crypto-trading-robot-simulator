@@ -31,6 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history: scripts/push_estado.sh may need to merge
+          # origin/main, which a depth-1 clone cannot find a base for.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -46,9 +50,7 @@ jobs:
         run: |
           git config user.name "simulador-agente"
           git config user.email "simulador-agente@users.noreply.github.com"
-          git add state/
-          git diff --cached --quiet || git commit -m "Agent: hourly cycle (paper trading)"
-          git push
+          bash scripts/push_estado.sh main
       - name: Save report
         run: PYTHONPATH=src python -m simulador.main relatorio --walk-forward || true
       - name: Financial report from history
