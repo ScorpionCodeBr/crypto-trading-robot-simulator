@@ -660,3 +660,55 @@ def test_quantity_payload_refuses_off_tick_or_unfiltered_price():
         build_unsigned_quantity_payload_from_exchange_info(
             buy(), ctx, "https://testnet.binance.vision", "30000",
             no_price_filter)
+
+
+# --- exchangeInfo NOTIONAL maxNotional ceiling (hand-written) ----------
+
+def test_extract_lot_filters_max_notional_ceiling():
+    # Spot fixture by hand: maxNotional 9000000.00000000 -> "9000000".
+    assert extract_lot_filters(spot_entry()).max_notional_usd == "9000000"
+    # Futures shape carries no ceiling: None, never assumed.
+    fut = spot_entry(filters=[
+        {"filterType": "LOT_SIZE", "minQty": "0.001", "stepSize": "0.001"},
+        {"filterType": "MIN_NOTIONAL", "notional": "5"},
+    ])
+    assert extract_lot_filters(fut).max_notional_usd is None
+    # Ceilings disagreeing across filters: refuse, never guess.
+    with pytest.raises(ValueError,
+                       match="exchange_info_max_notional_disagrees"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "MIN_NOTIONAL", "minNotional": "5",
+             "maxNotional": "1000"},
+            {"filterType": "NOTIONAL", "minNotional": "5",
+             "maxNotional": "2000"}]))
+    # Ceiling below the minimum is incoherent: refuse.
+    with pytest.raises(ValueError, match="max_notional_usd_invalid"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "NOTIONAL", "minNotional": "5",
+             "maxNotional": "4"}]))
+
+
+def test_quantity_payload_refuses_above_max_notional():
+    ctx = GuardContext(cash_usd=CASH)
+    # Hand literal: US$ 400 at 30000, step 0.00001 -> effective 399.9.
+    # A 399 ceiling is below that effective notional: refused.
+    capped = spot_entry(filters=[
+        {"filterType": "PRICE_FILTER", "minPrice": "0.01",
+         "maxPrice": "1000000", "tickSize": "0.01"},
+        {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "9000", "stepSize": "0.00001"},
+        {"filterType": "NOTIONAL", "minNotional": "5",
+         "maxNotional": "399"}])
+    with pytest.raises(ValueError, match="notional_above_max_notional"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000", capped)
+    # Ceiling exactly at the effective notional (399.9) is accepted.
+    capped["filters"][2]["maxNotional"] = "399.9"
+    payload = build_unsigned_quantity_payload_from_exchange_info(
+        buy(), ctx, "https://testnet.binance.vision", "30000", capped)
+    assert payload["quantity"] == "0.01333"
+    assert payload["effectiveNotionalUsd"] == "399.9"

@@ -1000,3 +1000,27 @@ real-person account/key step. No mainnet, no real money, thesis and
 gate rules untouched; new shorts remain suspended while funding is
 unverified (P0.3: OKX proxy applied again at the 2026-12-17 04:08
 UTC cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: NOTIONAL maxNotional ceiling (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `extract_lot_filters` in
+`src/simulador/testnet.py` now also reads the entry's maxNotional
+ceiling (when carried) into `LotFilters.max_notional_usd`, refusing
+ceilings that disagree between MIN_NOTIONAL and NOTIONAL or sit
+below the minimum, and
+`build_unsigned_quantity_payload_from_exchange_info` refuses an
+effective (floored) notional above that ceiling rather than silently
+shrinking the guard-approved size — closing the gap where the
+rehearsal enforced minNotional, maxQty and PRICE_FILTER but ignored
+the notional ceiling the exchange would enforce. Verified by hand
+literals (US$ 400 at 30000, step 0.00001 -> effective 399.9: ceiling
+399 refused, ceiling exactly 399.9 accepted; spot fixture ceiling
+9000000, futures shape none) plus disagreement/incoherence
+refusals; 292 tests green. Preparation only, not P2 progress: P2
+still comes only after P1, still requires at least 14 testnet days
+and the owner's later real-person account/key step. No mainnet, no
+real money, thesis and gate rules untouched; new shorts remain
+suspended while funding is unverified (P0.3: 9 consecutive covered
+cycles with the OKX proxy applied at the 2026-12-17 05:10 UTC
+cycle, 0 whole days, not eligible).
