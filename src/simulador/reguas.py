@@ -166,7 +166,10 @@ SIMULADOR_V1 = (
        "scripts/push_estado.sh is written and tested "
        "(tests/test_push_estado.py), but the available token has no "
        "'workflow' scope, so .github/workflows/ cannot be pushed; "
-       "see OPERACAO.md. Not closed until it runs live"),
+       "see OPERACAO.md. Alerts half also written and tested "
+       "2026-12-17 (alerta_ciclo.py dead-man's switch, exit 0/1/2, "
+       "exact separate workflow in OPERACAO.md), waiting on the same "
+       "scope. Not closed until both run live"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
        "Portuguese, one consistent version, all test-checked.",
@@ -263,10 +266,15 @@ ROBO_PRONTO_PARA_PORTAO = (
     _f("R12", "Health, alerts and dead-man's switch",
        "Cycle health structured; silence itself alerts within a "
        "stated bound.", "open",
-       "monitoramento.py computes health/dead-man status and the panel "
-       "shows a late cycle, but no scheduled alerter in this "
-       "repository turns silence into an actionable alert yet "
-       "(shared with S20)"),
+       "monitoramento.py computes health/dead-man status, the panel "
+       "shows a late cycle, and alerta_ciclo.py (2026-12-17, tested, "
+       "stdlib-only, read-only) exits 1 late / 2 dead-no-data-"
+       "unreadable with a stated bound (hourly checker: within one "
+       "interval of the 2.5h/6h thresholds, plus host jitter); the "
+       "exact separate scheduled workflow is in OPERACAO.md. NOT "
+       "closed: no scheduled alerter runs live yet -- same missing "
+       "'workflow' token scope as S20, and a checker that never runs "
+       "alerts nobody (declared residual risk)"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),

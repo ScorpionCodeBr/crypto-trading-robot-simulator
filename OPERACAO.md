@@ -59,3 +59,56 @@ residue predates the P1 sample (which starts at the P0 closure,
 2026-12-15), so no gate number depends on rewriting it. The live history
 is **not** rewritten: `python -m simulador.painel` labels any model in
 this shape on every report, and this section is the permanent record.
+
+## The dead-man's switch, ready and tested, waiting on the same scope (S20 alerts half, R12)
+
+`src/simulador/alerta_ciclo.py` (2026-12-17) turns cycle silence into
+an alert: read-only, standard library only, it reads the committed
+`state/evolucao.csv` and exits 0 (healthy), 1 (late, >2.5h, or a
+future timestamp) or 2 (dead >6h, no data, unreadable record), with
+an ordered what-to-check list. A non-zero exit turns a scheduled run
+red and the host notifies the owner of a failed scheduled run -- no
+mail server, token or webhook secret. Stated bound: thresholds 2.5h
+and 6h with an hourly checker, so silence is reported within one
+checker interval of crossing (late by ~3.5h, dead by ~7h) plus host
+scheduler jitter. One easy mistake is corrected in the alert itself:
+with no price source at all the cycle exits **before** recording, so
+a total source outage also reads as silence; the run log
+("No prices this cycle") distinguishes it. Residual risk, declared:
+a checker that never runs alerts nobody (host down, schedules
+disabled after long inactivity or in a fork) -- an external watcher
+is the only cure, and none is claimed here.
+
+It is **not live**, for the same verified reason as the safe push:
+the available token has no `workflow` scope. The exact file to add
+the day the owner re-authorises, as
+`.github/workflows/alerta-ciclo.yml` (a separate schedule that never
+runs the cycle and installs nothing, so it cannot fail for the
+cycle's own reasons and mask the silence):
+
+```yaml
+name: Cycle dead-man's switch
+on:
+  schedule:
+    - cron: "50 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alerta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Alert if the hourly cycle went silent
+        run: PYTHONPATH=src python -m simulador.alerta_ciclo
+```
+
+Then rehearse it once with `--agora` set a day ahead (it must go red)
+and once for real (green), and only then close the alerts half of
+S20 and R12. Until that day both stay open/blocked in `REGUAS.md`:
+code waiting on a scope is not an alert anyone receives.
