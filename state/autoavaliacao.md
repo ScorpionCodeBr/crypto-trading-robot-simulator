@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-17T06:11:30.040745+00:00
+Updated at: 2026-12-17T07:12:53.270409+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,13 +9,13 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 296
-- Decisions: 4234 (buys: 3, sells: 3, shorts: 5, idle: 3114)
-- Initial capital: US$ 10,000.00 | Total value: US$ 10,088.78
-- Return: 0.89% | Gain/loss: US$ 88.78
+- Cycles recorded: 297
+- Decisions: 4256 (buys: 3, sells: 3, shorts: 5, idle: 3134)
+- Initial capital: US$ 10,000.00 | Total value: US$ 10,089.39
+- Return: 0.89% | Gain/loss: US$ 89.39
 - ⚠️ Short P&L in this result is provisional — funding term only partly measured (gate P0.3, PORTAO.md): funding was unmeasured before 2026-12-16 (the Binance futures endpoint is region-blocked from the cloud runner); since then an OKX proxy rate is measured and applied, but it is not yet verified (needs >= 7 consecutive covered days), and new shorts are suspended until verification.
 - Accumulated fees (fictitious): US$ 38.23
-- Cash in USDC: US$ 10,848.98
+- Cash in USDC: US$ 10,848.99
 
 ## Wins
 
@@ -23,7 +23,7 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 - 5 short(s) opened only on a weak score with negative 7-day momentum, no leverage.
 - 2 sell(s) by take-profit — the target gain was reached. See the reasons in the history.
 - Return so far: 0.89%.
-- USDC reserve preserved: US$ 10,848.98 in cash (minimum 20% of capital).
+- USDC reserve preserved: US$ 10,848.99 in cash (minimum 20% of capital).
 
 ## Mistakes
 
