@@ -119,8 +119,50 @@ def test_coleta_completa_julga_controle_contra_reguas(tmp_path):
     assert "P1.1 live sample: 1 days < 30" in bloqueios
     assert "0 closed trades < 30" in bloqueios
     # The recorded second P1.2 period fails honestly; it is not hidden.
-    # The third (pre-registered diagnostic rally sweep) fails the
-    # ruler conditions and is recorded too — it rescues nothing.
+    # The diagnostic rally sweep is reported OUTSIDE the gate
+    # (2026-12-17): registered as unable to rescue P1.2, it must not
+    # block a thesis either.
     assert "P1.2 backtest period 2" in bloqueios
-    assert "P1.2 backtest period 3" in bloqueios
-    assert len(PERIODOS_P1_2_REGISTRADOS) == 3
+    assert "P1.2 backtest period 3" not in bloqueios
+    assert len(PERIODOS_P1_2_REGISTRADOS) == 2
+    assert resultado["diagnostico_fora_do_portao"]["janela"] == \
+        "2025-04-19..2025-08-17"
+
+
+def test_pausa_de_outra_semana_nao_cobre_o_crash(tmp_path):
+    # 2026-12-17: any pause in the window used to satisfy P1.3.
+    crash = INICIO + timedelta(days=10)
+    pontos = [(INICIO, 10000.0), (crash, 10000.0),
+              (crash + timedelta(hours=1), 8500.0)]
+    evo, hist = _escrever(tmp_path / "a", pontos,
+                          [(INICIO + timedelta(hours=1), "parado",
+                            "buy paused by the risk governor: old")])
+    r = coletar_tese(evo, hist, INICIO)
+    assert r["governador_atuou"] is False
+    assert len(r["perdas_acima_10_sem_pausa"]) == 1
+    evo, hist = _escrever(tmp_path / "b", pontos,
+                          [(crash + timedelta(hours=2), "parado",
+                            "buy paused by the risk governor: now")])
+    r = coletar_tese(evo, hist, INICIO)
+    assert r["governador_atuou"] is True and not r["perdas_acima_10_sem_pausa"]
+
+
+def test_candidato_relogio_proprio_e_piso(tmp_path):
+    from simulador import evidencia_p1 as ev
+    inicio = INICIO + timedelta(days=5)
+    fim = inicio + timedelta(days=31)
+    _escrever(tmp_path, [(INICIO, 10000.0), (inicio, 10000.0), (fim, 10100.0)], [])
+    for nome in ev.REGUAS:
+        _escrever(tmp_path / "sleeves" / nome,
+                  [(inicio, 10000.0), (fim, 10050.0)], [])
+    vendas = [(inicio + timedelta(days=1, hours=i), "venda", "sinal")
+              for i in range(30)]
+    _escrever(tmp_path / "sleeves" / ev.CANDIDATO,
+              [(inicio, 10000.0), (fim, 10200.0)], vendas)
+    c = coletar_evidencia_p1(tmp_path, INICIO)["comparacao_candidato"]
+    assert c["dias_ao_vivo"] == 31  # not 36 from the P0 closure
+    assert c["piso_atingido"] and c["sucesso_registrado"] is True
+    _escrever(tmp_path / "sleeves" / ev.CANDIDATO,
+              [(inicio, 10000.0), (fim, 10200.0)], vendas[:29])
+    c = coletar_evidencia_p1(tmp_path, INICIO)["comparacao_candidato"]
+    assert c["sucesso_registrado"] is None  # no verdict before the floor

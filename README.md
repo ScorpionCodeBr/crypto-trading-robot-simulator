@@ -116,16 +116,16 @@ Scores (last day, score v2):
 - ethereum: 67.4
 - solana: 78.1
 
-Backtest (fictitious money):
+Backtest (fictitious money, re-run 2026-12-17 on the unified engine):
 - Initial capital: US$ 10,000.00
-- Final value: US$ 13,884.01
-- Return: 38.84%
-- Max drawdown: 2.63%
-- Sharpe: 7.71 | Sortino: 17.61
-- Trades: 10
+- Final value: US$ 10,696.24
+- Return: 6.96% (buy-and-hold 12.12%, weekly DCA 4.33%, same period)
+- Max drawdown: 2.04%
+- Sharpe: 5.51 | Sortino: 9.84
+- Trades: 134
 
 Walk-forward (70% train / 30% test, synthetic data):
-- Train: 11.23% | Test: 11.02% | Overfitting warning: not detected
+- Train: 3.81% | Test: 2.08% | Overfitting warning: not detected
 
 Warning: synthetic data. The return above does NOT prove the strategy
 profits in the real market. It only shows that the code runs.
@@ -153,7 +153,7 @@ profits in the real market. It only shows that the code runs.
    documented in `STRATEGY.md` (trend, momentum, volume, volatility,
    stability, and liquidity adjustment). It is not magic forecasting.
 5. **Builds a paper portfolio** — fictitious initial capital of
-   US$ 10,000, at most 16% per coin, at least 20% held in USDC
+   US$ 10,000, at most 4% per coin (20 coins), at least 20% held in USDC
    (the stablecoin cash reserve), with stops and rebalancing.
 6. **Shorts, no leverage — new shorts SUSPENDED (gate P0.3)** —
    BTC, ETH, BNB, and SOL only, and only in the shorting sleeves

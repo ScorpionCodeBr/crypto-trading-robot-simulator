@@ -1237,3 +1237,35 @@ proxy rate pro-rata, with the settled ledger as the audit trail;
 switching the cash basis mid-verification would break the streak's
 meaning for cents. Fictitious money only, thesis and gate
 thresholds untouched.
+
+## Collector corrections and P2 evidence format (2026-12-17)
+
+Total-correction pass ordered by the owner, excluding funding (its
+own front). Three collector flaws found by reading `evidencia_p1.py`
+against this document, none moving a threshold: (1) P1.3's governor
+condition accepted a pause recorded ANY time in the window — now
+every recorded cycle more than 10% below its preceding-24h peak
+needs a pause between 24h before and 4h after it, uncovered losses
+listed; (2) the regime-exit candidate's days were counted from the
+P0 closure, before its sleeve existed (first cycle 2026-12-16 03:39
+UTC) — `comparacao_candidato` now clocks it from its own first live
+cycle, measures candidate, rulers and current thesis over that
+identical window, and declares no success or failure before the
+registered >= 30 days / >= 30 closed trades floor; (3) the diagnostic
+rally block was fed to `avaliar_p1` as a third P1.2 period — it is
+reported outside the gate now, since a diagnostic registered as
+unable to rescue P1.2 must not block a thesis either (period 2 still
+fails honestly, so no verdict changed).
+
+P2 preparation: `src/simulador/evidencia_p2.py` (`portao-p2`) fixes
+the testnet record format and its mechanical collector before any
+testnet exists — rehearsal/offline records are excluded and counted,
+never days; a testnet claim on a non-allowlisted endpoint is an
+unexplained failure; a gap over 48h restarts the 14-day count;
+replication, daily-loss and kill-switch evidence feed `avaliar_p2`,
+which still does not open before P1. No record exists, no account,
+key or order; P2 has not started. Also corrected: README/example demo
+output predated the unified engine (+38.84%/10 trades announced;
+verified clean-copy demo is +6.96%/134 trades, trailing buy-and-hold
++12.12% on synthetic data) and the per-coin cap (4%, not 16%).
+Fictitious money only, thesis and gate thresholds untouched.

@@ -228,6 +228,20 @@ def _cmd_portao_p1(args) -> None:
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
 
 
+def _cmd_portao_p2(args) -> None:
+    import json as _json
+    from simulador.evidencia_p1 import coletar_evidencia_p1
+    from simulador.evidencia_p2 import coletar_evidencia_p2
+    p1 = coletar_evidencia_p1(Path(args.state))["avaliacao_controle"]["aprovado"]
+    resultado = coletar_evidencia_p2(
+        Path(args.state) / "testnet" / "registro.jsonl", p1_aprovado=p1)
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+    print(f"\nGate P2 (testnet): {resultado['evidencias']['dias_testnet']} "
+          f"testnet day(s); P1 approved={p1}; verdict approved="
+          f"{resultado['avaliacao']['aprovado']} — preparation only, "
+          f"no mainnet, no real money")
+
+
 def _cmd_funding_evidencia(args) -> None:
     import json as _json
     from simulador.evidencia_funding import coletar_evidencia_funding
@@ -473,7 +487,7 @@ def _legado(args) -> None:
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia", "funding-coletar"}
+    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia", "funding-coletar", "portao-p2"}
     # Compatibility: with no subcommand, uses the legacy CLI.
     if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
         parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
@@ -545,6 +559,10 @@ def main() -> None:
     p = sub.add_parser("portao-p1", help="collects gate P1 live evidence from state/ and judges it")
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p1)
+
+    p = sub.add_parser("portao-p2", help="collects gate P2 testnet evidence from state/testnet/ (P2 has not started)")
+    p.add_argument("--state", default="state")
+    p.set_defaults(func=_cmd_portao_p2)
 
     p = sub.add_parser("funding-evidencia", help="counts the gate P0.3 funding-verification streak from state/")
     p.add_argument("--state", default="state")

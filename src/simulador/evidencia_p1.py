@@ -24,8 +24,20 @@ Definitions (fixed here, before the sample completes):
   day is the worst change versus the highest value in the preceding
   24h of recorded cycles. The buy-and-hold and DCA rulers are read
   over the same window from their sleeves.
-- governor acted: a recorded "buy paused by the risk governor" row
-  in the window (alerts alone do not pause anything).
+- governor acted: for P1.3 a pause must belong to the loss it is
+  meant to answer — every recorded cycle more than 10% below its
+  preceding-24h peak needs a "buy paused by the risk governor" row
+  between 24h before and 4h after it (the governor judges the
+  previous snapshots, so its pause lands in the same or the next
+  cycles). A pause in some other week no longer covers a crash.
+  Alerts alone do not pause anything. Uncovered losses are listed.
+- a wallet that started after the sample start (the regime-exit
+  candidate sleeve) also reports its first recorded cycle and whole
+  days since it: the candidate's registered clock starts at its own
+  first live cycle, not at the P0 closure.
+- the diagnostic rally block is reported but never fed to the gate:
+  PORTAO.md registered it as unable to rescue P1.2, and a diagnostic
+  must not block a thesis either.
 
 Missing files yield missing evidence (None), which the gate counts
 as failure. Malformed rows raise: corrupt evidence must fail loudly,
@@ -63,11 +75,15 @@ PERIODOS_P1_2_REGISTRADOS = [
      "buy_and_hold_pct": -16.57, "dca_pct": -7.81,
      "drawdown_max_pct": 6.0, "sharpe": -1.27,
      "walk_forward_diferenca_pp": -2.85},
-    {"janela": "2025-04-19..2025-08-17", "retorno_pct": 5.34,
-     "buy_and_hold_pct": 19.59, "dca_pct": 22.80,
-     "drawdown_max_pct": 14.05, "sharpe": 0.87,
-     "walk_forward_diferenca_pp": 11.81},
 ]
+# Diagnostic only (see above): reported alongside, never gate input.
+PERIODO_DIAGNOSTICO_REGISTRADO = {
+    "janela": "2025-04-19..2025-08-17", "retorno_pct": 5.34,
+    "buy_and_hold_pct": 19.59, "dca_pct": 22.80,
+    "drawdown_max_pct": 14.05, "sharpe": 0.87,
+    "walk_forward_diferenca_pp": 11.81,
+    "nota": "pre-registered diagnostic regime sweep; cannot rescue "
+            "P1.2 and does not block it (PORTAO.md)"}
 
 REGUAS = ("buy_and_hold", "dca")
 
@@ -125,6 +141,24 @@ def _pior_dia(pontos: list[tuple[datetime, float]]):
     return None if pior is None else round(pior, 4)
 
 
+def _perdas_sem_pausa(pontos, pausas, limite_pct=10.0):
+    """Recorded cycles >limite below the preceding-24h peak with no
+    governor pause in [t-24h, t+4h]."""
+    descobertas = []
+    for indice, (quando, valor) in enumerate(pontos):
+        janela = [v for t, v in pontos[:indice]
+                  if quando - timedelta(hours=24) <= t < quando]
+        if not janela or max(janela) <= 0:
+            continue
+        mudanca = (valor / max(janela) - 1) * 100
+        if mudanca < -limite_pct and not any(
+                quando - timedelta(hours=24) <= t <= quando + timedelta(hours=4)
+                for t in pausas):
+            descobertas.append({"quando": quando.isoformat(),
+                                "mudanca_24h_pct": round(mudanca, 4)})
+    return descobertas
+
+
 def coletar_tese(evolucao: Path, historico: Path,
                  inicio: datetime = INICIO_AMOSTRA_P1) -> dict:
     """P1 live evidence for one wallet (main state or one sleeve)."""
@@ -135,6 +169,10 @@ def coletar_tese(evolucao: Path, historico: Path,
     lacunas = [(b[0] - a[0]).total_seconds() / 3600
                for a, b in zip(pontos, pontos[1:])]
     tem_short = any(l["acao"] in ("short", "funding") for l in linhas)
+    pausas = [l["_quando"] for l in linhas
+              if l["motivo"].startswith("buy paused by the risk governor")]
+    descobertas = _perdas_sem_pausa(pontos, pausas)
+    pior = _pior_dia(pontos)
     return {
         "inicio_amostra": inicio.isoformat(),
         "ultimo_ciclo": pontos[-1][0].isoformat() if pontos else None,
@@ -144,10 +182,18 @@ def coletar_tese(evolucao: Path, historico: Path,
         "trades_fechados": sum(1 for l in linhas if l["acao"] == "venda"),
         "retorno_pct": retorno,
         "drawdown_max_pct": drawdown,
-        "pior_dia_pct": _pior_dia(pontos),
-        "governador_atuou": any(
-            l["motivo"].startswith("buy paused by the risk governor")
-            for l in linhas),
+        "pior_dia_pct": pior,
+        # P1.3 sense: every >10% recorded loss was answered by a pause
+        # belonging to it. With no such loss this reports whether the
+        # governor ever paused (the gate does not need it then).
+        "governador_atuou": ((not descobertas)
+                             if (pior is not None and pior < -10.0)
+                             else bool(pausas)),
+        "pausas_governador": len(pausas),
+        "perdas_acima_10_sem_pausa": descobertas,
+        "primeiro_ciclo": pontos[0][0].isoformat() if pontos else None,
+        "dias_desde_primeiro_ciclo": (
+            (pontos[-1][0] - pontos[0][0]).days if pontos else 0),
         "marca_pnl_short": MARCA_PNL_SHORT_PROVISORIO if tem_short else None,
     }
 
@@ -184,5 +230,56 @@ def coletar_evidencia_p1(state_dir: Path = Path("state"),
         },
     }
     return {"teses": teses, "reguas": reguas,
+            "diagnostico_fora_do_portao": PERIODO_DIAGNOSTICO_REGISTRADO,
+            "comparacao_candidato": _comparacao_candidato(state_dir),
             "avaliacao_controle": avaliar_p1(evidencias, p0_aprovado=True)
             .como_dicionario()}
+
+
+CANDIDATO = "controle_saida_regime_candidato"
+
+
+def _comparacao_candidato(state_dir: Path):
+    """Registered live comparison (PORTAO.md, 2026-12-15), mechanically.
+
+    Clock from the candidate sleeve's OWN first live cycle; judged only
+    after >= 30 live days AND >= 30 closed trades — before that floor
+    no success or failure is declared, whatever the interim numbers.
+    Candidate, both rulers and the current thesis are measured over the
+    identical window (the candidate's). Meeting all three only makes it
+    eligible to be considered under the swap rule; it adopts nothing.
+    """
+    pasta = state_dir / "sleeves" / CANDIDATO
+    pontos = _ler_evolucao(pasta / "evolucao.csv")
+    if not pontos:
+        return None
+    inicio = pontos[0][0]
+    candidato = coletar_tese(pasta / "evolucao.csv",
+                             pasta / "historico.csv", inicio)
+    outros = {
+        "controle": coletar_tese(state_dir / "evolucao.csv",
+                                 state_dir / "historico.csv", inicio),
+        **{nome: coletar_tese(state_dir / "sleeves" / nome / "evolucao.csv",
+                              state_dir / "sleeves" / nome / "historico.csv",
+                              inicio) for nome in REGUAS}}
+    dias = candidato["dias_desde_primeiro_ciclo"]
+    piso = dias >= 30 and candidato["trades_fechados"] >= 30
+    retornos = {nome: t["retorno_pct"] for nome, t in outros.items()}
+    veredito = None
+    if piso:
+        veredito = bool(candidato["retorno_pct"] is not None and all(
+            r is not None and candidato["retorno_pct"] > r
+            for r in retornos.values()))
+    return {
+        "primeiro_ciclo": candidato["primeiro_ciclo"],
+        "dias_ao_vivo": dias,
+        "trades_fechados": candidato["trades_fechados"],
+        "piso_atingido": piso,
+        "retorno_candidato_pct": candidato["retorno_pct"],
+        "retornos_mesma_janela_pct": retornos,
+        "sucesso_registrado": veredito,
+        "nota": ("before >=30 days and >=30 closed trades no success or "
+                 "failure is declared" if not piso else
+                 "all three beaten = eligible to be considered under the "
+                 "swap rule, never adopted by this collector"),
+    }
