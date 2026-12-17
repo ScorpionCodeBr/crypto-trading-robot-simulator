@@ -14,3 +14,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-17T16:23:34.288303+00:00,uniswap,compra,4.053,0.0,"RSI entry: RSI 29.8 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance
 2026-12-17T16:23:34.288303+00:00,ethereum,compra,1468.99,0.0,"RSI entry: RSI 30.0 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance
 2026-12-17T17:24:53.910832+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-17T18:26:11.538750+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
