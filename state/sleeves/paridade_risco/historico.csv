@@ -20,3 +20,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-17T16:23:34.288303+00:00,sui,compra,0.5666,0.0,risk parity: inverse-volatility weight 5.5% of the invested 75%,0.62,412.3,binance
 2026-12-17T16:23:34.288303+00:00,tron,compra,0.2809,0.0,risk parity: inverse-volatility weight 9.9% of the invested 75%,1.11,742.67,binance
 2026-12-17T16:23:34.288303+00:00,uniswap,compra,4.053,0.0,risk parity: inverse-volatility weight 4.2% of the invested 75%,0.47,316.66,binance
+2026-12-17T17:24:53.910832+00:00,,parado,0.0,0.0,weekly thesis: waiting for the rebalance cycle,0.0,0.0,sem_serie

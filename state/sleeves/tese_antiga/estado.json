@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 12398.73,
+  "caixa_usd": 12398.76,
   "posicoes": {
     "solana": {
       "qtd": -13.82699,
@@ -17,9 +17,9 @@
       "tipo": "short"
     }
   },
-  "ciclos": 106,
+  "ciclos": 107,
   "trades": 3,
-  "funding_acumulado_usd": 1.1029,
+  "funding_acumulado_usd": 1.1291,
   "cooldowns": {},
-  "atualizado_em": "2026-12-17T16:23:44.604222+00:00"
+  "atualizado_em": "2026-12-17T17:25:01.281169+00:00"
 }
