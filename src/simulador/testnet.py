@@ -569,3 +569,148 @@ def build_unsigned_quantity_payload(intent, context, endpoint_url,
     payload["effectiveNotionalUsd"] = conv.effective_notional_usd
     payload["remainderUsd"] = conv.remainder_usd
     return payload
+
+
+# --- exchangeInfo lot filters (rehearsal only) ---------------------------
+#
+# The converter above takes price and lot filters from the caller. At
+# P2 those filters come from the testnet's own exchangeInfo response,
+# whose per-symbol entry carries a "filters" list (LOT_SIZE with
+# minQty/maxQty/stepSize; MIN_NOTIONAL with minNotional on spot or
+# notional on futures; newer spot entries use NOTIONAL/minNotional).
+# This extractor is the pure, offline half of reading that response:
+# the caller supplies the already-fetched entry, nothing is fetched,
+# cached or assumed here, and anything missing, duplicated or
+# contradictory is refused (fail closed) instead of guessed — a
+# guessed step size would rehearse an order the exchange rejects, or
+# worse, one larger than the guard approved.
+
+@dataclass(frozen=True)
+class LotFilters:
+    """Lot filters extracted from one exchangeInfo symbol entry.
+
+    All fields are decimal strings exactly as validated: ``step_size``
+    (> 0), ``min_qty`` / ``max_qty`` (max_qty None when the entry
+    carries none) and ``min_notional_usd``.
+    """
+
+    symbol: str
+    step_size: str
+    min_qty: str
+    max_qty: str | None
+    min_notional_usd: str
+
+
+def extract_lot_filters(symbol_entry) -> LotFilters:
+    """Extract lot filters from a caller-supplied exchangeInfo entry.
+
+    Refuses (ValueError with a stable code): a non-dict entry, an
+    invalid symbol, a status other than TRADING, a missing/duplicated
+    LOT_SIZE filter, a missing min-notional filter, MIN_NOTIONAL and
+    NOTIONAL disagreeing, and any non-decimal or incoherent value
+    (step <= 0, negative mins, max_qty below min_qty).
+    """
+    if not isinstance(symbol_entry, dict):
+        raise ValueError("exchange_info_not_a_dict: symbol entry must be a dict")
+    symbol = symbol_entry.get("symbol")
+    if not isinstance(symbol, str) or not _SYMBOL_RE.match(symbol):
+        raise ValueError("exchange_info_symbol_invalid: entry symbol must "
+                         "look like BTCUSDT")
+    if symbol_entry.get("status") != "TRADING":
+        raise ValueError("exchange_info_not_trading: only a TRADING symbol "
+                         "may be rehearsed")
+    filters = symbol_entry.get("filters")
+    if not isinstance(filters, list) or not all(
+            isinstance(f, dict) for f in filters):
+        raise ValueError("exchange_info_filters_invalid: filters must be "
+                         "a list of dicts")
+    by_type = {}
+    for entry in filters:
+        ftype = entry.get("filterType")
+        if not isinstance(ftype, str) or not ftype:
+            raise ValueError("exchange_info_filter_type_invalid: every "
+                             "filter needs a filterType")
+        if ftype in by_type:
+            raise ValueError(f"exchange_info_filter_duplicated: {ftype} "
+                             "appears twice; refusing to guess which wins")
+        by_type[ftype] = entry
+
+    lot = by_type.get("LOT_SIZE")
+    if lot is None:
+        raise ValueError("exchange_info_lot_size_missing: no LOT_SIZE "
+                         "filter; step size is never assumed")
+    step = _as_decimal("step_size", lot.get("stepSize"))
+    min_q = _as_decimal("min_qty", lot.get("minQty"))
+    max_q = (_as_decimal("max_qty", lot["maxQty"])
+             if lot.get("maxQty") is not None else None)
+    if step <= 0:
+        raise ValueError("step_size_invalid: must be positive")
+    if min_q < 0:
+        raise ValueError("min_qty_invalid: must be >= 0")
+    if max_q is not None and (max_q <= 0 or max_q < min_q):
+        raise ValueError("max_qty_invalid: must be positive and >= min_qty")
+
+    min_notional = None
+    for ftype, keys in (("MIN_NOTIONAL", ("minNotional", "notional")),
+                        ("NOTIONAL", ("minNotional",))):
+        entry = by_type.get(ftype)
+        if entry is None:
+            continue
+        raw = next((entry[k] for k in keys if entry.get(k) is not None),
+                   None)
+        value = _as_decimal("min_notional_usd", raw)
+        if min_notional is not None and value != min_notional:
+            raise ValueError("exchange_info_min_notional_disagrees: "
+                             "MIN_NOTIONAL and NOTIONAL differ; "
+                             "refusing to guess which wins")
+        min_notional = value
+    if min_notional is None:
+        raise ValueError("exchange_info_min_notional_missing: no "
+                         "MIN_NOTIONAL/NOTIONAL filter; the minimum "
+                         "is never assumed")
+    if min_notional < 0:
+        raise ValueError("min_notional_usd_invalid: must be >= 0")
+
+    return LotFilters(
+        symbol=symbol,
+        step_size=format(step.normalize(), "f"),
+        min_qty=format(min_q.normalize(), "f"),
+        max_qty=(format(max_q.normalize(), "f")
+                 if max_q is not None else None),
+        min_notional_usd=format(min_notional.normalize(), "f"),
+    )
+
+
+def build_unsigned_quantity_payload_from_exchange_info(
+        intent, context, endpoint_url, price_usd, symbol_entry):
+    """Quantity payload sized by a caller-supplied exchangeInfo entry.
+
+    Advance-front slice (gate P2 preparation, 2026-12-16): joins the
+    guard, the floored converter and ``extract_lot_filters`` so the
+    rehearsal size comes from the same filter shape the testnet will
+    publish at P2 — supplied by the caller, never fetched or invented
+    here. The entry's symbol must match the intent's (filters for the
+    wrong symbol are refused, not applied), and a floored quantity
+    above the entry's maxQty is refused rather than silently shrunk.
+    Still unsigned, no timestamp, no credential, no network call, no
+    order placed.
+    """
+    payload = build_unsigned_order_payload(intent, context, endpoint_url)
+    filters = extract_lot_filters(symbol_entry)
+    if filters.symbol != payload["symbol"]:
+        raise ValueError(
+            "exchange_info_symbol_mismatch: filters are for "
+            f"{filters.symbol}, intent is {payload['symbol']}")
+    conv = convert_notional_to_quantity(
+        payload["notionalUsd"], price_usd, filters.step_size,
+        min_qty=filters.min_qty,
+        min_notional_usd=filters.min_notional_usd)
+    if filters.max_qty is not None and \
+            Decimal(conv.quantity) > Decimal(filters.max_qty):
+        raise ValueError(
+            "quantity_above_max_qty: floored quantity exceeds the "
+            "entry's maxQty (refused, never silently shrunk)")
+    payload["quantity"] = conv.quantity
+    payload["effectiveNotionalUsd"] = conv.effective_notional_usd
+    payload["remainderUsd"] = conv.remainder_usd
+    return payload

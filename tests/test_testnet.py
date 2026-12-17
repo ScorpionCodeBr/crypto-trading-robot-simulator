@@ -16,7 +16,9 @@ from simulador.testnet import (
     OrderIntent,
     build_unsigned_order_payload,
     build_unsigned_quantity_payload,
+    build_unsigned_quantity_payload_from_exchange_info,
     client_order_id,
+    extract_lot_filters,
     validate_endpoint,
     validate_order_intent,
 )
@@ -440,3 +442,102 @@ def test_quantity_payload_refuses_guard_or_conversion_failure():
         build_unsigned_quantity_payload(
             short, ctx, "https://testnet.binancefuture.com",
             "1378.47", "0.001")
+
+
+# --- exchangeInfo lot filters (hand-written entries, no network) --------
+
+def spot_entry(**over):
+    entry = {
+        "symbol": "BTCUSDT",
+        "status": "TRADING",
+        "filters": [
+            {"filterType": "PRICE_FILTER", "minPrice": "0.01000000",
+             "maxPrice": "1000000.00000000", "tickSize": "0.01000000"},
+            {"filterType": "LOT_SIZE", "minQty": "0.00001000",
+             "maxQty": "9000.00000000", "stepSize": "0.00001000"},
+            {"filterType": "NOTIONAL", "minNotional": "5.00000000",
+             "maxNotional": "9000000.00000000"},
+        ],
+    }
+    entry.update(over)
+    return entry
+
+
+def test_extract_lot_filters_spot_and_futures_shapes():
+    # Spot shape (NOTIONAL/minNotional), values normalized by hand.
+    f = extract_lot_filters(spot_entry())
+    assert (f.symbol, f.step_size, f.min_qty, f.max_qty,
+            f.min_notional_usd) == ("BTCUSDT", "0.00001", "0.00001",
+                                    "9000", "5")
+    # Futures shape (MIN_NOTIONAL/notional), no maxQty carried.
+    fut = spot_entry(filters=[
+        {"filterType": "LOT_SIZE", "minQty": "0.001",
+         "stepSize": "0.001"},
+        {"filterType": "MIN_NOTIONAL", "notional": "5"},
+    ])
+    f = extract_lot_filters(fut)
+    assert (f.step_size, f.min_qty, f.max_qty,
+            f.min_notional_usd) == ("0.001", "0.001", None, "5")
+
+
+def test_extract_lot_filters_refuses_missing_or_contradictory():
+    with pytest.raises(ValueError, match="exchange_info_not_trading"):
+        extract_lot_filters(spot_entry(status="HALT"))
+    with pytest.raises(ValueError, match="exchange_info_lot_size_missing"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+    with pytest.raises(ValueError,
+                       match="exchange_info_min_notional_missing"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"}]))
+    with pytest.raises(ValueError, match="exchange_info_filter_duplicated"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "LOT_SIZE", "minQty": "0.001",
+             "stepSize": "0.001"},
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+    with pytest.raises(ValueError,
+                       match="exchange_info_min_notional_disagrees"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0.00001",
+             "stepSize": "0.00001"},
+            {"filterType": "MIN_NOTIONAL", "minNotional": "10"},
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+    with pytest.raises(ValueError, match="step_size_invalid"):
+        extract_lot_filters(spot_entry(filters=[
+            {"filterType": "LOT_SIZE", "minQty": "0", "stepSize": "0"},
+            {"filterType": "NOTIONAL", "minNotional": "5"}]))
+
+
+def test_quantity_payload_from_exchange_info_joins_all_three():
+    ctx = GuardContext(cash_usd=CASH)
+    # Same hand literal as the converter test, now via entry filters:
+    # US$ 400 at 30000, step 0.00001 -> 0.01333, effective 399.9.
+    payload = build_unsigned_quantity_payload_from_exchange_info(
+        buy(), ctx, "https://testnet.binance.vision", "30000",
+        spot_entry())
+    assert payload["quantity"] == "0.01333"
+    assert payload["effectiveNotionalUsd"] == "399.9"
+    assert payload["remainderUsd"] == "0.1"
+    assert payload["unsigned"] is True
+    # Filters for another symbol are refused, never applied.
+    with pytest.raises(ValueError, match="exchange_info_symbol_mismatch"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            spot_entry(symbol="ETHUSDT"))
+    # Floored quantity above maxQty is refused, not silently shrunk.
+    tiny_max = spot_entry(filters=[
+        {"filterType": "LOT_SIZE", "minQty": "0.00001",
+         "maxQty": "0.001", "stepSize": "0.00001"},
+        {"filterType": "NOTIONAL", "minNotional": "5"}])
+    with pytest.raises(ValueError, match="quantity_above_max_qty"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            tiny_max)
+    # Guard refusal still wins before any filter is read.
+    with pytest.raises(ValueError, match="per_coin_cap_exceeded"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(401.0), ctx, "https://testnet.binance.vision",
+            "30000", spot_entry())
