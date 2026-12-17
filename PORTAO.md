@@ -1050,3 +1050,25 @@ and gate rules untouched; new shorts remain suspended while
 funding is unverified (P0.3: 10 consecutive covered cycles with
 the OKX proxy applied at the 2026-12-17 06:11 UTC cycle, 0 whole
 days, not eligible).
+
+## P2 testnet preparation: orderTypes MARKET allowance (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: the rehearsal payload is a MARKET
+order, but nothing checked the entry's own `orderTypes` — an entry
+allowing only LIMIT-style orders would rehearse a payload the
+exchange rejects. Now `validate_market_order_allowed` in
+`src/simulador/testnet.py` reads `orderTypes` fail-closed (missing,
+non-list, empty, non-string or duplicated entries refused; allowed
+types never assumed) and `build_unsigned_quantity_payload_from_exchange_info`
+(and the whole-document path through it) refuses an entry whose
+orderTypes lacks MARKET. Verified by hand literals (fixture
+LIMIT/LIMIT_MAKER/MARKET accepted; LIMIT-only, missing, malformed
+and duplicated orderTypes refused; no payload shaped in either
+path); 296 tests green. Preparation only, not P2 progress: P2 still
+comes only after P1, still requires at least 14 testnet days and
+the owner's later real-person account/key step. No mainnet, no real
+money, thesis and gate rules untouched; new shorts remain suspended
+while funding is unverified (P0.3: 10 consecutive covered cycles
+with the OKX proxy applied at the 2026-12-17 06:11 UTC cycle, 0
+whole days, not eligible).

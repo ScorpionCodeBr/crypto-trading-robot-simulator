@@ -23,6 +23,7 @@ from simulador.testnet import (
     extract_market_lot_filters,
     extract_price_filter,
     select_symbol_entry,
+    validate_market_order_allowed,
     validate_price_against_filter,
     validate_endpoint,
     validate_order_intent,
@@ -455,6 +456,7 @@ def spot_entry(**over):
     entry = {
         "symbol": "BTCUSDT",
         "status": "TRADING",
+        "orderTypes": ["LIMIT", "LIMIT_MAKER", "MARKET"],
         "filters": [
             {"filterType": "PRICE_FILTER", "minPrice": "0.01000000",
              "maxPrice": "1000000.00000000", "tickSize": "0.01000000"},
@@ -776,3 +778,49 @@ def test_quantity_payload_sized_by_market_lot_size_not_lot_size():
         build_unsigned_quantity_payload_from_exchange_info(
             buy(), ctx, "https://testnet.binance.vision", "30000",
             no_market)
+
+
+# --- exchangeInfo orderTypes / MARKET allowance (hand-written) ---------
+
+def test_validate_market_order_allowed_literals_and_refusals():
+    # Spot fixture by hand: LIMIT, LIMIT_MAKER, MARKET allowed.
+    assert validate_market_order_allowed(spot_entry()) == (
+        "LIMIT", "LIMIT_MAKER", "MARKET")
+    # LIMIT-only entry: the MARKET payload would be rejected.
+    with pytest.raises(
+            ValueError, match="exchange_info_market_order_not_allowed"):
+        validate_market_order_allowed(
+            spot_entry(orderTypes=["LIMIT", "LIMIT_MAKER"]))
+    # Missing orderTypes: allowed types are never assumed.
+    entry = spot_entry()
+    del entry["orderTypes"]
+    with pytest.raises(
+            ValueError, match="exchange_info_order_types_invalid"):
+        validate_market_order_allowed(entry)
+    # Malformed: not a list, empty, non-string member.
+    for bad in ("MARKET", [], ["MARKET", 1], [""]):
+        with pytest.raises(
+                ValueError, match="exchange_info_order_types_invalid"):
+            validate_market_order_allowed(spot_entry(orderTypes=bad))
+    # Duplicated type: refuse rather than guess.
+    with pytest.raises(
+            ValueError, match="exchange_info_order_types_duplicated"):
+        validate_market_order_allowed(
+            spot_entry(orderTypes=["LIMIT", "MARKET", "MARKET"]))
+
+
+def test_quantity_payload_refuses_entry_without_market_orders():
+    ctx = GuardContext(cash_usd=CASH)
+    # Same hand literal as before (US$ 400 at 30000 -> 0.01333), but
+    # the entry allows only LIMIT orders: no payload is shaped.
+    with pytest.raises(
+            ValueError, match="exchange_info_market_order_not_allowed"):
+        build_unsigned_quantity_payload_from_exchange_info(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            spot_entry(orderTypes=["LIMIT"]))
+    # Whole-document path enforces it too.
+    with pytest.raises(
+            ValueError, match="exchange_info_market_order_not_allowed"):
+        build_unsigned_quantity_payload_from_exchange_info_document(
+            buy(), ctx, "https://testnet.binance.vision", "30000",
+            exchange_info_doc(spot_entry(orderTypes=["LIMIT"])))

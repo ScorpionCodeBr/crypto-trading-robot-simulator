@@ -846,6 +846,37 @@ def validate_price_against_filter(price_usd, price_filter) -> str:
     return format(price.normalize(), "f")
 
 
+def validate_market_order_allowed(symbol_entry) -> tuple:
+    """Check the entry allows MARKET orders; return its orderTypes.
+
+    Advance-front slice (gate P2 preparation, 2026-12-17): the
+    rehearsal payload is a MARKET order, but until now nothing
+    checked the entry's own ``orderTypes`` — an entry allowing only
+    LIMIT-style orders would rehearse a payload the exchange
+    rejects. Refuses (ValueError with a stable code): the shared
+    entry-shell failures, a missing/non-list/empty ``orderTypes``,
+    non-string or duplicated entries, and ``MARKET`` absent (the
+    allowed types are never assumed).
+    """
+    _symbol, _by_type = _filters_by_type(symbol_entry)
+    order_types = symbol_entry.get("orderTypes")
+    if not isinstance(order_types, list) or not order_types or not all(
+            isinstance(t, str) and t for t in order_types):
+        raise ValueError("exchange_info_order_types_invalid: orderTypes "
+                         "must be a non-empty list of strings; the "
+                         "allowed order types are never assumed")
+    if len(set(order_types)) != len(order_types):
+        raise ValueError("exchange_info_order_types_duplicated: "
+                         "orderTypes repeats a type; refusing to "
+                         "guess which list wins")
+    if "MARKET" not in order_types:
+        raise ValueError("exchange_info_market_order_not_allowed: "
+                         "entry does not allow MARKET orders "
+                         f"(orderTypes={order_types}); the rehearsal "
+                         "payload is a MARKET order")
+    return tuple(order_types)
+
+
 def build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, symbol_entry):
     """Quantity payload sized by a caller-supplied exchangeInfo entry.
@@ -863,7 +894,9 @@ def build_unsigned_quantity_payload_from_exchange_info(
     A floored quantity above the market maxQty is refused rather
     than silently shrunk, and an effective (floored) notional above
     the entry's maxNotional ceiling, when it carries one, is refused
-    the same way (2026-12-17). Still unsigned, no timestamp, no
+    the same way (2026-12-17). The entry must also allow MARKET
+    orders in its ``orderTypes`` (2026-12-17: the payload is a
+    MARKET order; a LIMIT-only entry is refused). Still unsigned, no timestamp, no
     credential, no network call, no order placed.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
@@ -872,6 +905,7 @@ def build_unsigned_quantity_payload_from_exchange_info(
         raise ValueError(
             "exchange_info_symbol_mismatch: filters are for "
             f"{filters.symbol}, intent is {payload['symbol']}")
+    validate_market_order_allowed(symbol_entry)
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
     market = extract_market_lot_filters(symbol_entry)
