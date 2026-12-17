@@ -1123,3 +1123,63 @@ def build_unsigned_quantity_payload_from_exchange_info_document(
     return build_unsigned_quantity_payload_from_exchange_info(
         intent, context, endpoint_url, price_usd, entry)
 
+
+# --- Request timing (clock skew / validity window, rehearsal only) ------
+#
+# A signed request at P2 will be judged against the exchange clock by
+# the exchange's documented asymmetric rule: the timestamp must be
+# less than serverTime + 1000 ms AND no more than recvWindow behind
+# serverTime (recvWindow defaults to 5000 ms, exchange maximum
+# 60000 ms, documented recommendation 5000 or less). A fast local
+# clock therefore fails after ~1 s no matter how wide the window is,
+# and widening the window only widens the replay period of a captured
+# request. This guard is stricter than the exchange on purpose: it
+# refuses any recvWindow above the recommended 5000 ms instead of
+# letting a drifting clock be masked. Pure and offline: both clocks
+# are caller-supplied integers (at P2, server time fetched from the
+# testnet's public time endpoint); nothing is fetched, signed or sent.
+
+MAX_RECV_WINDOW_MS = 5000
+FUTURE_TOLERANCE_MS = 1000
+
+
+def validate_request_timing(timestamp_ms, server_time_ms,
+                            recv_window_ms=5000) -> ValidationResult:
+    """Would a request stamped ``timestamp_ms`` pass the clock check?
+
+    Advance-front slice (gate P2 preparation, 2026-12-17). Fail
+    closed: non-integer (bool/float/string), non-positive clocks and
+    a recvWindow outside 1..5000 ms are refused with stable codes,
+    never coerced. Boundaries follow the documented rule exactly:
+    exactly recvWindow behind is accepted, 1 ms older is not;
+    999 ms ahead is accepted, 1000 ms ahead is not.
+    """
+    reasons = []
+    for name, value in (("timestamp_ms", timestamp_ms),
+                        ("server_time_ms", server_time_ms),
+                        ("recv_window_ms", recv_window_ms)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            reasons.append(f"timing_{name}_invalid: must be an integer "
+                           "number of milliseconds, never coerced")
+    if reasons:
+        return _reject(reasons)
+    if timestamp_ms <= 0 or server_time_ms <= 0:
+        reasons.append("timing_clock_invalid: both clocks must be "
+                       "positive epoch milliseconds")
+    if not 1 <= recv_window_ms <= MAX_RECV_WINDOW_MS:
+        reasons.append("timing_recv_window_invalid: recvWindow must be "
+                       "1..5000 ms (the documented recommendation; a "
+                       "wider window masks clock drift and widens the "
+                       "replay period, so the guard refuses it)")
+    if reasons:
+        return _reject(reasons)
+    if timestamp_ms >= server_time_ms + FUTURE_TOLERANCE_MS:
+        reasons.append("timing_timestamp_ahead: timestamp is 1000 ms "
+                       "or more ahead of server time; fix the local "
+                       "clock, no recvWindow widens this side")
+    if server_time_ms - timestamp_ms > recv_window_ms:
+        reasons.append("timing_timestamp_stale: timestamp is more "
+                       "than recvWindow behind server time")
+    if reasons:
+        return _reject(reasons)
+    return ValidationResult(ok=True)

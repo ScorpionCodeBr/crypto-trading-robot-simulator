@@ -1096,3 +1096,26 @@ mainnet, no real money, thesis and gate rules untouched; new shorts
 remain suspended while funding is unverified (P0.3: 12 consecutive
 covered cycles with the OKX proxy applied at the 2026-12-17 08:13
 UTC cycle, 0 whole days, not eligible).
+
+## P2 testnet preparation: request timing / clock-skew guard (2026-12-17)
+
+Advance-front slice (owner-approved 2026-12-16), sub-milestone (b)
+prepare the testnet environment: `validate_request_timing` in
+`src/simulador/testnet.py` rehearses the exchange's documented
+asymmetric clock rule for a future signed request — timestamp less
+than serverTime + 1000 ms and no more than recvWindow behind it
+(default 5000 ms, exchange maximum 60000 ms, documented
+recommendation 5000 or less). The guard is stricter than the
+exchange on purpose: any recvWindow above 5000 ms is refused, so a
+drifting local clock is fixed rather than masked by widening the
+replay window, and non-integer clocks are never coerced. Both clocks
+are caller-supplied; nothing is fetched, signed or sent. Verified by
+hand literals at a fixed server clock (exactly 5000 ms behind
+accepted, 5001 stale; 999 ms ahead accepted, 1000 refused; windows
+5001/60000/0 refused); 304 tests green. Preparation only, not P2
+progress: P2 still comes only after P1, still requires at least 14
+testnet days and the owner's later real-person account/key step. No
+mainnet, no real money, thesis and gate rules untouched; new shorts
+remain suspended while funding is unverified (P0.3: 15 consecutive
+covered cycles with the OKX proxy applied at the 2026-12-17 11:17
+UTC cycle, 0 whole days, not eligible).

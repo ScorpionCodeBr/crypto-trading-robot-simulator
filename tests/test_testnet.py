@@ -30,6 +30,7 @@ from simulador.testnet import (
     validate_spot_trading_allowed,
     validate_endpoint,
     validate_order_intent,
+    validate_request_timing,
 )
 
 CASH = 10_000.0
@@ -986,3 +987,40 @@ def test_quantity_payload_refuses_margin_only_entry():
         build_unsigned_quantity_payload_from_exchange_info_document(
             buy(), ctx, "https://testnet.binance.vision", "30000",
             exchange_info_doc(spot_entry(permissions=["MARGIN"])))
+
+
+# --- Request timing: clock skew / validity window (hand literals) ------
+# Documented exchange rule: timestamp < serverTime + 1000 ms AND
+# serverTime - timestamp <= recvWindow (default 5000, recommended
+# 5000 or less). Server clock fixed at 10,000,000 ms for every literal.
+
+def test_request_timing_boundaries():
+    server = 10_000_000
+    assert validate_request_timing(server, server).ok
+    # Exactly 5000 ms behind: accepted. 1 ms older: stale.
+    assert validate_request_timing(9_995_000, server).ok
+    r = validate_request_timing(9_994_999, server)
+    assert not r.ok and r.codes == ("timing_timestamp_stale",)
+    # 999 ms ahead: accepted. 1000 ms ahead: refused, any window.
+    assert validate_request_timing(10_000_999, server).ok
+    r = validate_request_timing(10_001_000, server)
+    assert not r.ok and r.codes == ("timing_timestamp_ahead",)
+    # A narrower window is honoured exactly: 1000 behind ok, 1001 not.
+    assert validate_request_timing(9_999_000, server, 1000).ok
+    assert not validate_request_timing(9_998_999, server, 1000).ok
+
+
+def test_request_timing_refuses_masking_and_coercion():
+    server = 10_000_000
+    # Exchange allows up to 60000; the guard refuses above 5000 so a
+    # drifting clock cannot be masked by widening the replay window.
+    for window in (5001, 60000, 0, -1):
+        r = validate_request_timing(server, server, window)
+        assert not r.ok and "timing_recv_window_invalid" in r.codes
+    # No coercion: bool, float and string clocks are not evidence.
+    for bad in (True, 10_000_000.0, "10000000", None):
+        assert not validate_request_timing(bad, server).ok
+        assert not validate_request_timing(server, bad).ok
+    for bad in (0, -5):
+        r = validate_request_timing(bad, server)
+        assert not r.ok and "timing_clock_invalid" in r.codes
