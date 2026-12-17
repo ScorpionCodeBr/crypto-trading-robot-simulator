@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-17T12:18:51.872728+00:00
+Updated at: 2026-12-17T13:20:02.732760+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,21 +9,21 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles recorded: 302
-- Decisions: 4366 (buys: 3, sells: 3, shorts: 5, idle: 3234)
-- Initial capital: US$ 10,000.00 | Total value: US$ 10,074.23
-- Return: 0.74% | Gain/loss: US$ 74.23
+- Cycles recorded: 303
+- Decisions: 4388 (buys: 3, sells: 3, shorts: 5, idle: 3254)
+- Initial capital: US$ 10,000.00 | Total value: US$ 10,077.28
+- Return: 0.77% | Gain/loss: US$ 77.28
 - ⚠️ Short P&L in this result is provisional — funding term only partly measured (gate P0.3, PORTAO.md): funding was unmeasured before 2026-12-16 (the Binance futures endpoint is region-blocked from the cloud runner); since then an OKX proxy rate is measured and applied, but it is not yet verified (needs >= 7 consecutive covered days), and new shorts are suspended until verification.
 - Accumulated fees (fictitious): US$ 38.23
-- Cash in USDC: US$ 10,849.07
+- Cash in USDC: US$ 10,849.09
 
 ## Wins
 
 - 3 buy(s) opened under the thesis rules in force at the time; the score and reason of each are in the history.
 - 5 short(s) opened only on a weak score with negative 7-day momentum, no leverage.
 - 2 sell(s) by take-profit — the target gain was reached. See the reasons in the history.
-- Return so far: 0.74%.
-- USDC reserve preserved: US$ 10,849.07 in cash (minimum 20% of capital).
+- Return so far: 0.77%.
+- USDC reserve preserved: US$ 10,849.09 in cash (minimum 20% of capital).
 
 ## Mistakes
 
