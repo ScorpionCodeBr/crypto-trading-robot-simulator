@@ -48,6 +48,17 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    retorno, drawdown, Sharpe, Sortino, win rate e CAGR.
 8. **Relatório HTML** — gera `results/relatorio.html`, sem dependências
    externas.
+9. **Vinte modelos em paralelo** — as teses de score, as réguas
+   buy-and-hold/DCA e, desde 2026-12-17, nove teses de torneio
+   estruturalmente diferentes (rompimento, cruzamento de médias,
+   reversão RSI, momentum relativo, volatilidade-alvo, paridade de
+   risco, caixa inteligente, tranches na queda, saída trailing), cada
+   uma com carteira fictícia própria de US$ 10.000 e piso de julgamento
+   pré-registrado (`THESES.pt-BR.md`). Um coletor roda as duas réguas de
+   novo desde o nascimento de cada manga antes de qualquer veredito, e
+   não há veredito antes do piso. Breakers de dados e limites de risco
+   rodam em sombra todo ciclo: registram o que teriam feito, bloqueiam
+   nada.
 
 **Números honestos:** no re-run de 2026-12-15 com o motor unificado
 sobre dados gravados (portão P0.1 em `PORTAO.md`), a controle-v2 fez
@@ -112,6 +123,13 @@ PYTHONPATH=src python3 -m simulador.main dex --busca SOL
 PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
 PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
 
+# Ler o registro vivo (só leitura, sem rede): painel único com todos
+# os modelos, taxas e relógios do portão; julgamento do torneio com
+# réguas da mesma janela; reconciliação histórico x estado
+PYTHONPATH=src python3 -m simulador.painel
+PYTHONPATH=src python3 -m simulador.julgamento_torneio
+PYTHONPATH=src python3 -m simulador.reconciliacao_estado
+
 # Com preços reais da CoinGecko (sem chave)
 PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
 ```
@@ -145,6 +163,10 @@ tests/           # pytest, com dados mockados (sem internet)
 - `STRATEGY.md` — estratégia, pesos do score e limites
 - `SECURITY.md` — o que o projeto nunca faz e regras de segurança
 - `CONTRIBUTING.md` — como contribuir
+- `THESES.pt-BR.md` — cada tese viva, régua e critério pré-registrado
+- `REGUAS.md` — denominadores fechados por trás de cada porcentagem
+- `RUNBOOK_TESTNET.pt-BR.md` — preparação de testnet travada por portão
+  (não começou; sem chave, sem transporte de rede)
 
 ## Como contribuir
 

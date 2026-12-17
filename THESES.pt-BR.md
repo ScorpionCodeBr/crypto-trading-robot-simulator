@@ -136,11 +136,19 @@ e relógio próprios.
 Limites honestos do próprio julgamento, registrados agora:
 
 - As carteiras vivas das réguas nasceram antes, então os retornos de
-  manchete delas **não** são a comparação. As réguas da mesma janela
-  precisam ser calculadas desde o nascimento da manga (o motor de
-  backtest roda o mesmo código do ciclo); até um coletor fazer isso,
-  nenhuma tese nova pode ser declarada vencedora só pela manchete das
-  carteiras.
+  manchete delas **não** são a comparação. O coletor que faz a
+  comparação real existe desde a integração de 2026-12-17
+  (`python -m simulador.julgamento_torneio`,
+  `src/simulador/julgamento_torneio.py`): os históricos das réguas
+  registram o preço de execução de cada moeda em cada ciclo, então as
+  duas réguas são rodadas de novo pelo mesmo código do ciclo vivo sobre
+  essa fita de preços comprometida, da linha de nascimento de cada
+  manga ao último ciclo dela, líquido de toda taxa e da taxa hipotética
+  de fechamento nas três carteiras. Ele não dá veredito antes do piso e,
+  depois do piso, só elegibilidade a consideração — nunca vencedora,
+  nunca troca de tese, nunca P1. Posições fechadas são reconstruídas das
+  quantidades (apara de rebalanceio não é trade fechado) e nascimento
+  fora da fita recusa a elegibilidade em vez de aproximar a janela.
 - Nas teses de rebalanceio, uma linha `venda` pode ser apara parcial e
   na `caixa_inteligente` uma rajada de cesta, então contagem crua de
   vendas e win rate não são estatística de trade fechado para elas —

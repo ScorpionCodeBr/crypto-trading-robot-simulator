@@ -477,7 +477,11 @@ class OrderManager:
 
         Run on start-up, after any incident, and before releasing the
         kill switch (runbook). Divergences are named, never auto-fixed:
-        which side is wrong is an operator judgement.
+        which side is wrong is an operator judgement. They DO halt new
+        opening orders (integration fix, 2026-12-17: the report alone
+        stopped nothing): the kill switch engages with the divergences
+        as its written reason, so queries, cancels and reduce-only
+        closes keep working and only a deliberate release re-arms.
         """
         divergences = []
         remote_open = {r.get("clientOrderId"): r
@@ -512,6 +516,10 @@ class OrderManager:
                 divergences.append(
                     f"position_diverges: {symbol} local {local} x "
                     f"exchange {remote}")
+        if divergences and not self.kill_switch.is_active():
+            self.kill_switch.engage(
+                "reconciliation divergence, new opening orders halted: "
+                + "; ".join(divergences))
         return ReconciliationReport(ok=not divergences,
                                     divergences=tuple(divergences))
 

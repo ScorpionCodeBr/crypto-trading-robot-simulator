@@ -133,10 +133,19 @@ its own wallet and clock.
 Honest limits of the judging itself, registered now:
 
 - The live ruler wallets were born earlier, so their headline returns
-  are **not** the comparison. Same-window rulers must be computed
-  from the sleeve's birth (the backtest engine runs the same cycle
-  code); until a collector does that, no new thesis can be declared a
-  winner from wallet headlines alone.
+  are **not** the comparison. The collector that does the real one
+  exists since the 2026-12-17 integration
+  (`python -m simulador.julgamento_torneio`,
+  `src/simulador/julgamento_torneio.py`): the ruler histories record
+  every coin's execution price every cycle, so both rulers are re-run
+  through the same live cycle code on that committed price tape, from
+  each sleeve's birth row to its latest cycle, net of every fee and of
+  the hypothetical closing fee on all three wallets. It gives no
+  verdict before the floor, and after the floor only eligibility for
+  consideration -- never a winner, never a swap, never P1. Closed
+  positions are reconstructed from quantities (a rebalance trim is not
+  a closed trade) and a birth instant missing from the tape refuses
+  eligibility instead of approximating the window.
 - For rebalancing theses a `venda` row can be a partial trim and for
   `caixa_inteligente` a basket burst, so raw sell counts and win
   rates are not closed-trade statistics for them — hence event floors.

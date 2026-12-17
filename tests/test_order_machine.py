@@ -243,3 +243,25 @@ def test_unknown_order_survives_restart_and_resolves_by_query(tmp_path):
         record.client_order_id, resend_if_absent=True)
     assert resolved.state == OrderState.FILLED
     assert h.transport.executions == 1
+
+
+def test_reconciliation_divergence_halts_new_opening_orders():
+    # Integration fix 2026-12-17: a named divergence that stops nothing
+    # is a log line, not a control. The kill switch must engage, an
+    # opening order must be refused, and a reduce-only close must
+    # still work (a halt never traps a position).
+    h = Harness()
+    record = h.submit()
+    h.transport.orders["foreign-1"] = {
+        "symbol": "ETHUSDT", "side": "BUY", "clientOrderId": "foreign-1",
+        "origQty": "1", "executedQty": "0", "cummulativeQuoteQty": "0",
+        "status": "NEW"}
+    assert not h.manager.reconcile_with_exchange().ok
+    assert h.manager.kill_switch.is_active()
+    blocked = h.submit(buy(reference="after-divergence"))
+    assert blocked.state == OrderState.REFUSED_BEFORE_SEND
+    closing = h.manager.submit(
+        reduce_only_intent_for(record, "close-after-divergence", 100.0),
+        close_context(), decision_price_usd=100.0, mid_price_usd=100.0,
+        current_total_exposure_usd=400.0)
+    assert closing.state == OrderState.FILLED

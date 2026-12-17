@@ -27,9 +27,13 @@
 - **Testnet (portão P2): não iniciado, por regra** — só abre depois do
   P1. Preparação offline (guarda de segurança, formato de evidência) é
   engenharia, nunca progresso de P2.
-- **11 modelos vivos**, US$ 10.000 fictícios cada, ciclo horário, estado
-  commitado. Um comando só, de leitura, mostra tudo:
-  `PYTHONPATH=src python -m simulador.painel`.
+- **20 modelos vivos** (os 11 originais mais nove teses de torneio
+  nascidas por código a partir de 2026-12-17, `THESES.pt-BR.md`),
+  US$ 10.000 fictícios cada, ciclo horário, estado commitado. Um comando
+  só, de leitura, mostra tudo: `PYTHONPATH=src python -m simulador.painel`;
+  o julgamento do torneio roda as duas réguas de novo desde o nascimento
+  de cada manga (`python -m simulador.julgamento_torneio`) e não dá
+  veredito antes dos pisos pré-registrados.
 
 ## O que está sendo construído (fatias de código, `REGUAS.md`)
 
@@ -40,7 +44,13 @@ diagnóstico de risco e limites em sombra, novas teses candidatas
 pré-registradas, intenções de ordem com risco pré-trade, máquina de
 estados de ordem idempotente, adapter de testnet travado pelo portão com
 transporte mock, tratamento de segredos sem segredo real, kill switch
-ensaiado e aceitação final como usuário. O que mudaria decisões vivas
+ensaiado e aceitação final como usuário. A maior parte dessa lista
+entrou em 2026-12-17, em cinco frentes paralelas mais a integração
+delas; o que resta aberto ou bloqueado está nomeado fatia a fatia no
+`REGUAS.md` (push seguro do ciclo esperando token com escopo workflow,
+ponte estratégia→intenção, números pré-registrados de pré-trade, alerta
+agendado de silêncio, runbook de hospedagem e ensaio mock completo).
+O que mudaria decisões vivas
 entra como sombra/diagnóstico/flag desligada, ou espera decisão datada
 do dono — a amostra do P1 nunca é quebrada em silêncio.
 

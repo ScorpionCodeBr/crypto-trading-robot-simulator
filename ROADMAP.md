@@ -26,11 +26,15 @@
 - **Testnet (gate P2): not started, by rule** — it opens only after P1.
   Offline preparation (safety guard, evidence format) is engineering,
   never P2 progress.
-- **11 live models**, US$ 10,000 fictitious each, hourly cycle, state
-  committed. One read-only command shows everything:
-  `PYTHONPATH=src python -m simulador.painel`.
+- **20 live models** (the original 11 plus nine tournament theses born
+  by code from 2026-12-17, `THESES.md`), US$ 10,000 fictitious each,
+  hourly cycle, state committed. One read-only command shows everything:
+  `PYTHONPATH=src python -m simulador.painel`; the tournament judgement
+  re-runs both rulers from each sleeve's birth
+  (`python -m simulador.julgamento_torneio`) and gives no verdict before
+  the pre-registered floors.
 
-## What is being built (code slices, `REGUAS.md`)
+## Code slices (`REGUAS.md` carries the current count)
 
 Faithful simulated execution behind a flag, advanced validation
 (rolling walk-forward, bootstrap, cost sensitivity, multiple
@@ -39,7 +43,13 @@ replay, risk diagnostics and shadow limits, new pre-registered
 candidate theses, order intents with pre-trade risk, an idempotent
 order state machine, a gate-locked testnet adapter with mock transport,
 secret handling without a real secret, a rehearsed kill switch, and
-final acceptance as a user. Anything that would change live decisions
+final acceptance as a user. Most of that list landed on 2026-12-17 in
+five parallel fronts plus their integration; what remains open or
+blocked is named slice by slice in `REGUAS.md` (the safe cycle push
+waiting on a workflow-scope token, the strategy-to-intent bridge,
+pre-registered pre-trade numbers, a scheduled dead-man's alert, the
+hosting runbook and the full mock rehearsal). Anything that would
+change live decisions
 enters as shadow/diagnosis/flag-off, or waits for a dated owner
 decision — the P1 sample is never quietly broken.
 

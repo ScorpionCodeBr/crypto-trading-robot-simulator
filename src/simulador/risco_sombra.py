@@ -350,3 +350,66 @@ def kelly_diagnostico(retornos_fechados: list[float],
                         "the live slice; ignores correlation, gaps and fat "
                         "tails. Diagnostic only — sizing changes need a "
                         "pre-registered thesis version")}
+
+
+def beta_e_estresse(series: list[SeriePrecos], posicoes_usd: dict[str, float],
+                    caixa_usd: float, referencia: str = "bitcoin",
+                    janela_dias: int = 30,
+                    choques_pct=(-10.0, -30.0, -50.0)) -> dict:
+    """Beta to the reference coin and correlated-shock stress (S18).
+
+    Added at the 2026-12-17 integration, because the slice criterion
+    named beta and stress and correlation alone does not answer either
+    question. Beta is the ordinary-least-squares slope of each coin's
+    daily returns on the reference coin's, over the same closes the
+    correlation diagnostic uses; a coin with too little history or a
+    flat reference gets ``None``, never an invented 1.0.
+
+    Stress is deliberately crude and labelled so: the reference falls
+    by the shock, every held coin falls by beta x shock (floored at
+    -100%), cash is untouched, and stops are assumed NOT to save us --
+    the question is what a gap through every stop costs, because that
+    is the scenario the shadow kill switch exists for. A held coin
+    without a measurable beta is shocked at beta 1.0 and named, so the
+    stress never quietly assumes it is safe. Past-window betas
+    understate crash co-movement; read the -50% line as a floor on the
+    damage, not a prediction. Diagnostic only, never P1 evidence.
+    """
+    rets = {s.moeda: _retornos(s.precos[-(janela_dias + 1):]) for s in series}
+    ref = rets.get(referencia) or []
+    betas: dict[str, float | None] = {}
+    for moeda, r in rets.items():
+        n = min(len(r), len(ref))
+        if n < 5:
+            betas[moeda] = None
+            continue
+        x, y = ref[-n:], r[-n:]
+        variancia = statistics.pvariance(x)
+        if not variancia:
+            betas[moeda] = None
+            continue
+        mx, my = statistics.mean(x), statistics.mean(y)
+        covariancia = statistics.mean([(a - mx) * (b - my)
+                                       for a, b in zip(x, y)])
+        betas[moeda] = round(covariancia / variancia, 3)
+    total = caixa_usd + sum(posicoes_usd.values())
+    sem_beta = sorted(m for m in posicoes_usd if betas.get(m) is None)
+    cenarios = {}
+    for choque in choques_pct:
+        valor = caixa_usd
+        for moeda, usd in posicoes_usd.items():
+            beta = betas.get(moeda)
+            queda = max(-100.0, (1.0 if beta is None else beta) * choque)
+            valor += usd * (1 + queda / 100.0)
+        cenarios[f"choque_{choque:g}pct"] = {
+            "valor_usd": round(valor, 2),
+            "variacao_pct": (round(100.0 * (valor / total - 1), 2)
+                             if total else None)}
+    return {"referencia": referencia, "janela_dias": janela_dias,
+            "betas": betas, "sem_beta_chocadas_a_1": sem_beta,
+            "valor_atual_usd": round(total, 2), "cenarios": cenarios,
+            "limites": ("stops assumed gapped through; past-window beta "
+                        "understates crash correlation; cash assumed at "
+                        "par (a stablecoin depeg is the data breakers' "
+                        "scenario, not this one)"),
+            "rotulo": ROTULO_AUXILIAR, "evidencia_p1": False}

@@ -446,6 +446,17 @@ def _cmd_ciclo(args) -> None:
     _ledger = _Path("state/funding_liquidado.csv")
     print(f"Settled funding: {coletar_liquidado(_ledger, datetime.now(_tz.utc))}")
     funding_liquidado = ler_liquidado(_ledger)
+    # Shadow breakers (2026-12-17 integration, sombra_ciclo.py): judge
+    # the data, record what would have been refused, block NOTHING --
+    # activating inside a pre-registered sample is a dated decision.
+    # A shadow failure alerts and never kills the cycle it observes.
+    try:
+        from simulador.sombra_ciclo import registrar_qualidade_sombra
+        print("Shadow data quality: " + str(registrar_qualidade_sombra(
+            series, _Path("state/qualidade_sombra.csv"), agora)))
+    except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample
+        print(f"ALERT: shadow data quality failed ({type(_e).__name__}: "
+              f"{_e}); cycle continues, nothing was blocked")
     # Controle thesis: the usual files (state/estado.json etc.).
     _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
                     _Path("state/evolucao.csv"), "controle", funding_rates, agora,
@@ -459,6 +470,14 @@ def _cmd_ciclo(args) -> None:
     # Self-assessment: the agent writes a report to itself,
     # with the thesis's wins and mistakes so far. It goes to state/, which the
     # workflow commits back to the repository.
+    # Shadow risk (daily-loss limit / kill switch): records what it
+    # would have done per model, touches no wallet. Same rule as above.
+    try:
+        from simulador.sombra_ciclo import registrar_risco_sombra
+        print("Shadow risk: " + str(registrar_risco_sombra(_Path("state"), agora)))
+    except Exception as _e:  # noqa: BLE001
+        print(f"ALERT: shadow risk failed ({type(_e).__name__}: {_e}); "
+              "cycle continues, no wallet was touched")
     auto = gerar_autoavaliacao(_Path(args.historico), _Path("state/evolucao.csv"))
     print(f"Self-assessment updated: {auto}")
 

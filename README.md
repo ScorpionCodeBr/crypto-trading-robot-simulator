@@ -13,9 +13,11 @@
 An open-source **paper-trading simulator** for testing crypto
 portfolio strategies with fictitious money — no real trades, no wallet,
 no keys. A 24/7 agent runs it in the cloud every hour, scoring coins
-from real market prices and trading only on paper. Five parallel
-theses ("sleeves") run side by side so the numbers, not opinions,
-decide which idea survives.
+from real market prices and trading only on paper. Twenty parallel
+models ("sleeves") run side by side — score theses, two rulers
+(buy-and-hold and DCA) and, since 2026-12-17, nine structurally
+different tournament theses (`THESES.md`) — so the numbers, not
+opinions, decide which idea survives.
 
 > ⚠️ **This is NOT a real trading robot, NOT financial advice, and does
 > NOT promise profit.** It is a laboratory: you test an idea with
@@ -30,7 +32,7 @@ decide which idea survives.
 | A paper-trading lab with fictitious US$ 10,000 | A robot that buys or sells real crypto |
 | A score (0–100) for each coin, with documented weights | A predictor of future prices — it ranks the past |
 | A backtest + walk-forward that exposes overfitting | Proof that a strategy works — see the honest numbers below |
-| Five live theses compared in parallel, in the open | Financial advice, or a promise of returns |
+| Twenty live models compared in parallel, in the open | Financial advice, or a promise of returns |
 
 ## The honest numbers so far
 
@@ -94,6 +96,13 @@ python3 -m simulador.main --demo
 PYTHONPATH=src python3 -m simulador.main score --demo
 PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
 PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
+
+# Read the live record (read-only, no network): one panel with every
+# model, fees and gate clocks; the tournament judgement with
+# same-window rulers; history-vs-state reconciliation
+PYTHONPATH=src python3 -m simulador.painel
+PYTHONPATH=src python3 -m simulador.julgamento_torneio
+PYTHONPATH=src python3 -m simulador.reconciliacao_estado
 ```
 
 With real prices (no key, no login):
@@ -171,10 +180,14 @@ profits in the real market. It only shows that the code runs.
    Fees match the future real robot exactly: long/spot
    taker 0.1% + slippage 0.05%; short/futures taker 0.05% +
    slippage 0.05%; no gas.
-7. **Five theses in parallel** — `controle`, `take_profit`,
-   `reversao`, `entrada_antecipada`, and `so_long`, each with its
-   own virtual US$ 10,000 wallet in `state/sleeves/<name>/`, so
-   competing ideas are compared live instead of argued about.
+7. **Twenty models in parallel** — the score theses, the
+   buy-and-hold/DCA rulers and nine tournament theses (breakout,
+   crossover, RSI reversion, relative momentum, volatility sizing,
+   risk parity, smart cash, dip tranches, trailing exit), each with
+   its own virtual US$ 10,000 wallet in `state/sleeves/<name>/` and
+   pre-registered judgement floors (`THESES.md`). A collector re-runs
+   both rulers from each sleeve's own birth before any verdict, and
+   there is no verdict before the floor.
 8. **Backtest + walk-forward** — runs the strategy on the past and
    splits it into train (70%) and test (30%) to expose overfitting.
    Shows return, drawdown, Sharpe, Sortino, win rate, and CAGR.
@@ -242,6 +255,12 @@ tests/           # pytest, with mocked data (no internet)
 - `SECURITY.md` — what the project never does, and security rules
 - `CONTRIBUTING.md` — how to contribute
 - `GOOD_FIRST_ISSUES.md` — small starter tasks for new contributors
+- `THESES.md` — every live thesis, ruler and pre-registered criterion
+- `REGUAS.md` — closed denominators behind every percentage (generated)
+- `EXECUCAO_FIEL.md`, `VALIDATION_AND_SHADOW_RISK.md` — faithful shadow
+  execution, data breakers, honest validation, shadow risk
+- `RUNBOOK_TESTNET.md` — gated testnet preparation (not started; no key,
+  no network transport) and the emergency-stop runbook
 
 ## How to contribute — in 3 steps
 
