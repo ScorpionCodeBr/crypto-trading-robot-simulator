@@ -593,6 +593,7 @@ def _coletar_coorte(state_dir: Path, agora) -> dict:
                     t["taxas_pagas_usd"], "taxas pagas", nome),
                 "taxa_fechamento_usd": _finito(
                     t["taxa_fechamento_usd"], "taxa de fechamento", nome),
+                "ciclos": _inteiro(t["ciclos"], "ciclos", nome),
                 "trades": _inteiro(t["trades"], "trades", nome),
                 "fechados": _inteiro(t["fechados"], "fechados", nome),
                 "recusas": _inteiro(t["recusas"], "recusas", nome),
