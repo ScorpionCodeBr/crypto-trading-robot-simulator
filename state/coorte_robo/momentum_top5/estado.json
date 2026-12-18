@@ -1,0 +1,26 @@
+{
+  "chave": "2026-12-18T17:57:23.057361+00:00",
+  "ciclo": 1,
+  "tese": "momentum_top5",
+  "versao": "momentum_top5-v1",
+  "carteira": {
+    "caixa_usd": 7600.0,
+    "posicoes": {
+      "litecoin": {
+        "qtd": 29.202362,
+        "preco_medio": 41.05147353699759,
+        "ciclo_entrada": 1
+      },
+      "stellar": {
+        "qtd": 10252.127758,
+        "preco_medio": 0.11693182413514555,
+        "ciclo_entrada": 1
+      }
+    },
+    "cooldowns": {}
+  },
+  "valor_total_usd": 9995.62,
+  "taxas_acumuladas_usd": 2.4,
+  "trades_total": 2,
+  "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
+}

@@ -1,0 +1,24 @@
+{
+  "chave": "2026-12-18T17:57:23.057361+00:00",
+  "ciclo": 1,
+  "tese": "controle",
+  "versao": "controle-v2",
+  "carteira": {
+    "caixa_usd": 9200.0,
+    "posicoes": {
+      "tron": {
+        "qtd": 1421.911724,
+        "preco_medio": 0.2810301042288263
+      },
+      "litecoin": {
+        "qtd": 9.734425,
+        "preco_medio": 41.05019018022433
+      }
+    },
+    "cooldowns": {}
+  },
+  "valor_total_usd": 9998.96,
+  "taxas_acumuladas_usd": 0.8,
+  "trades_total": 2,
+  "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
+}

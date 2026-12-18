@@ -1,0 +1,44 @@
+{
+  "chave": "2026-12-18T17:57:23.057361+00:00",
+  "ciclo": 1,
+  "tese": "dca_queda",
+  "versao": "dca_queda-v1",
+  "carteira": {
+    "caixa_usd": 8400.0,
+    "posicoes": {
+      "bitcoin": {
+        "qtd": 0.008741,
+        "preco_medio": 45715.02526159732,
+        "ciclo_entrada": 1,
+        "tranches": 1,
+        "preco_ultima_tranche": 45712.07
+      },
+      "ethereum": {
+        "qtd": 0.266943,
+        "preco_medio": 1496.947549390956,
+        "ciclo_entrada": 1,
+        "tranches": 1,
+        "preco_ultima_tranche": 1496.45
+      },
+      "solana": {
+        "qtd": 6.964883,
+        "preco_medio": 57.3735447224953,
+        "ciclo_entrada": 1,
+        "tranches": 1,
+        "preco_ultima_tranche": 57.34
+      },
+      "binancecoin": {
+        "qtd": 0.90284,
+        "preco_medio": 442.60339485893,
+        "ciclo_entrada": 1,
+        "tranches": 1,
+        "preco_ultima_tranche": 442.4
+      }
+    },
+    "cooldowns": {}
+  },
+  "valor_total_usd": 9997.82,
+  "taxas_acumuladas_usd": 1.6,
+  "trades_total": 4,
+  "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
+}

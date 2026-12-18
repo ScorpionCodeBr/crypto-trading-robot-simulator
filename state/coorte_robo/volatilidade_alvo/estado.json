@@ -1,0 +1,21 @@
+{
+  "chave": "2026-12-18T17:57:23.057361+00:00",
+  "ciclo": 1,
+  "tese": "volatilidade_alvo",
+  "versao": "volatilidade_alvo-v1",
+  "carteira": {
+    "caixa_usd": 7564.51,
+    "posicoes": {
+      "bitcoin": {
+        "qtd": 0.053219,
+        "preco_medio": 45717.84924051776,
+        "ciclo_entrada": 1
+      }
+    },
+    "cooldowns": {}
+  },
+  "valor_total_usd": 9997.26,
+  "taxas_acumuladas_usd": 2.43,
+  "trades_total": 1,
+  "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
+}
