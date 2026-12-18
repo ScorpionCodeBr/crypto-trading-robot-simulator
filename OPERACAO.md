@@ -396,3 +396,67 @@ the rehearsal (`ensaio-alerta.yml`) is built, was NOT dispatched, and
 needs the owner's dated go-ahead. S20 and R12 stay open on human
 delivery alone, and v1.0 is NOT declared while S20 is open. Paper
 trading only.
+
+## Update 2026-12-18 (wallet switch): silence behind a fresh control alerts
+
+DATED_QUEUE.md item 17, built as its own slice
+(`src/simulador/alerta_carteiras.py`, called by the same checker step;
+no workflow, permission, cadence or control-threshold change -- the
+state tree is the control record's own directory, and the checker
+still installs nothing, writes no `state/` and runs no cycle). The
+base defect was proven before the fix: a sleeve six control cycles
+behind a fresh control read "OK ... no issue write needed", exit 0.
+
+**Judged in cycles, not hours, because that is what the record
+proves.** Every wallet records every cycle it runs, trade or no
+trade -- suspended shorts, a governor pause, a kill switch refusing
+trades, weekly DCA and no signal all still write that cycle's row --
+and all wallets in one cycle share one timestamp. One missed control
+cycle is the duplicate guard's legitimate asymmetry (an early retry
+the control accepts and a sleeve correctly refuses); **two** prove
+the wallet did not run a cycle it was offered, whatever the guard's
+minimum interval is, and **six** read as stopped, mirroring the
+control's own reasoning in the unit the record proves. The control's
+2.5h/6h bound is untouched and no new wall-clock threshold exists:
+host jitter, a total price outage and a stopped scheduler move every
+wallet together and remain the control alert's job alone, so a whole
+tree stopped opens no second issue. Declared bound: a wallet failure
+is reported at the first checker check after the second missed
+control cycle is committed -- at most one checker interval plus the
+run's own work and host runner-allocation delay, not guaranteed. If
+the control itself stops there are no further cycles to miss, and the
+control alert owns the tree; an unreadable control leaves wallets
+unverified by name and closes no wallet issue as recovered.
+
+**One aggregated issue** (`Dead-man's switch: wallet silence or
+failure`), its own title and marker beside the control alert's and
+the rehearsal's, the same bounded listing and workflow-bot
+authorship rule: a cohort stopped whole is one mention naming every
+wallet. The marker fingerprints which wallets in which state, never
+ages or counts, so the same failure aging writes nothing, while a
+wallet joining, crossing six cycles, changing state or recovering
+beside wallets still down updates the issue with a mention; the last
+recovery closes and re-arms it. Unreadable, missing or empty records
+and future timestamps alert at the first check, by wallet name. The
+rehearsal's healthy window now means the whole tree: a wallet down,
+or a wallet alert open, refuses it before anything is posted.
+
+**What it cannot see, named.** Expected wallets come from the
+committed record alone (sleeve directories; the cohort manifesto),
+never from importing the strategy code a broken strategy would take
+down with it -- so a code-declared sleeve that never recorded a
+directory, and a directory deleted whole, are not detectable until a
+committed sleeve registry exists (its own slice, left open). The
+record carries no retirement or operator-off registry either, so a
+retired sleeve, a cohort thesis stopped on version drift and the
+cohort switched off by environment read as silence on purpose;
+registering retirements is a policy decision, not an alert's guess.
+Only each wallet's last row is judged, from a bounded tail (64 KiB,
+growing only to the cohort tape's own 1 MiB window; the whole tape is
+never read): this proves a cycle was recorded, not that its values
+are right -- earlier corruption and nonsense values remain tape
+validation's dated slice. A healthy check prints and writes exactly
+what the control-only checker did, pinned by test on a copy of the
+live tree. Code and offline tests only: no workflow was dispatched,
+no issue created, and S20/R12 still wait on the same human-delivery
+observation as above. Paper trading only.

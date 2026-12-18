@@ -85,6 +85,12 @@ def verificar(caminho_evolucao: Path,
     instantes = instantes_de_linhas(linhas)
     saude = saude_do_ciclo(instantes, agora)
     saude["codigo"] = CODIGOS[saude["status"]]
+    # The cycles themselves, for the per-wallet check
+    # (alerta_carteiras): wallet silence is judged against the
+    # control cycles already read here, never by re-reading this
+    # file with a second parser that could drift from this one.
+    # Nothing printed or decided in this module changes.
+    saude["instantes"] = instantes
     # Rows whose timestamp did not parse are named, never silently
     # dropped: a record rotting row by row is visible before it is
     # empty.
