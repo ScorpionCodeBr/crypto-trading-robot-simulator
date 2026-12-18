@@ -277,6 +277,13 @@ def _chave_regua(modo: str, fita, inicio: datetime, fim: datetime,
             id(fita), modo, inicio, fim,
             tuple((campo.name, _congelar(getattr(config, campo.name)))
                   for campo in fields(config)),
+            # The class and the instance dict too (0.7.12 hidden
+            # clients): a Config subclass overriding custo_trade, or
+            # one instance with custo_trade assigned, has identical
+            # fields and different fees -- it was served the plain
+            # config's cached ruler, fees and all.  An unfreezable
+            # extra simply means no key and no sharing.
+            type(config), _congelar(vars(config)),
             _congelar(params),
             agente.DCA_CICLOS_ENTRE_COMPRAS, agente.DCA_PCT_POR_MOEDA,
         )
