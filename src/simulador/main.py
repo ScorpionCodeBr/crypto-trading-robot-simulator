@@ -546,6 +546,27 @@ def _cmd_ciclo(args) -> None:
     except Exception as _e:  # noqa: BLE001
         print(f"ALERT: shadow risk failed ({type(_e).__name__}: {_e}); "
               "cycle continues, no wallet was touched")
+    # Simulated robot cohort (2026-12-18, owner's dated order;
+    # ROBOT_COHORT.md): a NEW, separate, dated sample -- 12 theses
+    # plus the rulers through the intent-first robot path
+    # (intencao_primeiro emission, per-thesis pre-trade limits,
+    # faithful simulated execution on the book this cycle already
+    # collected). Only now, after the live P1 sample has decided,
+    # traded and persisted, behind its own fail-safe, with no network
+    # call of its own: the live path above is not edited, the P1 flags
+    # stay False, and a cycle with and without the cohort is proven
+    # identical outside state/coorte_robo/ (test_coorte_equivalencia).
+    # Fictitious money, simulated fills, shorts suspended.
+    try:
+        import os as _os
+        if _os.environ.get("SIMULADOR_COORTE_ROBO") != "0" and not args.demo:
+            from simulador.coorte_robo import rodar_coorte
+            print("Simulated robot cohort: " + str(rodar_coorte(
+                series, config, agora, funding_rates, funding_fontes,
+                _Path("state"))))
+    except Exception as _e:  # noqa: BLE001 -- cohort must not end the sample
+        print(f"ALERT: simulated robot cohort failed ({type(_e).__name__}: "
+              f"{_e}); live cycle already persisted, nothing was touched")
     auto = gerar_autoavaliacao(_Path(args.historico), _Path("state/evolucao.csv"))
     print(f"Self-assessment updated: {auto}")
 

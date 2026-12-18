@@ -1,2 +1,2 @@
 """Cryptocurrency trader simulator — paper trading, no real money."""
-__version__ = "0.3.3"
+__version__ = "0.4.0"

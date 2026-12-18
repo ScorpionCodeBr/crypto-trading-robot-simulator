@@ -123,3 +123,19 @@ declared assumptions — not market evidence):
   existing no-source-mixing rule.
 - None of this is P1 or P2 progress. Thesis evidence and testnet time
   are market time; code does not accelerate them.
+
+## Dated update, 2026-12-18: the new sample exists, beside P1
+
+The sentence above -- "the live cycle does not import it" -- needs its
+dated correction, not a workaround. By the owner's order of
+2026-12-18, the simulated robot cohort (`ROBOT_COHORT.md`) runs
+faithful execution in a new, separate, dated sample: `_cmd_ciclo`
+imports the cohort lazily, in one block after the live P1 sample has
+persisted, behind a fail-safe, and the cohort imports this module.
+`ATIVO_NO_VIVO = False` stays true about P1: the live decision path is
+unedited, no live decision, fee or wallet reads faithful execution,
+and a cycle with and without the cohort is proven identical outside
+`state/coorte_robo/` (`tests/test_coorte_equivalencia.py`). Real book
+spread and mid, depth `None`, assumed volume and the rest of the
+declared limits are frozen in the cohort manifest. The cohort is not
+P1, not P2, and calibrates nothing by itself.
