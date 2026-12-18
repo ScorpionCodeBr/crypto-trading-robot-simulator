@@ -66,7 +66,9 @@ gate. Paper trading only; no model has proven anything.
     catches up (safe, loud, misleading message). Actions are not
     SHA-pinned and the write-token workflow installs unpinned dev
     dependencies — pinning needs verified SHAs, never blind. The
-    Blocking flock without timeout and non-atomic .bak1 remain.
+    Blocking flock without timeout remains (policy: a timeout turns a
+    safe wait into a failed cycle; no damage observed, the workflow
+    already serializes and caps at 120 minutes).
     Built 2026-12-18 (0.7.10, offline/safe parts only): the cohort
     manifest name check (escaping names refused by name in the report,
     read as doubt in the tapes; live load byte-identical), same-instant
@@ -77,7 +79,18 @@ gate. Paper trading only; no model has proven anything.
     Honest residue: a linear read+sha256 per append and a full chain
     verification on a new process's first append are inherent to exact
     tamper refusal; a persistent sidecar was rejected in code. The
-    journal is not "linear" without that sentence.
+    journal is not "linear" without that sentence. Built later
+    2026-12-18 (0.7.11): .bak1 is atomic (tmp+fsync+replace, the exact
+    validated bytes, never re-read after validation; the whole rotation
+    is still not a transaction, a crash can leave a hole recovery walks
+    past), and a future cycle record is refused in honest words (same
+    refused/accepted set proven over 16 offsets, first accepted instant
+    named; releasing it early stays a dated decision). Still open by
+    policy or risk: different-files merge of one wallet (tested policy,
+    scope is a dated choice), flock timeout, and pinning (inventoried
+    2026-12-18: moving action tags, unpinned pip/dev dependencies
+    executed with the write token in the scheduled workflow, no
+    lockfile; verified SHAs and a read-only CI proof first, never blind).
 14. **Score design, next sample.** A constant series scores 67.5
     (maximum volatility/stability plus neutrals; the control is held
     by its minimum gain), a finite absurd price scores too, and a
@@ -129,12 +142,27 @@ gate. Paper trading only; no model has proven anything.
 
 ## Named code queue — no dated decision needed
 
-- The cohort report reader does not yet check thesis identity on tape
-  lines (the cycle and the wallet alert do, since 0.7.10); a swapped
-  tape can be displayed until the next cycle refuses it by name.
-- Missed-cycle counting in the wallet alert scans control instants per
-  wallet (33 x 43,800 = 70 ms CPU); a bisect erases the product term.
+Built 2026-12-18 (0.7.11): the cohort report checks thesis identity on
+every tape line with the cycle's own question (live report byte-identical,
+a swapped tape is unreadable by name), and missed-cycle counting in the
+wallet alert is a bisect (oracle-identical, 41.1 ms to 13.1 us CPU per
+check at 33 x 43,800; the product term is erased).
+
 - The manual `alerta_ciclo` CLI still judges only the control, so a
   manual OK can hide a dead wallet (the live chain covers wallets);
   including wallets changes that CLI's exit meaning, so it enters
   only as its own named, noted slice.
+- Reconciliation output is uncapped (SPEED.md, 2026-12-18): 200,000
+  corrupt rows serialize 48.0 MB of JSON, 4.3x the input, and the text
+  CLI prints every divergence. Cap the listed divergences with the
+  omitted count named; verdict and counts stay over the whole record,
+  never silent truncation.
+- The tournament replays both rulers per thesis window (SPEED.md):
+  theses x modes x cycles x coins, trivial today (79 ms), about 6.6 s
+  CPU of ruler replay by construction at one hourly year. Replay each
+  distinct window once, or aggregates with the rotation slice.
+- `fitas_idempotentes` reads the cohort tape's last line without thesis
+  identity (duplicate-guard reference; the cycle refuses a swapped
+  tape by name anyway), and the cohort/tape duplicate messages still
+  say "duplicate" for a future record. Live-path wording and guard
+  slices, each with equivalence proof.
