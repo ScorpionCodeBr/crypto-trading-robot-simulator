@@ -290,12 +290,105 @@ def _resumo_caixa(caixa: float, historico: list[dict], evolucao: list[dict],
             f"US$ {livre:,.2f}, before buyback fees{notas}", livre)
 
 
+def _secao_coorte(state_dir: Path) -> str:
+    """The simulated robot cohort, read-only, at the end of the report.
+
+    Money, verdicts and health are the panel's fail-safe collector
+    over ``relatorio_coorte`` unchanged -- never a second money
+    calculation here, and no new tape validation (dated queue items
+    9/16 stay dated): a cohort the existing readers cannot read is
+    the collector's named section problem, so this report, which
+    runs inside the live cycle, never ends the cycle and never
+    guesses a number.  Verdicts and the multiple-comparison account
+    are quoted in the cohort report's own Portuguese words rather
+    than reinterpreted, so "too early" can never drift into a claim
+    the report did not make.  Every wallet together in
+    pre-registration order: no winner alone, not a ranking.  Speed,
+    honestly: like the panel section and like this file's own full
+    history read above, a verdict needs each wallet's whole hourly
+    tape (one small line per wallet per hour, plus the report's own
+    live-history reads; measured 2026-12-18 on the live record under
+    shared load: ~0.04 s before this section, ~0.4-0.5 s warm and
+    ~1.5 s with cold imports after it, inside an hourly cycle).
+    There is no declared cap: the cost grows linearly with the
+    sample, unbounded, and that limit is recorded here, not hidden
+    -- if it ever bites, the fix is a bounded reader proven
+    equivalent, never dropping the section in silence.
+    """
+    from .painel import _coletar_coorte, _pct
+
+    c = _coletar_coorte(Path(state_dir), datetime.now(timezone.utc))
+    cabeca = ("\n## Simulated robot cohort (separate sample, read-only)\n\n"
+              "A new, dated sample beside the live one (ROBOT_COHORT.md): "
+              "it is not P1 or P2, it does not close R02, it proves no "
+              "thesis and it does not speed up the calendar. No model "
+              "has proven anything yet. Fictitious money only.\n\n")
+    ponteiro = ("\nFull cohort report (execution fidelity, drawdown, "
+                "refusals by stage and the warned comparison with the "
+                "live wallets, which is not a clean counterfactual): "
+                "PYTHONPATH=src python -m simulador.relatorio_coorte\n")
+    if c["nascida"] is None:
+        return cabeca + f"- ⚠️ {c['problema']}.\n" + ponteiro
+    if not c["nascida"]:
+        return (cabeca + "- Not born yet, and no number is invented "
+                f"here. The cohort report's own words: \"{c['nota']}\"\n"
+                + ponteiro)
+    linhas = [
+        f"- COHORT TOTAL VALUE (fictitious): US$ {c['valor_total_usd']:,.2f} "
+        f"of US$ {c['capital_total_usd']:,.2f} in {c['carteiras']} wallets "
+        f"({c['com_ciclos']} with cycles) | net if everything closed now "
+        f"US$ {c['valor_total_liquido_usd']:,.2f} | fees paid "
+        f"US$ {c['taxas_pagas_usd']:,.2f} + estimated closing "
+        f"US$ {c['taxa_fechamento_usd']:,.2f}",
+        f"- Born {c['nascimento']} | age {c['idade_dias']} day(s) | "
+        f"last cycle {c['ultimo_ciclo'] or 'none recorded yet'}"
+        + ("  ⚠️ COHORT CYCLE LATE (>2.5h)" if c["ciclo_atrasado"] else "")
+        + ("  ⚠️ COHORT CYCLE IN THE FUTURE (broken clock or record)"
+           if c["ciclo_no_futuro"] else "")
+        + f" | recorded refusals {c['recusas_total']}",
+        "- All together, in pre-registration order (not a ranking, "
+        "no promotion suggested, first place never appears alone). "
+        "The cohort report's own multiple-comparison account: "
+        f"\"{c['conta_comparacao_multipla']}\"",
+    ]
+    for t in c["teses"]:
+        vs = ""
+        if not t["regua"] and t["vs_buy_and_hold_pp"] is not None:
+            vs = f" | vs buy-and-hold {t['vs_buy_and_hold_pp']:+.2f} pp"
+            if t["vs_dca_pp"] is not None:
+                vs += f" | vs DCA {t['vs_dca_pp']:+.2f} pp"
+        linhas.append(
+            f"- {t['tese']}{' (ruler)' if t['regua'] else ''}: net "
+            f"US$ {t['valor_liquido_usd']:,.2f} "
+            f"({_pct(t['retorno_liquido_pct'])}){vs} | fees "
+            f"US$ {t['taxas_pagas_usd']:,.2f} + closing "
+            f"US$ {t['taxa_fechamento_usd']:,.2f} | cycles {t['ciclos']}, "
+            f"trades {t['trades']}, closed {t['fechados']}, refusals "
+            f"{t['recusas']} — verdict in the cohort report's own words: "
+            f"\"{t['veredito']}\"")
+    saude, problemas = c["saude"], []
+    if saude.get("sem_ciclos"):
+        problemas.append("no cycle yet: " + ", ".join(saude["sem_ciclos"]))
+    if saude.get("atrasadas"):
+        problemas.append("behind the last cycle: "
+                         + ", ".join(saude["atrasadas"]))
+    if saude.get("replay_divergente"):
+        problemas.append("⚠️ replay divergent from the record: "
+                         + ", ".join(saude["replay_divergente"]))
+    problemas += [f"⚠️ {p}" for p in saude.get("problemas", [])]
+    linhas.append("- Cohort health: " + ("; ".join(problemas) if problemas
+                  else "every wallet on the same cycle and replay "
+                       "checking out") + ".")
+    return cabeca + "\n".join(linhas) + "\n" + ponteiro
+
+
 def gerar_autoavaliacao(
     historico_path: str | Path = "state/historico.csv",
     evolucao_path: str | Path = "state/evolucao.csv",
     caminho: str | Path = "state/autoavaliacao.md",
     capital_inicial: float = 10_000.0,
     estado_path: str | Path | None = None,
+    state_dir: str | Path | None = None,
 ) -> Path:
     historico, problema_historico = _ler_csv_nomeado(
         Path(historico_path), "history")
@@ -494,6 +587,13 @@ Fictitious money. Not investment advice.
 - If I have been idle for many cycles, the buy score cutoff may be too high — or the market is weak and staying in USDC is the right call.
 - The full thesis, with hypotheses and historical mistakes, is in RELATORIO_TESE.md. This file is just a snapshot of the moment.
 """
+    # The cohort is a final, separate section: everything above is
+    # byte-identical to the report without it (test-checked), so the
+    # live wallet's own reading never moves because a second sample
+    # exists.  Default state dir: the evolution file's folder, which
+    # is where the live cycle keeps state/coorte_robo/ too.
+    texto += _secao_coorte(Path(state_dir) if state_dir is not None
+                           else Path(evolucao_path).parent)
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_text(texto, encoding="utf-8")

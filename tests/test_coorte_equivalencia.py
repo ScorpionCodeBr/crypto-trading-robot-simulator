@@ -5,7 +5,13 @@ runs in two empty trees, cohort on and cohort off by its environment
 switch. Outside ``state/coorte_robo/`` the trees must be identical,
 byte for byte, except the wall-clock stamps the live code writes for
 itself (``atualizado_em``, the self-assessment's "Updated at") --
-the same criterion the speed front proved. A cohort forced to
+the same criterion the speed front proved -- and, since 2026-12-18,
+the one declared read-only difference: the self-assessment's final
+cohort section reports the cohort that ran in one tree and its
+absence in the other. Everything before that section, and every
+other file, stays byte-identical; a report about the cohort is not
+the cohort touching the live sample, and this oracle still proves
+nothing else moved. A cohort forced to
 explode must leave the live cycle persisted and the self-assessment
 written. Offline; fictitious money.
 """
@@ -95,8 +101,18 @@ def test_cycle_with_and_without_the_cohort_is_identical_outside_it(tmp_path):
     da_coorte = {k for k in arvore_com if k.startswith("state/coorte_robo/")}
     assert da_coorte                       # the cohort really ran
     assert "state/coorte_robo/manifesto.json" in da_coorte
+    corte = "\n## Simulated robot cohort"
+    auto_com = arvore_com.pop("state/autoavaliacao.md")
+    auto_sem = arvore_sem.pop("state/autoavaliacao.md")
     assert {k: v for k, v in arvore_com.items() if k not in da_coorte} \
         == arvore_sem
+    # The single declared difference, fenced: identical live report
+    # before the final section; born cohort reported in one tree,
+    # absence (and no invented number) in the other.
+    assert auto_com.split(corte)[0] == auto_sem.split(corte)[0]
+    assert "COHORT TOTAL VALUE" in auto_com.split(corte)[1]
+    assert "Not born yet" in auto_sem.split(corte)[1]
+    assert "US$" not in auto_sem.split(corte)[1]
     # And the live sample in the cohort tree is a real, persisted cycle.
     estado = json.loads((com / "state/estado.json").read_text())
     assert estado["ciclos"] == 1

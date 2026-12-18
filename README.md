@@ -379,7 +379,9 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   `relatorio_coorte.py` (cohort report, read-only, in Portuguese),
   `relatorio.py` and `relatorio_financeiro.py` (HTML reports, no
   external dependencies), `autoavaliacao.py` (the agent's report to
-  itself), `backtest.py` (the same engine as the live agent, plus
+  itself, closing with the simulated robot cohort read-only through
+  the panel's collector -- total first, every wallet together, never
+  a ranking, not P1 or P2), `backtest.py` (the same engine as the live agent, plus
   walk-forward), `metricas.py` (return, drawdown, Sharpe, Sortino,
   win rate, CAGR).
 - **Future robot, prepared and off** -- nothing here can trade:
