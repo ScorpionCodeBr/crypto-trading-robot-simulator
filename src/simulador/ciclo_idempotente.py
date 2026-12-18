@@ -121,6 +121,44 @@ def ciclo_duplicado(agora: str, ultimo: datetime | None) -> bool:
     return atual - ultimo < timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
 
 
+def mensagem_recusa_ciclo(agora: str, ultimo: datetime) -> str:
+    """Why a refused cycle was refused, in words that fit the case.
+
+    Dated queue item 13 (2026-12-18): a last recorded cycle far in
+    the future refuses every cycle until time catches up -- safe
+    and loud, but it said "duplicate cycle", sending whoever reads
+    the alert hunting a retry that never happened, and never naming
+    the instant the wallet frees.  Only the words change here: the
+    caller has already refused by ``ciclo_duplicado``, whose
+    predicate, return value and untouched files are exactly the
+    base's (pinned in tests/test_item13_resto_2026_12_18.py), and
+    an ordinary duplicate keeps its message word for word.  Nothing
+    is corrected automatically: a future witness is a wrong clock
+    or an edited record, and rewriting either in silence would
+    fabricate the sample's own clock mid-P1.  Whether a wallet may
+    ever be freed before time catches up is a dated decision, not
+    a message edit.
+    """
+    atual = _instante(agora)
+    if atual is not None and ultimo > atual:
+        livre = ultimo + timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
+        return (f"cycle refused, not a duplicate: the last recorded "
+                f"cycle {ultimo.isoformat()} is {ultimo - atual} in "
+                f"the future relative to this cycle {agora} -- a "
+                "wrong clock, or a corrupted or edited record (the "
+                "last cycle is the latest of the state marker, the "
+                "evolution and the history, so check all three); "
+                f"the guard refuses every cycle of this wallet "
+                f"before {livre.isoformat()}, the first instant it "
+                f"accepts ({INTERVALO_MINIMO_MINUTOS} minutes after "
+                "that record); nothing was decided, charged or "
+                "written, and nothing was corrected automatically")
+    return (f"duplicate cycle refused: last cycle {ultimo.isoformat()}, "
+            f"this one {agora}, under the "
+            f"{INTERVALO_MINIMO_MINUTOS}-minute minimum for an hourly "
+            "cycle; nothing was decided, charged or written")
+
+
 def caminho_journal(estado_path: Path) -> Path:
     return Path(estado_path).parent / NOME_JOURNAL
 

@@ -135,21 +135,54 @@ def _backup(caminho: Path, n: int) -> Path:
     return caminho.with_suffix(caminho.suffix + f".bak{n}")
 
 
+def _escrever_bytes_atomico(alvo: Path, dados: bytes) -> None:
+    """Bytes onto ``alvo`` the state's own way: temp, fsync, replace.
+
+    The caller holds the lock.  Kept apart from the text writer
+    below on purpose: that one writes text, whose newline the
+    platform may translate, and a backup must be the exact bytes
+    that were there, translated by nobody.
+    """
+    fd, temporario = tempfile.mkstemp(
+        dir=alvo.parent, prefix=alvo.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(dados)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporario, alvo)
+    except BaseException:
+        Path(temporario).unlink(missing_ok=True)
+        raise
+    _fsync_diretorio(alvo.parent)
+
+
 def _rotacionar_backups(caminho: Path, backups: int) -> None:
     if backups <= 0 or not caminho.exists():
         return
     try:
         if caminho.stat().st_size > MAX_ESTADO_BYTES:
             return
-        if not isinstance(loads_finito(
-                caminho.read_text(encoding="utf-8")), dict):
+        # Read once, validate those bytes, back up those bytes
+        # (dated queue item 13, 2026-12-18): the copy used to
+        # re-read the file after validating it, so a file swapped
+        # in between was backed up corrupt, and it landed with a
+        # plain write_bytes -- the one non-atomic write left here,
+        # a crash mid-copy tearing the backup recovery looks at
+        # first.  Honest limit: the rotation as a whole is still
+        # not a transaction; a crash between renames can leave a
+        # gap (no .bak1, a .bak2 beside the untouched state),
+        # which recovery already walks past.  No file is ever
+        # half of one state and half of another.
+        dados = caminho.read_bytes()
+        if not isinstance(loads_finito(dados.decode("utf-8")), dict):
             return    # parses, but a state is an object
     except (ValueError, UnicodeDecodeError, OSError, RecursionError):
         return    # never rotate a corrupt file over a good backup
     for n in range(backups, 1, -1):
         if _backup(caminho, n - 1).exists():
             os.replace(_backup(caminho, n - 1), _backup(caminho, n))
-    _backup(caminho, 1).write_bytes(caminho.read_bytes())
+    _escrever_bytes_atomico(_backup(caminho, 1), dados)
 
 
 def escrever_texto_atomico(caminho: Path, texto: str,

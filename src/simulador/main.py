@@ -571,8 +571,8 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     # shifting DCA's clock. A normal cycle writes what it always
     # wrote, plus the ultimo_ciclo_em marker (equivalence tested).
     from simulador.ciclo_idempotente import (
-        INTERVALO_MINIMO_MINUTOS, aplicar_journal, ciclo_duplicado,
-        gravar_journal, recuperar_ciclo_pendente, ultimo_ciclo_em)
+        aplicar_journal, ciclo_duplicado, gravar_journal,
+        mensagem_recusa_ciclo, recuperar_ciclo_pendente, ultimo_ciclo_em)
     _recuperado = recuperar_ciclo_pendente(
         estado_path, historico_path, evolucao_path, config)
     if _recuperado is not None:
@@ -585,10 +585,9 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
     _ultimo = ultimo_ciclo_em(estado, _linhas_evolucao, _historico_antes)
     if ciclo_duplicado(agora, _ultimo):
-        print(f"ALERT: [{variante}] duplicate cycle refused: last cycle "
-              f"{_ultimo.isoformat()}, this one {agora}, under the "
-              f"{INTERVALO_MINIMO_MINUTOS}-minute minimum for an hourly "
-              "cycle; nothing was decided, charged or written")
+        # Same refusal, same return; only the words fit the case --
+        # a last cycle in the future is not a duplicate (item 13).
+        print(f"ALERT: [{variante}] {mensagem_recusa_ciclo(agora, _ultimo)}")
         return {"quando": agora, "duplicado_ignorado": True,
                 "ultimo_ciclo_em": _ultimo.isoformat(), "variante": variante}
     carteira = Carteira(config)
