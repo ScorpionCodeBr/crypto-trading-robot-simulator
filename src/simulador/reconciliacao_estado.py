@@ -78,7 +78,7 @@ from pathlib import Path
 
 from simulador import __version__
 from simulador.config import Config
-from simulador.estado_atomico import loads_finito
+from simulador.estado_atomico import MAX_ESTADO_BYTES, loads_finito
 from simulador.teses_torneio import TRADE_MINIMO_USD
 
 # Listed entries per model and list (divergences, unreproducible
@@ -200,7 +200,17 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
     if not caminho_estado.exists():
         return {"modelo": nome, "ok": False,
                 "divergencias": ["estado.json ausente"]}
-    bruto = caminho_estado.read_bytes()
+    # The state's own ceiling, bounded read (0.7.12 clients: this
+    # checker read estado.json whole, however giant, where recovery
+    # refuses past 16 MiB).  One byte past is a named divergence for
+    # this model only, never a cut and never the whole record.
+    with caminho_estado.open("rb") as _f:
+        bruto = _f.read(MAX_ESTADO_BYTES + 1)
+    if len(bruto) > MAX_ESTADO_BYTES:
+        return {"modelo": nome, "ok": False,
+                "divergencias": [f"estado.json past the "
+                                 f"{MAX_ESTADO_BYTES}-byte state ceiling; "
+                                 "refused unread, this model only"]}
     try:
         estado = loads_finito(bruto.decode("utf-8"))
         if not isinstance(estado, dict):

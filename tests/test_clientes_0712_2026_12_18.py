@@ -146,3 +146,12 @@ def test_cache_key_knows_the_config_class_and_instance():
     comum["sem_preco"].append("evil")
     assert _regua_da_janela(
         "buy_and_hold", fita, t0, t1, Config(), cache)["sem_preco"] == []
+
+
+def test_giant_state_refused_unread_this_model_only(tmp_path, monkeypatch):
+    from simulador import reconciliacao_estado as rec
+    monkeypatch.setattr(rec, "MAX_ESTADO_BYTES", 64)
+    pasta = _modelo(tmp_path, estado='{"x": "' + "a" * 200 + '"}')
+    r = reconciliar_modelo("m", pasta)
+    assert r["ok"] is False
+    assert "ceiling" in r["divergencias"][0]
