@@ -66,11 +66,18 @@ gate. Paper trading only; no model has proven anything.
     catches up (safe, loud, misleading message). Actions are not
     SHA-pinned and the write-token workflow installs unpinned dev
     dependencies — pinning needs verified SHAs, never blind. The
-    checkpoint journal is quadratic over its life (no live caller;
-    2,275 appends ~260 s under load) and hostile same-instant line
-    diffing is quadratic (n=2,000, 1.9 s CPU; live is ~22 lines).
-    Blocking flock without timeout, non-atomic .bak1, cohort manifest
-    names without a `../` check (local read).
+    Blocking flock without timeout and non-atomic .bak1 remain.
+    Built 2026-12-18 (0.7.10, offline/safe parts only): the cohort
+    manifest name check (escaping names refused by name in the report,
+    read as doubt in the tapes; live load byte-identical), same-instant
+    line diffing indexed (n=2,000: 5.246 s to 0.007 s CPU, oracle-
+    identical), and the checkpoint journal's quadratic JSON replay
+    eliminated in process (600 appends: 19.730 s to 1.596 s CPU,
+    byte-identical journal, refusals identical in type and message).
+    Honest residue: a linear read+sha256 per append and a full chain
+    verification on a new process's first append are inherent to exact
+    tamper refusal; a persistent sidecar was rejected in code. The
+    journal is not "linear" without that sentence.
 14. **Score design, next sample.** A constant series scores 67.5
     (maximum volatility/stability plus neutrals; the control is held
     by its minimum gain), a finite absurd price scores too, and a
@@ -119,3 +126,15 @@ gate. Paper trading only; no model has proven anything.
     per full 14-tape load today, linear); rotation is designed
     (`rotacao_registro.py`) but not applied live, and no cap was
     invented.
+
+## Named code queue — no dated decision needed
+
+- The cohort report reader does not yet check thesis identity on tape
+  lines (the cycle and the wallet alert do, since 0.7.10); a swapped
+  tape can be displayed until the next cycle refuses it by name.
+- Missed-cycle counting in the wallet alert scans control instants per
+  wallet (33 x 43,800 = 70 ms CPU); a bisect erases the product term.
+- The manual `alerta_ciclo` CLI still judges only the control, so a
+  manual OK can hide a dead wallet (the live chain covers wallets);
+  including wallets changes that CLI's exit meaning, so it enters
+  only as its own named, noted slice.

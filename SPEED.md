@@ -373,10 +373,12 @@ tree:
   The control read feeding it stays whole-file and unbounded:
   43,800 rows (2,496,710 bytes) 158 ms CPU, linear, the project's
   own record again -- no cap invented. Fingerprint + issue body for
-  1,000 problems: 2.5 ms, but the body is 212,905 characters with
-  no bound in the module; the real tree can name at most 33 wallets
-  today, so this is a named limit if sleeves ever grow by orders of
-  magnitude, not a defect at this size.
+  1,000 problems: 2.5 ms, and the body measured 212,905 characters
+  unbounded -- past the host's 65,536 limit, so the alert write
+  itself would have failed. Fixed the same round (0.7.10): names
+  capped at 80 characters for display, at most 100 wallets listed
+  with the omitted count named, fingerprint still covering the
+  whole set.
 - **Validated tape load is linear, still uncapped, and the tail is
   constant but not free.** One wallet, last real `buy_and_hold` line
   (2,816 bytes) repeated with hourly keys: 2,160 cycles 278 ms CPU,
