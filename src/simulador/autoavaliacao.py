@@ -375,6 +375,14 @@ def _secao_coorte(state_dir: Path) -> str:
     if saude.get("replay_divergente"):
         problemas.append("⚠️ replay divergent from the record: "
                          + ", ".join(saude["replay_divergente"]))
+    if saude.get("criterios_diferentes_do_codigo"):
+        # The cohort report names this; dropping it here let the
+        # section call the health clean while the frozen manifest
+        # criteria and today's code disagreed (2026-12-18).
+        problemas.append(
+            "⚠️ criteria different from the code: "
+            + ", ".join(saude["criterios_diferentes_do_codigo"])
+            + " (the manifest's frozen criteria rule)")
     problemas += [f"⚠️ {p}" for p in saude.get("problemas", [])]
     linhas.append("- Cohort health: " + ("; ".join(problemas) if problemas
                   else "every wallet on the same cycle and replay "

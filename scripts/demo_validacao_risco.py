@@ -70,7 +70,18 @@ def main() -> int:
         origem = "SYNTHETIC series (demo only, seed 42)"
     print(f"# Validation + shadow risk demo — {origem}\n> {ROTULO_AUXILIAR}\n")
 
-    resultados = {v: rodar_backtest(series, variante=v) for v in VARIANTES}
+    try:
+        resultados = {v: rodar_backtest(series, variante=v)
+                      for v in VARIANTES}
+    except ValueError as erro:
+        # A snapshot the loader accepts can still be under the
+        # engine's floor (31 closes to score plus one day to run):
+        # measured 2026-12-18, every valid snapshot of 1-31 days
+        # died here with a raw traceback.  The engine's own refusal,
+        # by name, never a second floor invented in the demo.
+        raise SystemExit(
+            f"Refused: {erro}. No diagnostic was run and no number "
+            "was invented; use a longer snapshot.") from None
     print("## Full cost ruler per model\n")
     print(tabela_markdown(regua_por_modelo(resultados)))
 

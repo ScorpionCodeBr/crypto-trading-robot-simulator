@@ -395,19 +395,33 @@ def _cmd_relatorio_financeiro(args) -> None:
 
 
 def _cmd_portao_p1(args) -> None:
+    # Verdict first (2026-12-18): the verdict used to sit under
+    # hundreds of lines of JSON, and the trailing verdict meant
+    # stdout was not parseable JSON either -- no consumer in this
+    # repository parses it (workflows, scripts and tests checked),
+    # and machines now have the named --json path.  Presentation
+    # only: the collector, every number and the gate are untouched,
+    # and the blocks below are the evaluation's own words.
     import json as _json
     from simulador.evidencia_p1 import coletar_evidencia_p1
     resultado = coletar_evidencia_p1(Path(args.state))
-    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+    if getattr(args, "json", False):
+        print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+        return
     controle = resultado["teses"]["controle"]
-    print(f"\nGate P1 (controle): {controle['dias_ao_vivo']} live days, "
+    avaliacao = resultado["avaliacao_controle"]
+    print(f"Gate P1 (controle): {controle['dias_ao_vivo']} live days, "
           f"{controle['trades_fechados']} closed trades since the P0 "
           "closure; verdict: "
-          + ("APPROVED" if resultado["avaliacao_controle"]["aprovado"]
-             else "not approved yet (the evidence above says what is "
-                  "still missing)"))
+          + ("APPROVED" if avaliacao["aprovado"]
+             else "not approved yet (what is still missing, in the "
+                  "gate's own words, right below)"))
+    for bloqueio in avaliacao.get("bloqueios", []):
+        print(f"- {bloqueio}")
     if controle.get("marca_pnl_short"):
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
+    print("\nEvidence (JSON, the same numbers; --json for machines):")
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
 
 
 def _cmd_portao_p2(args) -> None:
@@ -981,6 +995,8 @@ def main() -> None:
 
     p = sub.add_parser("portao-p1", help=SUBCOMANDOS["portao-p1"], parents=[comum])
     p.add_argument("--state", default="state")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable JSON only (no verdict lines)")
     p.set_defaults(func=_cmd_portao_p1)
 
     p = sub.add_parser("portao-p2", help=SUBCOMANDOS["portao-p2"], parents=[comum])
