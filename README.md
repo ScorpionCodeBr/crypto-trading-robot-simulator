@@ -115,7 +115,8 @@ python3 -m simulador.main backtest --demo --walk-forward
 python3 -m simulador.main relatorio --demo --walk-forward
 
 # Read the live record (read-only, no network): one panel with every
-# model, fees and gate clocks; the tournament judgement with
+# model, fees, gate clocks and the cohort section; the tournament
+# judgement with
 # same-window rulers; history-vs-state reconciliation
 python3 -m simulador.painel
 python3 -m simulador.julgamento_torneio
@@ -126,6 +127,13 @@ python3 -m simulador.reconciliacao_estado
 # floor -- no model has proved anything)
 python3 -m simulador.relatorio_coorte
 ```
+
+`python3 -m simulador.main --help` lists all 11 subcommands;
+`score --json` gives machine-readable scores (the default is a
+table). Every demo output, HTML included, carries a synthetic-data
+banner, and `ciclo --demo` is refused before any write: synthetic
+prices must never touch the live state (fixed 2026-12-18, tested
+byte for byte).
 
 With real prices (no key, no login):
 
@@ -300,7 +308,7 @@ The HTML report is also kept as an artifact for 30 days.
 
 ## Structure
 
-51 modules in `src/simulador/`, grouped by the job they do. A test
+53 modules in `src/simulador/`, grouped by the job they do. A test
 (`tests/test_readme_estrutura.py`) fails when a module is added or
 removed without this list following, so it cannot quietly go stale
 again -- it listed 11 modules on 2026-12-18 while the package held 51.
@@ -319,7 +327,12 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   `qualidade_dados.py`, `risco_sombra.py`, `livro_sombra.py` and
   `intencoes_sombra.py` (shadow breakers, shadow risk, the real
   top-of-book and shadow order intents recorded every cycle; they
-  block nothing live), `alerta_ciclo.py` (silence itself alerts),
+  block nothing live), `alerta_ciclo.py` (silence itself alerts), `alerta_cadeia.py`
+  (the checker chain that re-dispatches itself, and an issue alert a
+  human actually receives; its cadence is not guaranteed by the
+  runner), `fitas_idempotentes.py` (the pre-thesis shadow tapes read
+  the wallets' cycle identity, so a retried cycle observes nothing
+  twice),
   `monitoramento.py` (structured events and cycle health).
 - **Market lookup** -- `dex.py` (DEX pairs, public API, no key,
   read-only), `antigolpe.py` (risk filters for those pairs; passing
@@ -346,7 +359,8 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
 - **Commands and reports** -- `main.py` (CLI: score, backtest, dex,
   relatorio, ciclo, autoavaliacao, relatorio-financeiro, portao-p1,
   portao-p2, funding-evidencia, funding-coletar), `painel.py`
-  (read-only panel with every model, fees and gate clocks),
+  (read-only panel with every model, fees, gate clocks and the
+  simulated robot cohort in pre-registration order, never a ranking),
   `relatorio_coorte.py` (cohort report, read-only, in Portuguese),
   `relatorio.py` and `relatorio_financeiro.py` (HTML reports, no
   external dependencies), `autoavaliacao.py` (the agent's report to

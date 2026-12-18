@@ -10,6 +10,17 @@
 > explains the difference and always carries the current count.
 > Nothing here is a promise of profit. Paper trading only.
 
+> **Update 2026-12-18 (0.5.0).** `REGUAS.md` now reads simulator
+> 21/22 and robot engineering 17/20; the open slices are named there,
+> and the 2026-12-17 list below of what remained open (workflow token,
+> intent bridge, dead-man's alert, runbook, mock rehearsal) is history,
+> not current status. A separate dated simulated robot cohort
+> (12 theses plus rulers, `ROBOT_COHORT.md`) runs beside P1 through the
+> intent-first path; the live P1 path does not switch mid-sample (dated
+> owner decision). The silence checker is now a self-dispatch chain with
+> an issue alert -- built, not yet observed live, so R12/S20 stay open.
+> No model has proved anything; calendar evidence is never faked.
+
 ## Where things actually stand
 
 - **Measurement (gate P0): closed 2026-12-15.** One decision engine for

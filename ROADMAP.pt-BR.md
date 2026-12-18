@@ -10,6 +10,18 @@
 > perdido; o `REGUAS.md` explica a diferença e traz sempre a contagem
 > atual. Nada aqui é promessa de lucro. Só dinheiro fictício.
 
+> **Atualização 2026-12-18 (0.5.0).** O `REGUAS.md` lê agora simulador
+> 21/22 e engenharia do robô 17/20; as fatias abertas estão nomeadas lá,
+> e a lista de 2026-12-17 abaixo do que restava aberto (token de workflow,
+> ponte de intenção, alerta de silêncio, runbook, ensaio em mock) é
+> história, não estado atual. Uma coorte separada e datada do robô simulado
+> (12 teses mais as réguas, `ROBOT_COHORT.md`) roda ao lado da P1 pelo
+> caminho intenção-primeiro; o caminho vivo da P1 não troca no meio da
+> amostra (decisão datada do autor). O checador de silêncio agora é uma
+> cadeia que se redispara, com alerta por issue — construída, ainda não
+> observada viva, então R12/S20 continuam abertos. Nenhum modelo provou
+> nada; evidência de calendário nunca é fingida.
+
 ## Onde as coisas estão de fato
 
 - **Medição (portão P0): fechado em 2026-12-15.** Motor de decisão único

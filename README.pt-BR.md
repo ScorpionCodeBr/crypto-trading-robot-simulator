@@ -163,7 +163,8 @@ python3 -m simulador.main backtest --demo --walk-forward
 python3 -m simulador.main relatorio --demo --walk-forward
 
 # Ler o registro vivo (só leitura, sem rede): painel único com todos
-# os modelos, taxas e relógios do portão; julgamento do torneio com
+# os modelos, taxas, relógios do portão e a seção da coorte;
+# julgamento do torneio com
 # réguas da mesma janela; reconciliação histórico x estado
 python3 -m simulador.painel
 python3 -m simulador.julgamento_torneio
@@ -174,6 +175,13 @@ python3 -m simulador.reconciliacao_estado
 # provou nada)
 python3 -m simulador.relatorio_coorte
 ```
+
+`python3 -m simulador.main --help` lista os 11 subcomandos;
+`score --json` entrega scores legíveis por máquina (o padrão é
+tabela). Toda saída de demo, HTML incluído, carrega faixa de dados
+sintéticos, e `ciclo --demo` é recusado antes de qualquer escrita:
+preço sintético nunca toca o estado vivo (corrigido em 2026-12-18,
+testado byte a byte).
 
 Com preços reais (Binance; CoinGecko só se ela não devolver nada —
 sem chave, sem login). Estes comandos **exigem internet**, e o
@@ -231,7 +239,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-51 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+53 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -251,7 +259,12 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   `risco_sombra.py`, `livro_sombra.py` e `intencoes_sombra.py`
   (breakers, risco, livro de ofertas real e intenções em sombra,
   registrados todo ciclo; não bloqueiam nada ao vivo),
-  `alerta_ciclo.py` (o silêncio em si alerta), `monitoramento.py`
+  `alerta_ciclo.py` (o silêncio em si alerta), `alerta_cadeia.py`
+  (a cadeia de checagem que se redispara, e um alerta por issue que
+  um humano de fato recebe; a cadência não é garantida pelo runner),
+  `fitas_idempotentes.py` (as fitas em sombra anteriores às teses leem
+  a identidade de ciclo das carteiras, então um ciclo repetido não
+  observa nada duas vezes), `monitoramento.py`
   (eventos estruturados e saúde do ciclo).
 - **Busca de mercado** — `dex.py` (pares de DEX, API pública, sem
   chave, só leitura), `antigolpe.py` (filtros de risco desses pares;
@@ -278,7 +291,8 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
 - **Comandos e relatórios** — `main.py` (CLI: score, backtest, dex,
   relatorio, ciclo, autoavaliacao, relatorio-financeiro, portao-p1,
   portao-p2, funding-evidencia, funding-coletar), `painel.py` (painel
-  só leitura com todos os modelos, taxas e relógios do portão),
+  só leitura com todos os modelos, taxas, relógios do portão e a
+  coorte do robô simulado na ordem do pré-registro, nunca ranking),
   `relatorio_coorte.py` (relatório da coorte, só leitura, em
   português), `relatorio.py` e `relatorio_financeiro.py` (relatórios
   HTML, sem dependências externas), `autoavaliacao.py` (o relatório do
