@@ -35,6 +35,24 @@ Honest limits, in the output itself:
 - Legacy residue is labelled, not hidden: positions with no recorded
   trade at all (the pre-P0.5 case in OPERACAO.md) are reported as
   legacy, because history is not rewritten to make a checker green.
+- The listing has a named ceiling, the judgement does not
+  (2026-12-18: 200,000 non-finite rows, 11.4 MB, serialized to
+  51.2 MB of JSON and 50.6 MB of CLI text -- every bad row a full
+  divergence string plus a second unreproducible-reason string, no
+  ceiling on either).  At most ``ENTRADAS_LISTADAS_POR_MODELO``
+  per-row/per-coin entries are listed per model and list, each entry
+  bounded too (one CSV cell may hold ~128 KB), with the omitted
+  count named beside the total in JSON and text -- never silent
+  truncation.  The verdict, the totals, cash/trades/fees and the
+  handful of whole-record divergences (cash, trades, fees, legacy)
+  stay over, and listed from, the whole record: a corrupt prefix
+  cannot push the summary out of the report, and the replay itself
+  never stops at the ceiling.  Omitted-count fields appear only
+  when something was omitted, so a record below the ceiling -- the
+  live one, at most 4 entries in any list that day -- prints
+  byte-identically to the uncapped checker.  The number of models
+  is the project's own record and is not capped; what one model can
+  print now is.
 
     PYTHONPATH=src python -m simulador.reconciliacao_estado [--state state]
 
@@ -63,6 +81,66 @@ from simulador.config import Config
 from simulador.estado_atomico import loads_finito
 from simulador.teses_torneio import TRADE_MINIMO_USD
 
+# Listed entries per model and list (divergences, unreproducible
+# reasons, unreproduced shorts).  The live record's largest list
+# held 4 entries on 2026-12-18, so 50 is more than twelve times the
+# real case while one corrupt model can no longer print megabytes;
+# whole-record divergences are listed on top of it (see the module
+# docstring).  One entry is bounded as well: the longest live entry
+# was 176 characters, one CSV cell may hold ~128 KB and one JSON key
+# far more, so a ceiling on entries alone was not a ceiling on
+# output.
+ENTRADAS_LISTADAS_POR_MODELO = 50
+CARACTERES_POR_ENTRADA_LISTADA = 500
+
+
+def _entrada_curta(texto: str) -> str:
+    if len(texto) <= CARACTERES_POR_ENTRADA_LISTADA:
+        return texto
+    marca = (f"... [entrada truncada para exibicao: {len(texto)} "
+             "caracteres no total]")
+    return texto[:CARACTERES_POR_ENTRADA_LISTADA - len(marca)] + marca
+
+
+class _ListagemLimitada:
+    """Entries counted over the whole record, listed to a ceiling.
+
+    ``append`` always counts; only the first
+    ``ENTRADAS_LISTADAS_POR_MODELO`` per-row/per-coin entries are
+    kept, so a corrupt record costs neither the memory nor the
+    output of its own corruption.  ``sempre=True`` is for the
+    handful of whole-record judgements (cash, trades, fees, legacy):
+    listed whatever the prefix did.  Truthiness is the total, never
+    what fitted, so the verdict cannot go green at the ceiling.
+    """
+
+    def __init__(self) -> None:
+        self.listadas: list[str] = []
+        self.total = 0
+        self._no_teto = 0
+
+    def append(self, texto: str, *, sempre: bool = False) -> None:
+        self.total += 1
+        if sempre or self._no_teto < ENTRADAS_LISTADAS_POR_MODELO:
+            self.listadas.append(_entrada_curta(texto))
+            if not sempre:
+                self._no_teto += 1
+
+    def __bool__(self) -> bool:
+        return self.total > 0
+
+    @property
+    def omitidas(self) -> int:
+        return self.total - len(self.listadas)
+
+    def campos(self, prefixo: str, omitidas: str = "omitidas") -> dict:
+        # Only when something was omitted: below the ceiling the
+        # result keeps exactly the uncapped checker's fields.
+        if not self.omitidas:
+            return {}
+        return {f"{prefixo}_total": self.total,
+                f"{prefixo}_{omitidas}": self.omitidas}
+
 
 def _ler_csv(caminho: Path) -> list[dict]:
     if not caminho.exists():
@@ -89,9 +167,10 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
         evolucao = _ler_csv(pasta / "evolucao.csv")
     except (UnicodeDecodeError, csv.Error, OSError) as erro:
         return {"modelo": nome, "ok": False,
-                "divergencias": [f"tape unreadable ({type(erro).__name__}: "
-                                 f"{erro}); this model only, the rest "
-                                 "of the record still reconciles"]}
+                "divergencias": [_entrada_curta(
+                    f"tape unreadable ({type(erro).__name__}: {erro}); "
+                    "this model only, the rest of the record still "
+                    "reconciles")]}
     caminho_estado = pasta / "estado.json"
     if not caminho_estado.exists():
         return {"modelo": nome, "ok": False,
@@ -103,8 +182,8 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
             raise ValueError("not a JSON object")
     except (ValueError, UnicodeDecodeError, RecursionError) as erro:
         return {"modelo": nome, "ok": False,
-                "divergencias": [f"estado.json unreadable or non-finite "
-                                 f"({erro})"],
+                "divergencias": [_entrada_curta(
+                    f"estado.json unreadable or non-finite ({erro})")],
                 "sha256_estado": hashlib.sha256(bruto).hexdigest()}
     posicoes = estado.get("posicoes", {})
     if not isinstance(posicoes, dict) or any(
@@ -119,7 +198,9 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
     quantidades: dict[str, float] = {}
     ultimos_precos: dict[str, float] = {}
     aberturas: set[str] = set()
-    divergencias, rotulos, irreproduzivel = [], [], []
+    divergencias = _ListagemLimitada()
+    irreproduzivel = _ListagemLimitada()
+    rotulos: list[str] = []      # at most the legacy label, by construction
     trades = 0
     taxas = 0.0
     caixa = Config().capital_inicial
@@ -209,7 +290,8 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
         rotulos.append("resíduo legado pré-P0.5: posições sem nenhum "
                        "trade registrado (OPERACAO.md); história não "
                        "reescrita, quantidades não reproduzíveis")
-        irreproduzivel.append("residuo legado sem nenhum trade")
+        irreproduzivel.append("residuo legado sem nenhum trade",
+                              sempre=True)
     else:
         for moeda in sorted(posicoes):
             if moeda not in aberturas:
@@ -229,11 +311,14 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
                 divergencias.append(
                     f"quantidade diverge em {moeda}: histórico reproduz "
                     f"{reproduzida:.6f}, estado registra {registrada:.6f}")
-    shorts_nao = [m for m in shorts if m not in aberturas]
+    shorts_nao = _ListagemLimitada()
+    for moeda in shorts:
+        if moeda not in aberturas:
+            shorts_nao.append(moeda)
     caixa_registrada = _numero(estado.get("caixa_usd"))
     if caixa_registrada is None:
         divergencias.append(f"caixa_usd ilegivel ou nao finita: "
-                            f"{estado.get('caixa_usd')!r}")
+                            f"{estado.get('caixa_usd')!r}", sempre=True)
         caixa_registrada = 0.0
     residuo = round(caixa_registrada - caixa, 2)
     # Cash is saved rounded to cents each cycle; funding carries 4
@@ -244,30 +329,35 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
         divergencias.append(
             f"caixa diverge: historico reproduz US$ {caixa:.2f}, "
             f"estado registra US$ {caixa_registrada:.2f} (residuo "
-            f"US$ {residuo:+.2f}, tolerancia US$ {tolerancia_caixa:.2f})")
+            f"US$ {residuo:+.2f}, tolerancia US$ {tolerancia_caixa:.2f})",
+            sempre=True)
     _trades_estado = _numero(estado.get("trades", 0))
     if _trades_estado is None or int(_trades_estado) != trades:
         divergencias.append(
             f"trades divergem: histórico tem {trades}, estado registra "
-            f"{estado.get('trades')}")
+            f"{estado.get('trades')}", sempre=True)
     if evolucao:
         taxas_evolucao = _numero(evolucao[-1].get("taxas_acumuladas_usd"))
         if taxas_evolucao is None:
             divergencias.append("taxas_acumuladas_usd da ultima evolucao "
-                                "ilegivel ou nao finita")
+                                "ilegivel ou nao finita", sempre=True)
         elif abs(round(taxas, 2) - taxas_evolucao) > 0.01:
             divergencias.append(
                 f"taxas divergem: histórico soma US$ {taxas:.2f}, última "
-                f"evolução registra US$ {taxas_evolucao:.2f}")
+                f"evolução registra US$ {taxas_evolucao:.2f}",
+                sempre=True)
     return {
         "modelo": nome, "ok": not divergencias,
-        "divergencias": divergencias, "rotulos": rotulos,
-        "shorts_nao_reproduzidos": shorts_nao,
+        "divergencias": divergencias.listadas,
+        **divergencias.campos("divergencias"), "rotulos": rotulos,
+        "shorts_nao_reproduzidos": shorts_nao.listadas,
+        **shorts_nao.campos("shorts_nao_reproduzidos", "omitidos"),
         "caixa_reproduzida_usd": round(caixa, 2),
         "caixa_residuo_usd": residuo,
         "caixa_tolerancia_usd": tolerancia_caixa,
         "caixa_reproduzivel": not irreproduzivel,
-        "nao_reproduzivel_porque": irreproduzivel,
+        "nao_reproduzivel_porque": irreproduzivel.listadas,
+        **irreproduzivel.campos("nao_reproduzivel_porque"),
         "poeira_destruida_usd": round(poeira_destruida, 2),
         "trades_no_historico": trades,
         "taxas_no_historico_usd": round(taxas, 2),
@@ -289,6 +379,21 @@ def reconciliar_estado(state_dir: Path = Path("state")) -> dict:
     return {"modelos": modelos,
             "ok": all(m["ok"] for m in modelos.values()),
             "dinheiro_ficticio": True}
+
+
+def _imprimir_omitidas(rotulo: str, modelo: dict, prefixo: str,
+                       listadas: int, forma_listadas: str = "listadas",
+                       forma_omitidas: str = "omitidas") -> None:
+    """The ceiling, named in text exactly as in JSON -- or nothing,
+    when nothing was omitted."""
+    if f"{prefixo}_{forma_omitidas}" not in modelo:
+        return
+    print(f"    {rotulo}: {modelo[f'{prefixo}_total']} no total, "
+          f"{listadas} {forma_listadas}, "
+          f"{modelo[f'{prefixo}_{forma_omitidas}']} {forma_omitidas} "
+          f"pelo teto de {ENTRADAS_LISTADAS_POR_MODELO} entradas por "
+          "modelo (veredito e contagens sobre o registro inteiro; "
+          "nada truncado em silêncio)")
 
 
 def main(argv=None) -> None:
@@ -328,6 +433,8 @@ def main(argv=None) -> None:
               f"{m.get('taxas_no_historico_usd', '?')})")
         for d in m["divergencias"]:
             print(f"    divergência: {d}")
+        _imprimir_omitidas("divergências", m, "divergencias",
+                           len(m["divergencias"]))
         for r in m.get("rotulos", []):
             print(f"    rótulo: {r}")
         if m.get("caixa_reproduzivel") is not None:
@@ -338,9 +445,16 @@ def main(argv=None) -> None:
                   + ("" if m["caixa_reproduzivel"] else
                      "; NAO reproduzivel: "
                      + "; ".join(m["nao_reproduzivel_porque"])))
+            _imprimir_omitidas("causas de não reprodução", m,
+                               "nao_reproduzivel_porque",
+                               len(m["nao_reproduzivel_porque"]))
         if m.get("shorts_nao_reproduzidos"):
             print("    shorts não reproduzidos: "
                   + ", ".join(m["shorts_nao_reproduzidos"]))
+            _imprimir_omitidas("shorts não reproduzidos", m,
+                               "shorts_nao_reproduzidos",
+                               len(m["shorts_nao_reproduzidos"]),
+                               "listados", "omitidos")
     print("Dinheiro fictício apenas; nada foi alterado.")
     if divergentes:
         print(aviso)
