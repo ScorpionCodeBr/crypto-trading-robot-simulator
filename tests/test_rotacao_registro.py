@@ -151,7 +151,11 @@ def test_jsonl_da_coorte_e_cauda_quente(tmp_path):
     for i in range(150):
         quando = datetime(2026, 12, 1, tzinfo=UTC) + timedelta(days=i)
         linhas.append({"chave": quando.isoformat(), "ciclo": i + 1,
-                       "tese": "dca", "caixa_usd": 10000 - i})
+                       "tese": "dca", "caixa_usd": 10000 - i,
+                       "eventos": [], "valor_total_usd": 10000 - i,
+                       "carteira_depois": {"caixa_usd": 10000 - i,
+                                           "posicoes": {},
+                                           "cooldowns": {}}})
     caminho.write_text("".join(json.dumps(l, sort_keys=True) + "\n"
                                for l in linhas), encoding="utf-8")
     resultado = rr.ensaiar(caminho, tmp_path / "ensaio", AGORA)

@@ -398,6 +398,63 @@ def _cauda_texto(caminho: Path, max_bytes: int) -> tuple[str, bool]:
     return bruto.decode("utf-8", errors="ignore"), tamanho > max_bytes
 
 
+class _NaoFinito(ValueError):
+    """NaN/Infinity on the tape (or a float literal overflowing to one)."""
+
+
+def _loads_finito(bruta: str):
+    def constante(nome):
+        raise _NaoFinito(nome)
+    def flutuante(texto):
+        valor = float(texto)
+        if not math.isfinite(valor):     # 1e999 parses to inf in silence
+            raise _NaoFinito(texto)
+        return valor
+    return json.loads(bruta, parse_constant=constante,
+                      parse_float=flutuante)
+
+
+def problema_linha_coorte(linha) -> str | None:
+    """Why this parsed line is not a committed cycle, or None.
+
+    Dated tape validation (DATED_QUEUE 9/16, owner decision
+    2026-12-18): until now the cycle tail reader checked only that a
+    line was an object with a key -- boolean cash became a US$ 1
+    wallet and reconciled clean, NaN parsed, and a wallet shape the
+    panel refuses traded here. The wallet question is the single one
+    every boundary asks (``agente.problema_carteira``); this adds only
+    the cycle line's own fields. Deliberately not stricter than what
+    the writer commits: strategy meta, valuation shape and refusal
+    detail stay judged where they are read.
+    """
+    from datetime import datetime
+
+    from simulador.agente import problema_carteira
+    if not isinstance(linha, dict):
+        return f"not a cycle object ({type(linha).__name__})"
+    chave = linha.get("chave")
+    if not isinstance(chave, str) or not chave:
+        return f"chave is not a cycle timestamp ({chave!r})"
+    try:
+        datetime.fromisoformat(chave.replace("Z", "+00:00"))
+    except ValueError:
+        return f"chave is not a readable timestamp ({chave!r})"
+    ciclo = linha.get("ciclo")
+    if isinstance(ciclo, bool) or not isinstance(ciclo, int) or ciclo < 1:
+        return f"ciclo is not a positive integer ({ciclo!r})"
+    if not _finito(linha.get("valor_total_usd")):
+        return "valor_total_usd is not a finite number"
+    eventos = linha.get("eventos", [])
+    if not isinstance(eventos, list) \
+            or not all(isinstance(e, dict) for e in eventos):
+        return "eventos is not a list of objects"
+    carteira = linha.get("carteira_depois")
+    if not isinstance(carteira, dict):
+        return "carteira_depois is not a wallet object"
+    problema = problema_carteira(carteira)
+    return f"carteira_depois: {problema}" if problema else None
+
+
 def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
     """(last cycle lines, notes). A truncated FINAL line -- a crash
     mid-append -- is cut from the file and named, so the cycle is
@@ -423,9 +480,13 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
             "instead of rebasing its wallet on an empty read")
     for indice, bruta in enumerate(uteis):
         try:
-            linha = json.loads(bruta)
-            if not isinstance(linha, dict) or "chave" not in linha:
-                raise ValueError("not a cycle line")
+            linha = _loads_finito(bruta)
+        except _NaoFinito as erro:
+            # Complete JSON carrying NaN/Infinity is corruption, never
+            # a crash-truncated append: named and stopped, even last.
+            raise ErroReconciliacao(
+                f"{caminho}: non-finite number ({erro}) on the cohort "
+                "tape; this thesis stops instead of trading it") from None
         except (ValueError, RecursionError) as erro:
             if indice != len(uteis) - 1:
                 raise ErroReconciliacao(
@@ -447,6 +508,15 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
             notas.append("linha final truncada cortada (crash no meio "
                          "do append); o ciclo e refeito uma vez")
             break
+        problema = problema_linha_coorte(linha)
+        if problema:
+            # A whole line that is not a wallet (boolean cash, text
+            # quantity) is corruption by name, never cut in silence
+            # and never traded: only a truncated append is redone.
+            raise ErroReconciliacao(
+                f"{caminho}: invalid cycle line: {problema}; "
+                "this thesis "
+                "stops instead of guessing")
         linhas.append(linha)
     return linhas[-_CAUDA_LINHAS:], notas
 
@@ -458,9 +528,20 @@ def ler_todos_ciclos(caminho: Path) -> list:
         return []
     linhas = []
     with caminho.open(encoding="utf-8") as f:
-        for bruta in f:
-            if bruta.strip():
-                linhas.append(json.loads(bruta))
+        for numero, bruta in enumerate(f, 1):
+            if not bruta.strip():
+                continue
+            try:
+                linha = _loads_finito(bruta)
+            except ValueError as erro:
+                raise ErroReconciliacao(
+                    f"{caminho}: line {numero} is not readable finite "
+                    f"JSON ({erro})") from None
+            problema = problema_linha_coorte(linha)
+            if problema:
+                raise ErroReconciliacao(
+                    f"{caminho}: line {numero}: {problema}")
+            linhas.append(linha)
     return linhas
 
 

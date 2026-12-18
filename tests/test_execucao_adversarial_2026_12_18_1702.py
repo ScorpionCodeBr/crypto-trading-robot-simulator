@@ -185,13 +185,21 @@ def test_corrupt_final_line_with_blank_lines_is_really_cut(tmp_path):
     # "good\nbad\n\n": the old cut kept the corrupt line, the redone
     # cycle appended after it, and every later read raised forever.
     caminho = tmp_path / "ciclos.jsonl"
-    caminho.write_text(json.dumps({"chave": "k1"}) + '\n{"chave": trunc\n\n')
+    # Real cycle-line shape since the dated tape validation
+    # (2026-12-18): {"chave": "k1"} is now corruption by name.
+    def valida(chave, ciclo):
+        return {"chave": chave, "ciclo": ciclo, "eventos": [],
+                "carteira_depois": {"caixa_usd": 10_000.0, "posicoes": {},
+                                    "cooldowns": {}},
+                "valor_total_usd": 10_000.0}
+    k1, k3 = "2026-12-19T00:00:00+00:00", "2026-12-19T02:00:00+00:00"
+    caminho.write_text(json.dumps(valida(k1, 1)) + '\n{"chave": trunc\n\n')
     linhas, notas = coorte_livro.ler_cauda_ciclos(caminho)
-    assert [l["chave"] for l in linhas] == ["k1"] and notas
+    assert [l["chave"] for l in linhas] == [k1] and notas
     with caminho.open("a") as f:
-        f.write(json.dumps({"chave": "k3"}) + "\n")
+        f.write(json.dumps(valida(k3, 3)) + "\n")
     linhas, _ = coorte_livro.ler_cauda_ciclos(caminho)
-    assert [l["chave"] for l in linhas] == ["k1", "k3"]
+    assert [l["chave"] for l in linhas] == [k1, k3]
 
 
 def test_last_line_above_the_tail_window_stops_instead_of_rebasing(tmp_path):
