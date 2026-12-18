@@ -30,7 +30,6 @@ sample, not to endanger it. Paper trading only.
 from __future__ import annotations
 
 import csv
-import json
 from datetime import datetime
 from pathlib import Path
 
@@ -55,8 +54,19 @@ def registrar_qualidade_sombra(series, caminho: Path, agora: str) -> dict:
                           f"{len(qualidade.por_moeda) - limpas} teriam sido "
                           "recusadas/quarentenadas; sombra bloqueia nada"),
               "alertas": ""}
+    if caminho.exists() and any(
+            linha.startswith(agora + ",")
+            for linha in caminho.read_text(encoding="utf-8").splitlines()):
+        # Same cycle again (2026-12-18): the book shadow already
+        # refused duplicates, this one doubled its rows, so
+        # coverage counted from the file would overstate cycles.
+        return {"limpas": limpas,
+                "recusadas_ou_quarentena": len(qualidade.por_moeda) - limpas,
+                "pausaria_ciclo": qualidade.pausar_ciclo,
+                "pausaria_entradas": qualidade.pausar_entradas,
+                "modo": "sombra", "duplicado_ignorado": True}
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    novo = not caminho.exists()
+    novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=_CAMPOS)
         if novo:
@@ -78,15 +88,18 @@ def _pontos(pasta: Path) -> list[tuple[datetime, float]]:
     if not caminho.exists():
         return []
     with caminho.open(newline="", encoding="utf-8") as f:
-        return [(datetime.fromisoformat(r["quando"]),
-                 float(r["valor_total_usd"]))
-                for r in csv.DictReader(f) if r.get("quando")]
+        return sorted((datetime.fromisoformat(r["quando"]),
+                       float(r["valor_total_usd"]))
+                      for r in csv.DictReader(f) if r.get("quando"))
 
 
 def registrar_risco_sombra(state_dir: Path, agora: str) -> dict:
     caminho = state_dir / "risco_sombra.json"
-    registro = (json.loads(caminho.read_text(encoding="utf-8"))
-                if caminho.exists() else {})
+    # Recovery, not a bare loads (2026-12-18): the write below is
+    # atomic WITH backups, but the read ignored them, so one
+    # corrupt shadow file alerted every cycle forever.
+    from simulador.estado_atomico import carregar_com_recuperacao
+    registro, _origem = carregar_com_recuperacao(caminho)
     pastas = [("controle", state_dir)]
     sleeves = state_dir / "sleeves"
     if sleeves.is_dir():

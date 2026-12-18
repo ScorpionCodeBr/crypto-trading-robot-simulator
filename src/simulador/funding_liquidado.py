@@ -92,11 +92,16 @@ def _gravar_liquidado(caminho: Path, linhas: list[dict]) -> None:
     linhas = sorted(linhas, key=lambda r: (r["liquidacao_em"],
                                            r["fonte"], r["moeda"]))
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    with caminho.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=CAMPOS_LIQUIDADO)
-        w.writeheader()
-        w.writerows({c: r.get(c, "") for c in CAMPOS_LIQUIDADO}
-                    for r in linhas)
+    # Atomic (2026-12-18): this rewrites the WHOLE ledger every
+    # merge; a plain "w" truncated it first, so a crash mid-write
+    # destroyed every settled rate already collected.
+    from simulador.estado_atomico import escrever_texto_atomico
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=CAMPOS_LIQUIDADO)
+    w.writeheader()
+    w.writerows({c: r.get(c, "") for c in CAMPOS_LIQUIDADO}
+                for r in linhas)
+    escrever_texto_atomico(caminho, buf.getvalue())
 
 
 def mesclar_liquidado(caminho: str | Path, novas: list[dict]) -> dict:
@@ -276,7 +281,10 @@ def registrar_observacoes(caminho: str | Path, quando: str,
             existentes = {(r["quando"], r["moeda"])
                           for r in csv.DictReader(f)}
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    novo = not caminho.exists()
+    # A 0-byte file (created, then killed) is as new as no file:
+    # without this the first data row became the header and every
+    # later read silently lost the observations (2026-12-18).
+    novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CAMPOS_OBSERVACAO)
         if novo:
@@ -337,6 +345,7 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
             if m:
                 ja.add((r["moeda"], m.group(1)))
     funding_por_moeda: dict[str, list[datetime]] = {}
+    fechamentos: dict[str, list[datetime]] = {}
     precos: dict[str, list[tuple[datetime, float]]] = {}
     aberturas: dict[str, list[dict]] = {}
     for r in historico:
@@ -346,6 +355,9 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
         q = _quando(r["quando"])
         if r.get("acao") == "funding":
             funding_por_moeda.setdefault(moeda, []).append(q)
+        if (r.get("acao") == "venda"
+                and "short" in (r.get("motivo") or "")):
+            fechamentos.setdefault(moeda, []).append(q)
         if r.get("acao") == "short":
             aberturas.setdefault(moeda, []).append(r)
         try:
@@ -367,6 +379,14 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
         ciclos = [q for q in funding_por_moeda.get(moeda, []) if q <= t]
         if not ciclos or t - ciclos[-1] > timedelta(hours=2):
             continue  # no proof the short was open at settlement
+        if any(ciclos[-1] <= f <= t
+               for f in fechamentos.get(moeda, [])):
+            # Funding is recorded BEFORE the cycle's decisions, so
+            # a short closed in that very cycle still leaves a
+            # funding row (2026-12-18: a settlement up to 2h after
+            # the close was corrected into cash for a position
+            # that no longer existed).
+            continue
         # Quantity: exact current position when this settlement
         # belongs to it; else the recorded opening; else skip.
         abertas = [r for r in aberturas.get(moeda, [])

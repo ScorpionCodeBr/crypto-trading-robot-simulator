@@ -130,11 +130,20 @@ def escrever_json_atomico(caminho: Path, dados: dict,
 
 
 def carregar_com_recuperacao(caminho: Path,
-                             backups: int = 3) -> tuple[dict, str]:
+                             backups: int = 3,
+                             chaves_obrigatorias: tuple = ()) -> tuple[dict, str]:
     """(state, source). Source is "principal", "bakN" or "ausente".
 
     Missing file = a genuinely new wallet ("ausente", empty dict).
     Present but unreadable everywhere = EstadoIlegivel, loudly.
+
+    `chaves_obrigatorias` (2026-12-18): a file that parses but is
+    not a state -- `{}` or `{"lixo": 1}` -- used to pass as
+    "principal", and the live caller then saw no cash and started
+    a NEW wallet in silence, the exact failure this module exists
+    to prevent. A candidate missing a required key is treated as
+    unreadable, so recovery falls through to the backups. Callers
+    whose file may legitimately be `{}` (shadow risk) pass nothing.
     """
     caminho = Path(caminho)
     if not caminho.exists() and not any(
@@ -153,6 +162,11 @@ def carregar_com_recuperacao(caminho: Path,
         if not isinstance(dados, dict):
             erros.append(f"{rotulo}: nao e um objeto JSON")
             continue
+        faltando = [c for c in chaves_obrigatorias if c not in dados]
+        if faltando:
+            erros.append(f"{rotulo}: sem as chaves {faltando} "
+                         "(parseia, mas nao e um estado)")
+            continue
         return dados, rotulo
     raise EstadoIlegivel(
         f"estado ilegivel em {caminho} e em todos os backups "
@@ -168,29 +182,70 @@ def _hash_linha(anterior: str, corpo: dict) -> str:
 
 
 def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
-    """Append one verified checkpoint. Returns the line written."""
+    """Append one verified checkpoint. Returns the line written.
+
+    The chain is verified BEFORE appending (2026-12-18). Before,
+    a crash mid-append left a truncated final line and every later
+    append raised JSONDecodeError -- the journal was dead forever,
+    exactly when it was needed -- while a TAMPERED chain accepted
+    new checkpoints without a word. Now: an unparseable final line
+    (the crash case, and only that) is dropped and the append
+    continues from the last verified checkpoint; a broken or
+    tampered chain anywhere raises EstadoIlegivel, loudly, and
+    nothing is appended over it. Writers are serialised by the
+    same lock as the atomic state.
+    """
     journal = Path(journal)
     journal.parent.mkdir(parents=True, exist_ok=True)
-    linhas = _ler_linhas(journal)
-    anterior = linhas[-1]["hash"] if linhas else "0" * 64
-    corpo = {"seq": len(linhas) + 1, "quando": quando, "estado": estado}
-    linha = {**corpo, "anterior": anterior,
-             "hash": _hash_linha(anterior, corpo)}
-    with open(journal, "a", encoding="utf-8") as f:
-        f.write(json.dumps(linha, ensure_ascii=False, allow_nan=False) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
-    return linha
+    with _trava(journal):
+        anterior, seq = "0" * 64, 0
+        if journal.exists() and journal.read_text(
+                encoding="utf-8").strip():
+            brutas = [l for l in journal.read_text(
+                encoding="utf-8").splitlines() if l.strip()]
+            try:
+                _estado, relatorio = replay_journal(journal)
+            except EstadoIlegivel:
+                if len(brutas) > 1:
+                    raise
+                # One unparseable line and nothing verified: the
+                # first append itself crashed. Start over, loudly
+                # enough that the dropped bytes are not a secret.
+                try:
+                    json.loads(brutas[0])
+                except ValueError:
+                    journal.write_text("", encoding="utf-8")
+                    brutas, relatorio = [], {"checkpoints_verificados": 0,
+                                             "problema": ""}
+                else:
+                    raise
+            if relatorio["problema"]:
+                verificadas = relatorio["checkpoints_verificados"]
+                if not (verificadas == len(brutas) - 1
+                        and "truncada" in relatorio["problema"]):
+                    raise EstadoIlegivel(
+                        f"journal {journal} nao verificavel "
+                        f"({relatorio['problema']}); recusando anexar "
+                        "sobre uma cadeia quebrada/adulterada")
+                # Crash mid-append: keep the verified prefix only.
+                journal.write_text(
+                    "\n".join(brutas[:verificadas]) + "\n",
+                    encoding="utf-8")
+                brutas = brutas[:verificadas]
+            if brutas:
+                ultima = json.loads(brutas[-1])
+                anterior, seq = ultima["hash"], ultima["seq"]
+        corpo = {"seq": seq + 1, "quando": quando, "estado": estado}
+        linha = {**corpo, "anterior": anterior,
+                 "hash": _hash_linha(anterior, corpo)}
+        with open(journal, "a", encoding="utf-8") as f:
+            f.write(json.dumps(linha, ensure_ascii=False,
+                               allow_nan=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        return linha
 
 
-def _ler_linhas(journal: Path) -> list[dict]:
-    if not Path(journal).exists():
-        return []
-    linhas = []
-    for bruta in Path(journal).read_text(encoding="utf-8").splitlines():
-        if bruta.strip():
-            linhas.append(json.loads(bruta))
-    return linhas
 
 
 def replay_journal(journal: Path) -> tuple[dict, dict]:

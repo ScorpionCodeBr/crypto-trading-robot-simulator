@@ -5,8 +5,22 @@ It only moves numbers in memory. It does not connect to any exchange, DEX or wal
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 
 from .config import Config
+
+
+def _preco_valido(preco) -> bool:
+    """A price that can be a market: finite and positive.
+
+    Adversarial round 2026-12-18: a 0.0 price stopped a long out
+    for US$ 0 (position destroyed), a NaN price was bought (every
+    NaN comparison is False, so `preco <= 0` let it through), a
+    negative price opened a "short" with a positive quantity, and
+    0.0 crashed abrir_short with ZeroDivisionError. Data quality
+    breakers run in shadow only, so the wallet itself must refuse.
+    """
+    return isinstance(preco, (int, float)) and isfinite(preco) and preco > 0
 
 
 @dataclass
@@ -69,7 +83,7 @@ class Carteira:
         The live agent does not call this method — it sizes buys
         inline in rodar_ciclo — so no live thesis changes behaviour.
         """
-        if score < self.config.score_minimo or preco <= 0:
+        if score < self.config.score_minimo or not _preco_valido(preco):
             return False
         pos = self.posicoes.get(moeda)
         if pos is not None and pos["qtd"] < 0:
@@ -88,7 +102,14 @@ class Carteira:
             # no trade. (US$ 1 minimum keeps weekly re-evaluation from
             # recording cent-sized top-ups as trades.)
             return False
-        taxa = valor * taxa_pct
+        # Cents-exact (gate P0.5, 2026-12-18): the fee deducted is
+        # config.custo_trade -- the same rounded number recorded.
+        # The unrounded fee differed from the recorded one by up to
+        # half a cent, enough to flip the saved cash by a cent
+        # against the history (gross US$ 130.00: fee 0.195 deducted,
+        # 0.20 recorded).
+        valor = round(valor, 2)
+        taxa = self.config.custo_trade(valor)
         qtd_nova = (valor - taxa) / preco
         self.caixa_usd -= valor
         if pos:
@@ -115,8 +136,8 @@ class Carteira:
     def cooldown_restante(self, moeda: str, ciclo: int) -> int:
         """Cycles of cooldown still left for this coin (0 if none)."""
         inicio = self.cooldowns.get(moeda)
-        if inicio is None:
-            return 0
+        if inicio is None or ciclo < inicio:
+            return 0   # a future start is not an 8-cycle cooldown
         return max(0, self.config.cooldown_pos_stop_ciclos - (ciclo - inicio))
 
     def verificar_stop(self, precos_atuais: dict[str, float],
@@ -136,15 +157,14 @@ class Carteira:
         for moeda in list(self.posicoes):
             pos = self.posicoes[moeda]
             preco = precos_atuais.get(moeda)
-            if preco is None:
-                continue
+            if not _preco_valido(preco) or not _preco_valido(pos["preco_medio"]):
+                continue   # no market price, no stop: never sell for 0
             variacao = (preco - pos["preco_medio"]) / pos["preco_medio"]
             if pos["qtd"] < 0:
                 # Short: loses if the price RISES. Stop at +10%.
                 if variacao >= self.config.stop_short_pct:
-                    taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
-                    custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
-                    taxa = -pos["qtd"] * preco * taxa_fut
+                    taxa = self.config.custo_trade(-pos["qtd"] * preco, "short")
+                    custo_recompra = round(-pos["qtd"] * preco + taxa, 2)
                     # Net of the buy-back fee; the entry fee is
                     # already embedded in qtd (gate P0.5).
                     lucro = round(-pos["qtd"] * (pos["preco_medio"] - preco) - taxa, 2)
@@ -166,9 +186,8 @@ class Carteira:
                     })
                 continue
             if variacao <= -self.config.stop_loss_pct:
-                taxa_spot = self.config.taxa_spot_pct + self.config.slippage_pct
-                valor = pos["qtd"] * preco * (1 - taxa_spot)
-                taxa = pos["qtd"] * preco * taxa_spot
+                taxa = self.config.custo_trade(pos["qtd"] * preco)
+                valor = round(pos["qtd"] * preco - taxa, 2)
                 lucro = round(pos["qtd"] * (preco - pos["preco_medio"]) - taxa, 2)
                 self.caixa_usd += valor
                 self.trades.append(
@@ -196,16 +215,23 @@ class Carteira:
         """
         if moeda not in self.config.short_moedas or score > self.config.score_maximo_short:
             return False
+        if not _preco_valido(preco):
+            return False
         if moeda in self.posicoes:
             return False
-        valor = self.config.capital_inicial * self.config.short_pct
-        # Binance fees (futures): taker 0.05% + slippage 0.05% = 0.10%.
-        custo = valor * (self.config.taxa_futures_pct + self.config.slippage_pct)
+        valor = round(self.config.capital_inicial * self.config.short_pct, 2)
+        # Binance fees (futures): taker 0.05% + slippage 0.05% = 0.10%,
+        # cents-exact from config (the number the history records).
+        custo = self.config.custo_trade(valor, "short")
         if valor <= custo:
             return False
         qtd = -(valor - custo) / preco
         self.caixa_usd += valor - custo
-        self.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco, "tipo": "short"}
+        # Quantity NOT rounded to 6 decimals (2026-12-18): on a
+        # US$ 99,991 coin that rounding invented/destroyed up to
+        # ~US$ 0.05 of liability against the cash received. New
+        # shorts are suspended, so no live position changes.
+        self.posicoes[moeda] = {"qtd": qtd, "preco_medio": preco, "tipo": "short"}
         self.trades.append(Trade(moeda, "short", preco, round(valor, 2), f"score {score}", round(custo, 2)))
         return True
 
@@ -218,11 +244,10 @@ class Carteira:
         (gate P0.5).
         """
         pos = self.posicoes.get(moeda)
-        if not pos or pos["qtd"] >= 0:
+        if not pos or pos["qtd"] >= 0 or not _preco_valido(preco):
             return 0.0
-        taxa_fut = self.config.taxa_futures_pct + self.config.slippage_pct
-        taxa = -pos["qtd"] * preco * taxa_fut
-        custo_recompra = -pos["qtd"] * preco * (1 + taxa_fut)
+        taxa = self.config.custo_trade(-pos["qtd"] * preco, "short")
+        custo_recompra = round(-pos["qtd"] * preco + taxa, 2)
         lucro_liquido = round(-pos["qtd"] * (pos["preco_medio"] - preco) - taxa, 2)
         self.caixa_usd -= custo_recompra
         self.trades.append(Trade(moeda, "venda", preco, round(custo_recompra, 2), "short closed", round(taxa, 2)))
