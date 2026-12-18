@@ -92,38 +92,55 @@ decision. See `ROADMAP.md`.
 
 ## Quickstart — under 5 minutes
 
+You need, before the first command: **git**, **Python 3.10 or newer**,
+and a terminal. This is a command-line project -- there is no
+installer and no window to open; everything below is typed. If you
+have never used a terminal, the honest expectation is that this
+quickstart is not for you yet, and the live record on GitHub (see
+"How to follow it") is the readable part.
+
 ```bash
 git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
 cd crypto-trading-robot-simulator
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e .[dev]
+pip install -e ".[dev]"
 
 # Demo with synthetic data (no internet needed) — measured ~1 second
 # on a warm machine (2026-12-18); a cold first run can take longer
 python3 -m simulador.main --demo
 
 # Score coins, backtest, and report (all demo mode)
-PYTHONPATH=src python3 -m simulador.main score --demo
-PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
-PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
+python3 -m simulador.main score --demo
+python3 -m simulador.main backtest --demo --walk-forward
+python3 -m simulador.main relatorio --demo --walk-forward
 
 # Read the live record (read-only, no network): one panel with every
 # model, fees and gate clocks; the tournament judgement with
 # same-window rulers; history-vs-state reconciliation
-PYTHONPATH=src python3 -m simulador.painel
-PYTHONPATH=src python3 -m simulador.julgamento_torneio
-PYTHONPATH=src python3 -m simulador.reconciliacao_estado
+python3 -m simulador.painel
+python3 -m simulador.julgamento_torneio
+python3 -m simulador.reconciliacao_estado
+# The simulated robot cohort (separate dated sample, 12 theses plus
+# the buy-and-hold/DCA rulers; report in Portuguese; it says so
+# plainly before it is born, and "too early" until a pre-registered
+# floor -- no model has proved anything)
+python3 -m simulador.relatorio_coorte
 ```
 
 With real prices (no key, no login):
 
 ```bash
-PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
 ```
 
-Run every command from the repository root, with `PYTHONPATH=src`.
-The old mode (`python3 -m simulador.main --demo`) still works.
-Requires Python 3.10+. The full test suite (offline, mocked data):
+Run every command from the repository root, because `state/` and
+`results/` are relative to it. No `PYTHONPATH=src` prefix is needed
+after the editable install above -- it puts the package on Python's
+path (verified in a clean virtual environment on 2026-12-18; older
+versions of this manual carried the prefix everywhere, which was
+redundant). The prefix still works, and it is the way to run from a
+clean checkout without installing anything, as in the recorded-data
+backtest above. The full test suite (offline, mocked data):
 
 ```bash
 python3 -m pytest tests/ -q
@@ -132,8 +149,8 @@ python3 -m pytest tests/ -q
 ### Windows (PowerShell)
 
 The bash block above does not run as written on Windows: there is no
-`source`, `python3` may not exist, and `PYTHONPATH=src command` is not
-PowerShell syntax. The same quickstart, translated (added 2026-12-18
+`source` and `python3` may not exist. The same quickstart,
+translated (added 2026-12-18
 after a hidden-client review found Windows missing from the manual;
 not yet retested on a real Windows machine -- if a command differs on
 yours, that report is the proof this section still owes):
@@ -144,7 +161,6 @@ cd crypto-trading-robot-simulator
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-$env:PYTHONPATH = "src"
 python -m simulador.main --demo
 python -m simulador.painel
 python -m simulador.reconciliacao_estado
@@ -284,22 +300,71 @@ The HTML report is also kept as an artifact for 30 days.
 
 ## Structure
 
-```
-src/simulador/
-  config.py      # portfolio rules: capital, limits, stop, filters
-  data.py        # real prices: Binance (no key), CoinGecko whole-cycle fallback, source recorded
-  dex.py         # DEX pairs via DexScreener (no key, read-only)
-  antigolpe.py   # risk filters for DEX pairs
-  scoring.py     # score v2, 0-100, documented weights
-  portfolio.py   # paper portfolio: buy, sell, stop
-  metricas.py    # return, drawdown, Sharpe, Sortino, win rate, CAGR
-  backtest.py    # backtest + walk-forward (train/test)
-  relatorio.py   # HTML report, no external dependencies
-  main.py        # CLI: score, backtest, dex, relatorio
-  agente.py      # 24/7 cycle: score, trade on paper, funding, sleeves
-tests/           # pytest, with mocked data (no internet)
-```
+51 modules in `src/simulador/`, grouped by the job they do. A test
+(`tests/test_readme_estrutura.py`) fails when a module is added or
+removed without this list following, so it cannot quietly go stale
+again -- it listed 11 modules on 2026-12-18 while the package held 51.
 
+- **The live paper cycle** -- `agente.py` (the hourly cycle and the
+  frozen thesis variants), `config.py` (wallet rules and fees, single
+  source), `data.py` (real prices, one source per cycle, source
+  recorded), `rede.py` (rate-limit and ban policy for public data),
+  `scoring.py` (score v2, 0-100, documented weights), `portfolio.py`
+  (fictitious wallet: buy, sell, stop, short), `teses_torneio.py`
+  (the nine tournament theses), `governador.py` (risk governor),
+  `ciclo_idempotente.py` (a duplicated cycle is refused; a crash
+  mid-save finishes exactly once), `estado_atomico.py` (atomic state,
+  backups, verifiable journal), `funding_liquidado.py` (settled
+  funding ledger and auditable corrections), `sombra_ciclo.py`,
+  `qualidade_dados.py`, `risco_sombra.py`, `livro_sombra.py` and
+  `intencoes_sombra.py` (shadow breakers, shadow risk, the real
+  top-of-book and shadow order intents recorded every cycle; they
+  block nothing live), `alerta_ciclo.py` (silence itself alerts),
+  `monitoramento.py` (structured events and cycle health).
+- **Market lookup** -- `dex.py` (DEX pairs, public API, no key,
+  read-only), `antigolpe.py` (risk filters for those pairs; passing
+  them does not mean a token is safe).
+- **The simulated robot cohort** (separate dated sample,
+  `ROBOT_COHORT.md`) -- `coorte_robo.py` (12 theses plus the rulers
+  through the robot path), `coorte_livro.py` (its ledger and
+  persistence), `intencao.py` (the single order-intent contract),
+  `intencao_primeiro.py` (intent-first engine; the live P1 path does
+  not switch to it mid-sample), `limites_pre_trade.py` (pre-trade
+  limits derived from each thesis, never invented),
+  `execucao_simulada.py` (faithful simulated execution: real spread,
+  fees, slippage).
+- **Evidence and gates** -- `portao.py` (the pre-registered P0/P1/P2
+  gate), `evidencia_p1.py`, `regime_p1.py`, `evidencia_funding.py`
+  and `evidencia_p2.py` (mechanical collectors; calendar evidence is
+  never faked), `julgamento_torneio.py` (same-window rulers from each
+  birth, no verdict before the floor), `reconciliacao_estado.py`
+  (history replayed against state, divergences named),
+  `custos_diagnostico.py` (gross vs every cost), `validacao.py`
+  (honest validation diagnostics, never gate evidence), `reguas.py`
+  (the closed denominators behind every percentage; generates
+  `REGUAS.md`).
+- **Commands and reports** -- `main.py` (CLI: score, backtest, dex,
+  relatorio, ciclo, autoavaliacao, relatorio-financeiro, portao-p1,
+  portao-p2, funding-evidencia, funding-coletar), `painel.py`
+  (read-only panel with every model, fees and gate clocks),
+  `relatorio_coorte.py` (cohort report, read-only, in Portuguese),
+  `relatorio.py` and `relatorio_financeiro.py` (HTML reports, no
+  external dependencies), `autoavaliacao.py` (the agent's report to
+  itself), `backtest.py` (the same engine as the live agent, plus
+  walk-forward), `metricas.py` (return, drawdown, Sharpe, Sortino,
+  win rate, CAGR).
+- **Future robot, prepared and off** -- nothing here can trade:
+  `order_machine.py` (intent to pre-trade risk to idempotent send),
+  `mock_exchange.py` (the only transport that ships),
+  `ensaio_mock.py` (end-to-end mock rehearsal), `exchange_adapter.py`
+  (adapter off behind the gate), `testnet.py` (offline guard for a
+  future testnet layer), `credential_guard.py` (credential handling
+  designed without any credential), `kill_switch.py` (emergency
+  stop, offline preparation).
+
+`tests/` holds the pytest suite (mocked or recorded data, no
+internet); `state/` is the committed live record the cloud cycle
+writes back each hour.
 ## Documentation
 
 - `ARCHITECTURE.md` — how the project is organized

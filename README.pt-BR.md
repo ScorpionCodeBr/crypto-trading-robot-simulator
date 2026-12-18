@@ -80,7 +80,17 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 
 **Números honestos:** **em 2026-12-18, nenhum modelo provou nada
 ainda** — a amostra viva P1 continua em curso, nenhuma tese atingiu
-o piso pré-registrado, e nada abaixo é promessa de ganho. No re-run
+o piso pré-registrado, e nada abaixo é promessa de ganho. Desde
+2026-12-18 uma **coorte do robô simulado** (`ROBOT_COHORT.md`, em
+inglês) roda ao lado: amostra nova, separada e datada, pré-registrada
+antes do primeiro ciclo, com 12 teses úteis mais as réguas
+buy-and-hold/DCA dentro dela (14 carteiras fictícias de US$ 10.000)
+pelo caminho do robô — intenção primeiro, limites pré-trade da própria
+tese e execução fiel simulada com spread real. Ela **não** é a P1 nem
+a P2, não fecha portão nenhum, e o relatório dela
+(`python3 -m simulador.relatorio_coorte`, só leitura, em português)
+diz "ainda não nasceu" antes do primeiro ciclo elegível e "cedo
+demais" até um piso pré-registrado ser atingido. No re-run
 de 2026-12-15 com o motor unificado
 sobre dados gravados (portão P0.1 em `PORTAO.md`), a controle-v2 fez
 **+5,82% em 90 dias** — e ela nunca shorta (`permitir_short=False`),
@@ -129,11 +139,18 @@ corrigidos. O relatório HTML também fica como artefato por 30 dias.
 
 ## Como rodar — em menos de 5 minutos
 
+Você precisa, antes do primeiro comando: **git**, **Python 3.10 ou
+mais novo** e um terminal. Este é um projeto de linha de comando —
+não há instalador nem janela para abrir; tudo abaixo é digitado. Se
+você nunca usou um terminal, a expectativa honesta é que este passo a
+passo ainda não é para você, e a parte legível é o registro vivo no
+GitHub (veja "Como acompanhar").
+
 ```bash
 git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
 cd crypto-trading-robot-simulator
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e .[dev]
+pip install -e ".[dev]"
 
 # Demonstração com dados sintéticos (sem internet) — medida em
 # ~1 segundo numa máquina já aquecida (2026-12-18); a primeira
@@ -141,16 +158,21 @@ pip install -e .[dev]
 python3 -m simulador.main --demo
 
 # Pontuar moedas, backtest e relatório (tudo em modo demo)
-PYTHONPATH=src python3 -m simulador.main score --demo
-PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
-PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
+python3 -m simulador.main score --demo
+python3 -m simulador.main backtest --demo --walk-forward
+python3 -m simulador.main relatorio --demo --walk-forward
 
 # Ler o registro vivo (só leitura, sem rede): painel único com todos
 # os modelos, taxas e relógios do portão; julgamento do torneio com
 # réguas da mesma janela; reconciliação histórico x estado
-PYTHONPATH=src python3 -m simulador.painel
-PYTHONPATH=src python3 -m simulador.julgamento_torneio
-PYTHONPATH=src python3 -m simulador.reconciliacao_estado
+python3 -m simulador.painel
+python3 -m simulador.julgamento_torneio
+python3 -m simulador.reconciliacao_estado
+# A coorte do robô simulado (amostra separada e datada, 12 teses mais
+# as réguas buy-and-hold/DCA; diz "ainda não nasceu" antes do primeiro
+# ciclo e "cedo demais" até um piso pré-registrado — nenhum modelo
+# provou nada)
+python3 -m simulador.relatorio_coorte
 ```
 
 Com preços reais (Binance; CoinGecko só se ela não devolver nada —
@@ -159,15 +181,20 @@ segundo bloco de DEX usa um endereço de exemplo que você precisa
 trocar pelo seu:
 
 ```bash
-PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
-PYTHONPATH=src python3 -m simulador.main dex --busca SOL
+python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+python3 -m simulador.main dex --busca SOL
 # troque o placeholder por um endereço real de token:
-PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
+python3 -m simulador.main dex --token <endereco-do-token>
 ```
 
-> Rode os comandos a partir da raiz do repositório, com `PYTHONPATH=src`.
-> O modo antigo (`python3 -m simulador.main --demo`) continua funcionando.
-> Exige Python 3.10+. A suíte completa de testes (offline, dados mockados):
+Rode os comandos a partir da raiz do repositório, porque `state/` e
+`results/` são relativos a ela. Depois da instalação editável acima,
+você **não** precisa do prefixo `PYTHONPATH=src`: ela coloca o pacote
+no caminho do Python (conferido num ambiente virtual limpo em
+2026-12-18; versões anteriores deste manual carregavam o prefixo em
+tudo, e ele era redundante). O prefixo continua funcionando, e é o
+jeito de rodar de um clone limpo sem instalar nada. A suíte completa
+de testes (offline, dados mockados):
 
 ```bash
 python3 -m pytest tests/ -q
@@ -176,8 +203,8 @@ python3 -m pytest tests/ -q
 ### Windows (PowerShell)
 
 O bloco bash acima não roda como está escrito no Windows: não existe
-`source`, `python3` pode não existir, e `PYTHONPATH=src comando` não
-é sintaxe do PowerShell. O mesmo passo a passo, traduzido (acrescentado
+`source` e `python3` podem não existir. O mesmo passo a passo,
+traduzido (acrescentado
 em 2026-12-18 depois que uma revisão de cliente oculto encontrou o
 Windows fora do manual; **ainda não retestado num Windows real** — se
 algum comando for diferente no seu, esse relato é justamente a prova
@@ -189,7 +216,6 @@ cd crypto-trading-robot-simulator
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-$env:PYTHONPATH = "src"
 python -m simulador.main --demo
 python -m simulador.painel
 python -m simulador.reconciliacao_estado
@@ -205,21 +231,72 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-```
-src/simulador/
-  config.py      # regras da carteira: capital, limites, stop, filtros
-  data.py        # preços reais: Binance (sem chave), CoinGecko de reserva
-  dex.py         # pares de DEX via DexScreener (sem chave, só leitura)
-  antigolpe.py   # filtros de risco para pares de DEX
-  scoring.py     # score v2, 0-100, pesos documentados
-  portfolio.py   # carteira fictícia: comprar, vender, stop
-  metricas.py    # retorno, drawdown, Sharpe, Sortino, win rate, CAGR
-  backtest.py    # backtest + walk-forward (treino/teste)
-  relatorio.py   # relatório HTML, sem dependências externas
-  main.py        # CLI: score, backtest, dex, relatorio
-tests/           # pytest, com dados mockados (sem internet)
-```
+51 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
+ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
+de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
 
+- **O ciclo vivo fictício** — `agente.py` (o ciclo horário e as
+  variantes congeladas das teses), `config.py` (regras da carteira e
+  taxas, fonte única), `data.py` (preços reais, uma fonte por ciclo,
+  fonte registrada), `rede.py` (política de limite de requisições dos
+  dados públicos), `scoring.py` (score v2, 0-100, pesos documentados),
+  `portfolio.py` (carteira fictícia: comprar, vender, stop, short),
+  `teses_torneio.py` (as nove teses do torneio), `governador.py`
+  (governador de risco), `ciclo_idempotente.py` (ciclo duplicado é
+  recusado; uma queda no meio de salvar termina exatamente uma vez),
+  `estado_atomico.py` (estado atômico, backups, diário verificável),
+  `funding_liquidado.py` (livro de funding liquidado e correções
+  auditáveis), `sombra_ciclo.py`, `qualidade_dados.py`,
+  `risco_sombra.py`, `livro_sombra.py` e `intencoes_sombra.py`
+  (breakers, risco, livro de ofertas real e intenções em sombra,
+  registrados todo ciclo; não bloqueiam nada ao vivo),
+  `alerta_ciclo.py` (o silêncio em si alerta), `monitoramento.py`
+  (eventos estruturados e saúde do ciclo).
+- **Busca de mercado** — `dex.py` (pares de DEX, API pública, sem
+  chave, só leitura), `antigolpe.py` (filtros de risco desses pares;
+  passar neles não significa que o token é seguro).
+- **A coorte do robô simulado** (amostra separada e datada,
+  `ROBOT_COHORT.md`) — `coorte_robo.py` (12 teses mais as réguas pelo
+  caminho do robô), `coorte_livro.py` (o livro e a persistência dela),
+  `intencao.py` (o contrato único de intenção de ordem),
+  `intencao_primeiro.py` (motor intenção-primeiro; o caminho vivo da
+  P1 não troca para ele no meio da amostra), `limites_pre_trade.py`
+  (limites pré-trade derivados de cada tese, nunca inventados),
+  `execucao_simulada.py` (execução fiel simulada: spread real, taxas,
+  slippage).
+- **Evidência e portões** — `portao.py` (o portão P0/P1/P2
+  pré-registrado), `evidencia_p1.py`, `regime_p1.py`,
+  `evidencia_funding.py` e `evidencia_p2.py` (coletores mecânicos;
+  evidência de calendário nunca é fingida), `julgamento_torneio.py`
+  (réguas da mesma janela desde cada nascimento, sem veredito antes
+  do piso), `reconciliacao_estado.py` (histórico reproduzido contra o
+  estado, divergências nomeadas), `custos_diagnostico.py` (bruto
+  contra cada custo), `validacao.py` (diagnósticos honestos de
+  validação, nunca evidência de portão), `reguas.py` (os denominadores
+  fechados por trás de cada porcentagem; gera `REGUAS.md`).
+- **Comandos e relatórios** — `main.py` (CLI: score, backtest, dex,
+  relatorio, ciclo, autoavaliacao, relatorio-financeiro, portao-p1,
+  portao-p2, funding-evidencia, funding-coletar), `painel.py` (painel
+  só leitura com todos os modelos, taxas e relógios do portão),
+  `relatorio_coorte.py` (relatório da coorte, só leitura, em
+  português), `relatorio.py` e `relatorio_financeiro.py` (relatórios
+  HTML, sem dependências externas), `autoavaliacao.py` (o relatório do
+  agente para ele mesmo), `backtest.py` (o mesmo motor do agente vivo,
+  mais walk-forward), `metricas.py` (retorno, drawdown, Sharpe,
+  Sortino, win rate, CAGR).
+- **Robô futuro, preparado e desligado** — nada aqui consegue operar:
+  `order_machine.py` (intenção, risco pré-trade, envio idempotente),
+  `mock_exchange.py` (o único transporte que acompanha o projeto),
+  `ensaio_mock.py` (ensaio completo em mock), `exchange_adapter.py`
+  (adaptador desligado atrás do portão), `testnet.py` (guarda offline
+  de uma futura camada de testnet), `credential_guard.py` (tratamento
+  de credencial desenhado sem credencial nenhuma), `kill_switch.py`
+  (parada de emergência, preparação offline).
+
+`tests/` guarda a suíte pytest (dados mockados ou gravados, sem
+internet); `state/` é o registro vivo que o ciclo na nuvem commita de
+volta a cada hora.
 ## Documentação
 
 - `ARCHITECTURE.md` — como o projeto é organizado
