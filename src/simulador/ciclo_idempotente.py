@@ -121,6 +121,37 @@ def ciclo_duplicado(agora: str, ultimo: datetime | None) -> bool:
     return atual - ultimo < timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
 
 
+def mensagem_ciclo_futuro(agora: str, ultimo: datetime,
+                          testemunha: str, ressalva: str = "") -> str | None:
+    """The future-record words for one wallet, or None when it is not.
+
+    One wording for every per-wallet interval guard, so the cohort
+    (``coorte_robo``, named queue 2026-12-18) does not grow a second
+    diagnosis that can drift from this one: only the witness differs
+    -- the live wallet's latest of marker, evolution and history, the
+    cohort thesis's last tape line -- plus any reservation the
+    caller's own guard needs (an exact cohort cycle key already on
+    the tape stays a named no-op, so its first accepted instant is
+    the interval guard's, qualified).  Words only: the caller has
+    already refused by its own predicate, and nothing here accepts,
+    refuses or corrects anything.
+    """
+    atual = _instante(agora)
+    if atual is None or ultimo <= atual:
+        return None
+    livre = ultimo + timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
+    return (f"cycle refused, not a duplicate: the last recorded "
+            f"cycle {ultimo.isoformat()} is {ultimo - atual} in "
+            f"the future relative to this cycle {agora} -- a "
+            f"wrong clock, or a corrupted or edited record "
+            f"({testemunha}); "
+            f"the guard refuses every cycle of this wallet "
+            f"before {livre.isoformat()}, the first instant it "
+            f"accepts ({INTERVALO_MINIMO_MINUTOS} minutes after "
+            f"that record){ressalva}; nothing was decided, charged "
+            "or written, and nothing was corrected automatically")
+
+
 def mensagem_recusa_ciclo(agora: str, ultimo: datetime) -> str:
     """Why a refused cycle was refused, in words that fit the case.
 
@@ -139,20 +170,12 @@ def mensagem_recusa_ciclo(agora: str, ultimo: datetime) -> str:
     ever be freed before time catches up is a dated decision, not
     a message edit.
     """
-    atual = _instante(agora)
-    if atual is not None and ultimo > atual:
-        livre = ultimo + timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
-        return (f"cycle refused, not a duplicate: the last recorded "
-                f"cycle {ultimo.isoformat()} is {ultimo - atual} in "
-                f"the future relative to this cycle {agora} -- a "
-                "wrong clock, or a corrupted or edited record (the "
-                "last cycle is the latest of the state marker, the "
-                "evolution and the history, so check all three); "
-                f"the guard refuses every cycle of this wallet "
-                f"before {livre.isoformat()}, the first instant it "
-                f"accepts ({INTERVALO_MINIMO_MINUTOS} minutes after "
-                "that record); nothing was decided, charged or "
-                "written, and nothing was corrected automatically")
+    futuro = mensagem_ciclo_futuro(
+        agora, ultimo,
+        "the last cycle is the latest of the state marker, the "
+        "evolution and the history, so check all three")
+    if futuro is not None:
+        return futuro
     return (f"duplicate cycle refused: last cycle {ultimo.isoformat()}, "
             f"this one {agora}, under the "
             f"{INTERVALO_MINIMO_MINUTOS}-minute minimum for an hourly "

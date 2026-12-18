@@ -150,7 +150,7 @@ def _coorte(base, ultimo):
     (pasta / "manifesto.json").write_text(
         json.dumps({"teses": [], "reguas": ["dca"]}))
     (pasta / "dca" / "ciclos.jsonl").write_text(
-        json.dumps({"chave": ultimo, "ciclo": 3}) + "\n")
+        json.dumps({"chave": ultimo, "ciclo": 3, "tese": "dca"}) + "\n")
 
 
 def test_coorte_atrasada_registra_e_coorte_em_dia_recusa(tmp_path):
@@ -163,7 +163,7 @@ def test_coorte_atrasada_registra_e_coorte_em_dia_recusa(tmp_path):
     assert ciclo_ja_observado(base / FITAS[2], T_RETRY)
     # A torn final line is not a cycle, and this check never cuts it.
     caminho = base / "coorte_robo" / "dca" / "ciclos.jsonl"
-    caminho.write_text(json.dumps({"chave": T_ANTES, "ciclo": 3}) + "\n"
+    caminho.write_text(json.dumps({"chave": T_ANTES, "ciclo": 3, "tese": "dca"}) + "\n"
                        + '{"chave": "2026-12-18T15:5')
     assert ciclo_ja_observado(base / FITAS[2], T_RETRY) is None
     assert caminho.read_text().endswith('"2026-12-18T15:5')

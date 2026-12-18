@@ -323,10 +323,29 @@ def _rodar_tese(nome, series, config, agora, funding_rates,
         # hourly cycle arriving twice. Without this, a duplicate the
         # live wallets refuse would still advance the cohort's DCA
         # clock and cooldowns.
-        from simulador.ciclo_idempotente import INTERVALO_MINIMO_MINUTOS
+        from simulador.ciclo_idempotente import (INTERVALO_MINIMO_MINUTOS,
+                                                 mensagem_ciclo_futuro)
         decorridos = (_instante(agora) - _instante(ultima["chave"])
                       ).total_seconds() / 60
         if decorridos < INTERVALO_MINIMO_MINUTOS:
+            # A last line in the future is not a duplicate (named
+            # queue 2026-12-18): the base said "ciclo duplicado:
+            # -1440.0 min" and returned ja_gravado, which
+            # rodar_coorte drops -- a wallet stopped until time
+            # catches up was invisible, under words that were not
+            # true. Same predicate, same refusal, nothing written;
+            # parada reaches problemas, and the words are the live
+            # guard's own, with this tape as the witness. Whether a
+            # wallet may ever be freed early is a dated decision.
+            futuro = mensagem_ciclo_futuro(
+                agora, _instante(ultima["chave"]),
+                "the last cycle is the last line of this thesis's "
+                "cohort tape (ciclos.jsonl), so check that tape",
+                ressalva=" (an exact cycle key already on the tape "
+                         "stays a named no-op)")
+            if futuro is not None:
+                return {"tese": nome, "estado": "parada",
+                        "motivo": futuro}
             return {"tese": nome, "estado": "ja_gravado",
                     "motivo": (f"ciclo duplicado: {decorridos:.1f} min "
                                f"desde o ultimo, abaixo do minimo de "
