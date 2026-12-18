@@ -26,6 +26,28 @@ Comparisons, in order of honesty:
    the accumulated ``delta_vs_ideal`` of the fills plus the refusals
    the live engine never had.
 
+The execution account closes, visibly (2026-12-18, a real reading
+defect found at the cohort's live birth): spread, impact and latency
+are measured FROM the book mid, so fees plus those three never added
+up to what execution cost against the reference price -- at birth
+US$ 28.74 + 12.05 against a US$ 44.61 difference, and a rigorous
+reader rightly suspected a leak where there was none. The missing
+parcel is the signed distance between the collected book mid and the
+cycle's reference/valuation price. It is not a fee and not a venue
+cost: it is a valuation-price difference, positive when it ran
+against the wallet on that fill and negative when it ran in its
+favor (a buy under the reference, a sale above it). The report now
+prints the whole account -- fees + spread + impact + latency +
+mid-versus-reference + a named rounding residual = execution
+against the reference prices -- derived only from fields every fill
+already records (``mid``, ``preco_referencia``, ``quantidade``,
+``valor_executado_usd``, ``taxa_usd`` and the three components), so
+nothing the live cycle writes changes mid-sample. That account is
+NOT the wallet's change in value: market movement since each
+reference price also enters the value, and the two coincide only
+when every fill happened at the valuation price still in force, as
+at birth.
+
 A verdict above the floor is eligibility for consideration under
 PORTAO.md, never "proved", never an automatic switch, never real
 money. Below the floor the word is "cedo demais" and sorting the
@@ -71,6 +93,58 @@ def _fechamento(linha: dict, config) -> float:
                           + (spread if spread is not None
                              else _SPREAD_SUPOSTO) / 2.0)
     return round(total, 2)
+
+
+# The account below is exact before presentation rounding. At the
+# 4 decimals the JSON carries, the rounded parcels may miss the
+# rounded total by at most this much. Printed to cents the equation
+# closes exactly, because the printed rounding parcel also absorbs
+# the parcels' cent rounding (at most US$ 0.03 of presentation).
+_TOLERANCIA_CONTA_USD = 0.001
+
+
+def _conta_execucao(fills: list) -> dict:
+    """Execution against the reference prices, every parcel named.
+
+    One place, one truth: per wallet and for the whole cohort alike,
+    from recorded fill fields only -- the live cycle writes nothing
+    new for this. Sign convention, the same on both sides: positive
+    ran against the wallet, negative in its favor. Spread, impact
+    and latency start at the book mid (``execucao_simulada``), so the
+    signed mid-versus-reference distance is the parcel that carries
+    the account from the mid back to the price the thesis decided at
+    and the cycle valued at. It is a price difference, never a fee.
+    With no book the assumed mid IS the cycle price, so that parcel
+    is zero there, by construction. The residual is what rounding
+    left behind -- booked cents, the components' 4 decimals, and a
+    price grid if one is ever enabled -- named, never absorbed into
+    a parcel it does not belong to. The total is fees plus the booked
+    executed value against the reference value, so the parcels add
+    up to it before presentation rounding (tolerance above).
+    """
+    taxas = spread = impacto = latencia = mid_ref = executado = 0.0
+    for e in fills:
+        sinal = 1.0 if e["lado"] == "comprar" else -1.0
+        taxas += e["taxa_usd"]
+        spread += e["custo_spread_usd"]
+        impacto += e["custo_impacto_usd"]
+        latencia += e["custo_latencia_usd"]
+        mid_ref += sinal * e["quantidade"] * (
+            e["mid"] - e["preco_referencia"])
+        executado += sinal * (e["valor_executado_usd"]
+                              - e["quantidade"] * e["preco_referencia"])
+    return {
+        "fills": len(fills),
+        "taxas_usd": round(taxas, 4),
+        "custo_spread_usd": round(spread, 4),
+        "custo_impacto_usd": round(impacto, 4),
+        "custo_latencia_usd": round(latencia, 4),
+        "diferenca_mid_referencia_usd": round(mid_ref, 4),
+        "residuo_arredondamento_usd": round(
+            executado - (spread + impacto + latencia + mid_ref), 4),
+        "total_usd": round(taxas + executado, 4),
+        "tolerancia_arredondamento_usd": _TOLERANCIA_CONTA_USD,
+    }
 
 
 def _realizado(linhas: list) -> tuple[float, list]:
@@ -179,6 +253,9 @@ def _resumir(nome: str, linhas: list, capital: float, config,
         "custo_impacto_usd": round(sum(e["custo_impacto_usd"] for e in fills), 2),
         "custo_latencia_usd": round(sum(e["custo_latencia_usd"] for e in fills), 2),
         "delta_vs_ideal_usd": round(sum(e["delta_vs_ideal_usd"] for e in fills), 2),
+        # The closing account (4 decimals); the three 2-decimal
+        # components above stay for the readers that already use them.
+        "conta_execucao": _conta_execucao(fills),
         "trades": len(fills),
         "fechados": sum(1 for e in fills if e.get("zerou_posicao")),
         "eventos": _eventos_contados(nome, linhas),
@@ -299,6 +376,11 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
                       - reguas[regua]["retorno_liquido_pct"], 2)
                 if regua in reguas else None)
         r["veredito"] = _veredito(nome, r, reguas, resumos)
+    # The cohort account from the fills themselves, through the same
+    # helper as each wallet -- never a second sum that could drift.
+    conta = _conta_execucao(
+        [e for linhas in fitas.values() for l in linhas
+         for e in l.get("eventos", []) if e.get("tipo") == "fill"])
     ultimo = max((r["ultimo_ciclo"] for r in resumos.values()), default=None)
     bh = reguas.get("buy_and_hold")
     return {
@@ -323,6 +405,24 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
                                      for r in resumos.values()), 2),
         "taxa_fechamento_usd": round(sum(r["taxa_fechamento_usd"]
                                          for r in resumos.values()), 2),
+        "conta_execucao": conta,
+        "conta_execucao_leitura": (
+            "taxas + spread + impacto + latência + diferença "
+            "mid-referência + arredondamentos = execução contra os "
+            "preços de referência dos fills. A diferença "
+            "mid-referência não é taxa nem custo do venue: é a "
+            "distância, com sinal, entre o meio do livro coletado e "
+            "o preço de referência/valoração do ciclo (positiva = "
+            "contra a carteira naquele fill, negativa = a favor; sem "
+            "livro, zero, pois o mid suposto é o próprio preço do "
+            "ciclo). Spread, impacto e latência são medidos a partir "
+            "do mid -- sem essa parcela a conta não fechava. Esta "
+            "conta não é a variação do valor: o movimento de mercado "
+            "desde cada preço de referência também entra no valor, e "
+            "as duas só coincidem quando todos os fills aconteceram "
+            "ao preço de valoração ainda vigente, como no nascimento. "
+            "Total negativo = executou melhor que a referência, já "
+            "com as taxas."),
         "idade_dias": round((_instante(ultimo) - _instante(nascimento)
                              ).total_seconds() / 86400, 2) if ultimo else 0.0,
         "ultimo_ciclo": ultimo,
@@ -362,12 +462,37 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
 
 
 def _usd(valor) -> str:
-    return f"US$ {valor:,.2f}" if isinstance(valor, (int, float)) \
-        and math.isfinite(valor) else "—"
+    if not (isinstance(valor, (int, float)) and math.isfinite(valor)):
+        return "—"
+    return f"US$ {valor + 0.0:,.2f}" if round(valor, 2) else "US$ 0.00"
 
 
 def _pp(valor) -> str:
     return f"{valor:+.2f} pp" if isinstance(valor, (int, float)) else "—"
+
+
+def _equacao_execucao(c: dict) -> str:
+    """The closing account as one visible equation, cents.
+
+    Parcels keep their sign (``+ US$ -1.23`` is a parcel that ran in
+    the wallet's favor, not a typo). The printed rounding parcel is
+    the recorded residual plus the cent rounding of the parcels
+    beside it -- at most US$ 0.03 of presentation on top of the real
+    residual -- so the equation on the page closes to the cent
+    instead of asking the reader to trust a footnote. The JSON
+    carries the exact residual at 4 decimals, unabsorbed.
+    """
+    total = round(c["total_usd"], 2)
+    parcelas = [round(c[chave], 2) for chave in (
+        "taxas_usd", "custo_spread_usd", "custo_impacto_usd",
+        "custo_latencia_usd", "diferenca_mid_referencia_usd")]
+    return (f"{_usd(total)} = taxas {_usd(parcelas[0])} "
+            f"+ spread {_usd(parcelas[1])} "
+            f"+ impacto {_usd(parcelas[2])} "
+            f"+ latência {_usd(parcelas[3])} "
+            f"+ diferença mid-referência {_usd(parcelas[4])} "
+            f"+ arredondamentos "
+            f"{_usd(round(total - sum(parcelas), 2))}")
 
 
 def texto(r: dict) -> str:
@@ -395,6 +520,18 @@ def texto(r: dict) -> str:
          "menos, se negativo) que a provisão fixa do simulador, nos "
          "mesmos trades.",
          ""]
+    if r["conta_execucao"]["fills"]:
+        # Beside the total it explains, not buried per wallet: this
+        # is the account a reader checks against the value above.
+        l[2:2] = [
+            f"Execução da coorte contra os preços de referência "
+            f"({r['conta_execucao']['fills']} fills): "
+            f"{_equacao_execucao(r['conta_execucao'])} "
+            f"(a equação impressa fecha ao centavo: arredondamentos "
+            f"inclui o resíduo dos fills e o arredondamento das "
+            f"parcelas ao centavo, no máximo US$ 0.03 de apresentação; "
+            f"o --json traz 4 casas, sem absorver nada)",
+            r["conta_execucao_leitura"]]
     for nome, t in sorted(r["teses"].items(),
                           key=lambda kv: -kv[1]["retorno_liquido_pct"]):
         l.append(
@@ -402,11 +539,11 @@ def texto(r: dict) -> str:
             f"({t['retorno_liquido_pct']:+.2f}%) | vs buy-and-hold "
             f"{_pp(t['vs_buy_and_hold_pp'])} | vs DCA {_pp(t['vs_dca_pp'])} | "
             f"taxas {_usd(t['taxas_pagas_usd'])} + fechamento "
-            f"~{_usd(t['taxa_fechamento_usd'])} | fidelidade "
-            f"(spread {_usd(t['custo_spread_usd'])}, impacto "
-            f"{_usd(t['custo_impacto_usd'])}, latência "
-            f"{_usd(t['custo_latencia_usd'])}, delta vs ideal "
-            f"{_usd(t['delta_vs_ideal_usd'])})")
+            f"~{_usd(t['taxa_fechamento_usd'])} | delta vs ideal "
+            f"{_usd(t['delta_vs_ideal_usd'])}")
+        if t["conta_execucao"]["fills"]:
+            l.append(f"  execução contra a referência: "
+                     f"{_equacao_execucao(t['conta_execucao'])}")
         l.append(
             f"  trades {t['trades']} | fechados {t['fechados']} | eventos "
             f"{t['eventos']} | drawdown máximo {t['drawdown_maximo_pct']}% | "
