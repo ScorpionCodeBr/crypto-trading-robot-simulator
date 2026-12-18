@@ -482,6 +482,18 @@ def _cmd_ciclo(args) -> None:
     except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample
         print(f"ALERT: shadow data quality failed ({type(_e).__name__}: "
               f"{_e}); cycle continues, nothing was blocked")
+    # Shadow top-of-book (2026-12-17, livro_sombra.py): faithful
+    # execution's spread/depth were declared assumptions because no
+    # book was collected. One keyless request, gaps as rows, nothing
+    # fed back into scores, decisions, fees or wallets -- calibrating
+    # from this tape is a dated decision for a new sample. Fail-open.
+    try:
+        from simulador.livro_sombra import registrar_livro_sombra
+        print("Shadow book: " + str(registrar_livro_sombra(
+            series, _Path("state/livro_sombra.csv"), agora)))
+    except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample
+        print(f"ALERT: shadow book failed ({type(_e).__name__}: {_e}); "
+              "cycle continues, nothing was decided from it")
     # Controle thesis: the usual files (state/estado.json etc.).
     _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
                     _Path("state/evolucao.csv"), "controle", funding_rates, agora,

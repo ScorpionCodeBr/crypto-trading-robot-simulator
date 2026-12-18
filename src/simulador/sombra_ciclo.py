@@ -64,7 +64,11 @@ def registrar_qualidade_sombra(series, caminho: Path, agora: str) -> dict:
         for linha in [resumo, *sujas]:
             w.writerow({"quando": agora,
                         **{c: linha.get(c, "") for c in _CAMPOS[1:]}})
-    return {"limpas": limpas, "recusadas_ou_quarentena": len(sujas),
+    # Coins only: the "_ciclo" summary row rides along in `sujas` for
+    # the log, and counting it inflated the refused-coin number by one
+    # whenever the cycle itself had a motive (found 2026-12-17).
+    return {"limpas": limpas,
+            "recusadas_ou_quarentena": len(qualidade.por_moeda) - limpas,
             "pausaria_ciclo": qualidade.pausar_ciclo,
             "pausaria_entradas": qualidade.pausar_entradas, "modo": "sombra"}
 

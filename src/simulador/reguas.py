@@ -113,7 +113,13 @@ SIMULADOR_V1 = (
        "execucao_simulada.py shadow/off (ATIVO_NO_VIVO=False), "
        "validacao.sensibilidade_custos re-runs snapshots with "
        "pessimistic fills; EXECUCAO_FIEL.md. Limit: spread/depth are "
-       "declared assumptions, no book is collected yet"),
+       "still declared assumptions in the model; wired 2026-12-17 to "
+       "record the real top of book every cycle in shadow "
+       "(livro_sombra.py, state/livro_sombra.csv, gaps as rows, "
+       "fail-open, nothing fed back), so the assumption is now "
+       "measurable from the next cycle on (no live row claimed here) "
+       "-- calibrating from that tape is a dated decision "
+       "for a new sample, and a few cycles calibrate nothing"),
     _f("S15", "Advanced validation",
        "Rolling walk-forward, bootstrap/Monte Carlo, cost sensitivity "
        "1x/2x/5x, multiple-comparison correction in code; diagnosis "
