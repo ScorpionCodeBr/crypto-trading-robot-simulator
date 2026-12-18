@@ -39,6 +39,20 @@
 > source or there is no P&L. Rulers unchanged: simulator 21/22, robot
 > engineering 17/20. No model has proved anything.
 
+> **Update 2026-12-18, after the 18:10 UTC reading above.** That
+> reading is superseded: the checker was then observed live keeping
+> cadence -- three checks about 60 minutes apart (17:20, 18:21 and
+> 19:21 UTC) -- and collapsing a duplicate (scheduled run 50360588558
+> queued behind the self-dispatch sleep, became the sole successor,
+> checked green and took over the chain alone; no duplicate, no false
+> issue). The workflow token was granted on 2026-12-17 and the safe
+> cycle push was proved live on 2026-12-18 (run 50331646124, merge
+> e7a5e8a). What remains unobserved is issue delivery to a human: the
+> rehearsal (`ensaio-alerta.yml`) is built, was NOT dispatched, and
+> needs the owner's dated go-ahead. S20 and R12 stay open on human
+> delivery alone; simulator 21/22, robot engineering 17/20, v1.0 is
+> NOT declared, and no model has proved anything.
+
 ## Where things actually stand
 
 - **Measurement (gate P0): closed 2026-12-15.** One decision engine for
@@ -73,12 +87,13 @@ candidate theses, order intents with pre-trade risk, an idempotent
 order state machine, a gate-locked testnet adapter with mock transport,
 secret handling without a real secret, a rehearsed kill switch, and
 final acceptance as a user. Most of that list landed on 2026-12-17 in
-five parallel fronts plus their integration; what remains open or
-blocked is named slice by slice in `REGUAS.md` (the safe cycle push
-waiting on a workflow-scope token, the strategy-to-intent bridge,
-pre-registered pre-trade numbers, a scheduled dead-man's alert, the
-hosting runbook and the full mock rehearsal). Anything that would
-change live decisions
+five parallel fronts plus their integration, and the hosting runbook
+and full mock rehearsal have since closed. Open slices today: S20,
+R02, R03 and R12 -- named slice by slice in `REGUAS.md` (S20 and R12
+on issue delivery to a human alone, R02 open until the next sample by
+dated decision, never switched mid-P1, and R03 on the robot's own
+pre-trade numbers, a P2 pre-registration and owner risk decision).
+Anything that would change live decisions
 enters as shadow/diagnosis/flag-off, or waits for a dated owner
 decision — the P1 sample is never quietly broken.
 

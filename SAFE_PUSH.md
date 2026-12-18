@@ -210,3 +210,14 @@ claimed, at the time of writing: the run's full log (the host releases
 it only when the run ends, after its 60-minute self-dispatch sleep)
 and the following cycle running green on the merged tree. S20 as a
 whole stays open on its alert half (see R12, reopened).
+
+**Those two observations, read afterwards (2026-12-18, `OPERACAO.md`).**
+Run 50331646124's full log shows the push rejected, origin merged and
+"pushed on retry 1"; the next cycle (run 50343371613) ran on a tree
+containing that merge, with tests, cycle and save green (state d113631;
+still in its self-dispatch sleep at that reading, so its final
+conclusion was not claimed there). Later the same day the checker chain
+was observed live keeping cadence and collapsing a duplicate (scheduled
+run 50360588558); S20 and R12 stay open on issue delivery to a human
+alone -- the rehearsal is built, not dispatched, and needs the owner's
+dated go-ahead (`REGUAS.md`).
