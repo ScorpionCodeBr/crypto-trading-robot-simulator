@@ -151,7 +151,21 @@ class ResultadoExecucao:
 
 
 def _finito_positivo(x) -> bool:
-    return isinstance(x, (int, float)) and math.isfinite(x) and x > 0
+    # bool is an int in Python: preco=True was a US$ 1 price that
+    # filled (2026-12-18 hunt). A 400-digit int overflows isfinite.
+    try:
+        return not isinstance(x, bool) and isinstance(x, (int, float)) \
+            and math.isfinite(x) and x > 0
+    except OverflowError:
+        return False
+
+
+def _finito_nao_negativo(x) -> bool:
+    try:
+        return not isinstance(x, bool) and isinstance(x, (int, float)) \
+            and math.isfinite(x) and x >= 0
+    except OverflowError:
+        return False
 
 
 def _arredondar_quantidade(qtd: float, step: float) -> float:
@@ -199,10 +213,40 @@ def executar(intencao: IntencaoOrdem, mercado: CondicoesMercado,
         if not _finito_positivo(valor):
             return rejeitar(f"{nome} invalido ({valor!r}): NaN/zero/negativo "
                             "nunca vira ordem")
-    if not (math.isfinite(mercado.spread_pct) and mercado.spread_pct >= 0
-            and math.isfinite(mercado.volatilidade_diaria_pct)
-            and mercado.volatilidade_diaria_pct >= 0):
-        return rejeitar("spread/volatilidade invalidos")
+    if not (_finito_nao_negativo(mercado.spread_pct)
+            and _finito_nao_negativo(mercado.volatilidade_diaria_pct)
+            and _finito_nao_negativo(mercado.latencia_s)
+            and _finito_nao_negativo(intencao.idade_sinal_s)):
+        # NaN age compared False against the validity window, so a
+        # signal of unknown age filled; negative latency was silently
+        # clamped to a free instant fill (2026-12-18 hunt).
+        return rejeitar("spread/volatilidade/latencia/idade do sinal "
+                        "invalidos: NaN/negativo/bool nunca vira ordem")
+    # The declared assumptions and symbol filters are inputs too, and
+    # every comparison with NaN is False: a NaN price band let a
+    # reference 100x from the mid fill, a NaN spread cap let a 90%
+    # spread fill, a negative impact coefficient or latency drift
+    # PAID the intent (buy at 70 / 50 against a 100 mid), an infinite
+    # quantity step filled with a NaN quantity and NaN fee, a NaN
+    # tick/step crashed instead of refusing, and a NaN minimum
+    # notional let US$ 1 of dust fill (all measured 2026-12-18).
+    # Valid parameters, stressed ones included, are finite and
+    # non-negative, so no valid execution changes.
+    for nome, valor in (
+            ("coeficiente_impacto", parametros.coeficiente_impacto),
+            ("impacto_maximo_pct", parametros.impacto_maximo_pct),
+            ("fator_deriva_adversa", parametros.fator_deriva_adversa),
+            ("validade_sinal_s", parametros.validade_sinal_s),
+            ("desvio_maximo_pct", parametros.desvio_maximo_pct),
+            ("spread_maximo_pct", parametros.spread_maximo_pct),
+            ("tick_size", filtros.tick_size),
+            ("step_size", filtros.step_size),
+            ("quantidade_minima", filtros.quantidade_minima),
+            ("notional_minimo_usd", filtros.notional_minimo_usd)):
+        if not _finito_nao_negativo(valor):
+            return rejeitar(f"{nome} invalido ({valor!r}): parametro/"
+                            "filtro nao finito ou negativo nao precifica "
+                            "ordem nenhuma")
     if mercado.spread_pct > parametros.spread_maximo_pct:
         return rejeitar(
             f"spread de {mercado.spread_pct:.1%} acima do maximo de "
@@ -223,6 +267,15 @@ def executar(intencao: IntencaoOrdem, mercado: CondicoesMercado,
             return rejeitar(
                 "ordem limite sem taxa_maker_pct: config.py nao tem taxa "
                 "maker e nenhuma e inventada aqui")
+        if not (_finito_nao_negativo(intencao.taxa_maker_pct)
+                and intencao.taxa_maker_pct < 1.0):
+            # Measured 2026-12-18: -50% "fee" credited US$ 200 on a
+            # US$ 400 fill, NaN filled with a NaN fee, 500% charged
+            # five times the order. A maker REBATE is a real venue
+            # shape, but none is registered here; it needs a dated
+            # decision, not a negative number slipping through.
+            return rejeitar("taxa_maker_pct invalida: finita, >= 0 e "
+                            "< 100% do nocional, ou nao ha fill")
         desvio_limite = abs(intencao.preco_limite / mercado.preco_medio - 1.0)
         if desvio_limite > parametros.desvio_maximo_pct:
             return rejeitar(f"preco limite {desvio_limite:.2%} fora do mid "
@@ -251,8 +304,7 @@ def executar(intencao: IntencaoOrdem, mercado: CondicoesMercado,
     valor = intencao.valor_usd
     parcial = False
     if mercado.profundidade_usd is not None:
-        if not (math.isfinite(mercado.profundidade_usd)
-                and mercado.profundidade_usd >= 0):
+        if not _finito_nao_negativo(mercado.profundidade_usd):
             return rejeitar("profundidade_usd invalida")
         if mercado.profundidade_usd < valor:
             valor = mercado.profundidade_usd
@@ -286,7 +338,8 @@ def executar(intencao: IntencaoOrdem, mercado: CondicoesMercado,
         # worst acceptable price, not the price paid).
 
     quantidade = _arredondar_quantidade(valor / preco, filtros.step_size)
-    if quantidade <= 0 or quantidade < filtros.quantidade_minima:
+    if not _finito_positivo(quantidade) \
+            or quantidade < filtros.quantidade_minima:
         return rejeitar(
             f"quantidade {quantidade:g} abaixo da minima/grid do simbolo")
     if quantidade * preco < filtros.notional_minimo_usd:

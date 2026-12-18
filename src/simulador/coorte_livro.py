@@ -133,7 +133,35 @@ def submeter_e_lancar(carteira: Carteira, config: Config,
             "and no short position can exist here)"])
     taker = config.taxa_spot_pct
     pos = carteira.posicoes.get(moeda)
+    # Idempotency has to hold in the LEDGER, not only at the venue:
+    # the shadow venue correctly returns the recorded outcome for a
+    # repeated id_cliente, and until 2026-12-18 this glue booked
+    # that same fill a second time (measured: US$ 400 debited twice,
+    # position doubled, execucoes_reais still 1). A retry is a named
+    # refusal; the first booking stands.
+    consultar = getattr(executor, "consultar", None)
+    if consultar is not None and consultar(intencao.id_cliente) is not None:
+        return recusa("coorte", intencao, [
+            "id_cliente_ja_executado: this intent already has a "
+            "recorded outcome at the venue; booking it again would "
+            "move the money twice"])
+    if pos and not _finito(pos.get("qtd")):
+        # A NaN quantity compared False against every bound below,
+        # so a close on a NaN position filled and credited cash
+        # (reconciliation caught it only after the wallet moved);
+        # text crashed the thesis (measured 2026-12-18).
+        return recusa("coorte", intencao, [
+            "posicao_corrompida: the booked quantity is not a finite "
+            "number; nothing is booked on a wallet like that"])
     if intencao.reduzir_apenas:
+        if intencao.lado != "vender":
+            # Measured: a reduce-only "comprar" was priced at the BUY
+            # price, credited as a sale and stranded dust. A long
+            # close is a sell, exactly as a long opening is a buy.
+            return recusa("coorte", intencao, [
+                "fechamento_nao_e_venda: a long reduce-only intent "
+                "that is not a sell is not a shape this cohort "
+                "registered"])
         alvo = intencao.quantidade_alvo
         if alvo is None or not pos or pos["qtd"] <= 0:
             return recusa("coorte", intencao, [
@@ -143,6 +171,11 @@ def submeter_e_lancar(carteira: Carteira, config: Config,
             return recusa("coorte", intencao, [
                 f"fechamento_maior_que_posicao: target {alvo:g} above "
                 f"the position {pos['qtd']:g}; nothing is sold"])
+        if not (_finito(mercado.preco_medio) and mercado.preco_medio > 0):
+            # ceil(NaN) crashed the thesis instead of the venue's
+            # named refusal (measured 2026-12-18).
+            return recusa("venue", intencao, [
+                "preco_medio invalido: NaN/zero/negativo nunca vira ordem"])
         # Quantity order expressed at the mid, up to the cent (trap 2).
         submetido = math.ceil(alvo * mercado.preco_medio * 100) / 100
     else:
@@ -154,6 +187,10 @@ def submeter_e_lancar(carteira: Carteira, config: Config,
             return recusa("coorte", intencao, [
                 "compra_sobre_short: no short can exist in the cohort; "
                 "the state is wrong and nothing is booked on it"])
+        if not (_finito(intencao.valor_usd) and intencao.valor_usd > 0):
+            return recusa("venue", intencao, [
+                "valor_usd invalido: NaN/zero/negativo/texto nunca "
+                "vira ordem"])
         submetido = round(intencao.valor_usd / (1.0 + taker), 2)
     resultado = executor.enviar(
         replace(intencao, valor_usd=submetido), mercado)
@@ -275,6 +312,27 @@ def reconciliar_ciclo(*, caixa_antes: float, posicoes_antes: dict,
                       carteira: Carteira, eventos: list) -> None:
     """The cycle adds up, to the cent, or it is not written at all."""
     fills = [e for e in eventos if e.get("tipo") == "fill"]
+    # The fills themselves, before any arithmetic on them. Until
+    # 2026-12-18 only the WALLET was checked finite: a fill with a
+    # NaN quantity passed (abs(NaN) > 1e-6 is False) whenever the
+    # cash happened to match, and a "sell" of -4 coins explained a
+    # position appearing from nothing. A fill moves a positive
+    # finite quantity, on a named side, for finite cents.
+    por_moeda: dict = {}
+    for e in fills:
+        alvo = e.get("quantidade_alvo")
+        if not (isinstance(e.get("moeda"), str) and e["moeda"]
+                and e.get("lado") in ("comprar", "vender")
+                and _finito(e.get("quantidade")) and e["quantidade"] > 0
+                and _finito(e.get("fluxo_caixa_usd"))
+                and (alvo is None or (_finito(alvo) and alvo > 0))):
+            raise ErroReconciliacao(
+                f"fill corrompido ({e.get('moeda')!r}, "
+                f"{e.get('lado')!r}, quantidade="
+                f"{e.get('quantidade')!r}, fluxo="
+                f"{e.get('fluxo_caixa_usd')!r}); no cycle is written "
+                "on a fill like that")
+        por_moeda.setdefault(e["moeda"], []).append(e)
     esperado = _centavos(caixa_antes
                          + sum(e["fluxo_caixa_usd"] for e in fills))
     if esperado != _centavos(carteira.caixa_usd):
@@ -312,15 +370,17 @@ def reconciliar_ciclo(*, caixa_antes: float, posicoes_antes: dict,
         if depois < 0 or (moeda in carteira.posicoes and depois <= 0):
             raise ErroReconciliacao(
                 f"{moeda}: position {depois:g} is not a long position")
+        # Grouped once above: rescanning every fill per coin was
+        # quadratic in a hostile cycle (5,000 fills x 50 coins).
         movido = sum(e["quantidade"] if e["lado"] == "comprar"
                      else -e["quantidade"]
-                     for e in fills if e["moeda"] == moeda)
+                     for e in por_moeda.get(moeda, ()))
         if abs(round(antes + movido, 6) - depois) > 1e-6:
             raise ErroReconciliacao(
                 f"{moeda}: {antes:g} plus the fills ({movido:g}) is "
                 f"not the booked {depois:g}")
-        for e in fills:
-            if e["moeda"] == moeda and e["quantidade_alvo"] is not None \
+        for e in por_moeda.get(moeda, ()):
+            if e.get("quantidade_alvo") is not None \
                     and e["quantidade"] > e["quantidade_alvo"] + 1e-9:
                 raise ErroReconciliacao(
                     f"{moeda}: fill above its target quantity")
@@ -352,6 +412,15 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
     notas = []
     linhas = []
     uteis = [l for l in brutas if l.strip()]
+    if cortado and not uteis:
+        # The whole tail window sits inside ONE line longer than it.
+        # Returning [] here read as "no cycles yet" and would rebirth
+        # the wallet at full capital over a real tape (measured
+        # 2026-12-18 with a single line above 1 MiB). Stop loudly.
+        raise ErroReconciliacao(
+            f"{caminho}: the last cycle line alone exceeds the "
+            f"{_CAUDA_BYTES}-byte tail window; this thesis stops "
+            "instead of rebasing its wallet on an empty read")
     for indice, bruta in enumerate(uteis):
         try:
             linha = json.loads(bruta)
@@ -365,8 +434,12 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
             # Crash mid-append: the line only counts whole. Cut the
             # file back to the last complete newline.
             bruto = caminho.read_bytes()
-            corte = bruto.rfind(b"\n", 0, len(bruto) - 1) \
-                if bruto.endswith(b"\n") else bruto.rfind(b"\n")
+            # Cut at the START of the last useful line, blank lines
+            # after it included: with "good\\nbad\\n\\n" the old
+            # last-newline arithmetic kept the corrupt line, the
+            # redone cycle appended after it, and every later read
+            # raised "corrupt before the end" forever (2026-12-18).
+            corte = bruto.rstrip(b" \t\r\n").rfind(b"\n")
             with caminho.open("r+b") as f:
                 f.truncate(corte + 1)
                 f.flush()
@@ -402,6 +475,24 @@ def cometer_ciclo(pasta: Path, linha: dict) -> None:
         if fcntl is not None:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
         try:
+            # The caller's dedup read the tape BEFORE deciding; two
+            # concurrent cycles both pass it and both append the same
+            # key. Rechecked under the lock, on a bounded tail (a
+            # concurrent twin is the last line, never years back):
+            # the second commit stops loudly, the first stands.
+            if caminho.stat().st_size:
+                cauda, _ = _cauda_texto(caminho, 256 * 1024)
+                for bruta in cauda.split("\n"):
+                    try:
+                        anterior = json.loads(bruta)
+                    except ValueError:
+                        continue
+                    if isinstance(anterior, dict) \
+                            and anterior.get("chave") == linha["chave"]:
+                        raise ErroReconciliacao(
+                            f"{caminho}: cycle {linha['chave']!r} is "
+                            "already on the tape; a concurrent twin "
+                            "committed it and nothing is appended twice")
             f.write(texto + "\n")
             f.flush()
             os.fsync(f.fileno())
@@ -440,9 +531,24 @@ def replay(linhas: list, capital_inicial: float) -> dict:
     """
     caixa = _centavos(capital_inicial)
     quantidades: dict[str, float] = {}
+    divergencias = []
     for linha in linhas:
         for e in linha.get("eventos", []):
             if e.get("tipo") != "fill":
+                continue
+            if not (isinstance(e.get("moeda"), str) and e["moeda"]
+                    and e.get("lado") in ("comprar", "vender")
+                    and _finito(e.get("quantidade"))
+                    and e["quantidade"] > 0
+                    and _finito(e.get("fluxo_caixa_usd"))):
+                # Arithmetic alone certified corruption: a buy of -5
+                # coins crediting US$ 500 replayed ok=True against a
+                # matching negative wallet (measured 2026-12-18).
+                divergencias.append(
+                    f"fill corrompido na fita ({e.get('moeda')!r}, "
+                    f"{e.get('lado')!r}, quantidade="
+                    f"{e.get('quantidade')!r}); nenhuma carteira e "
+                    "certificada assim")
                 continue
             caixa = _centavos(caixa + e["fluxo_caixa_usd"])
             delta = e["quantidade"] if e["lado"] == "comprar" \
@@ -455,7 +561,15 @@ def replay(linhas: list, capital_inicial: float) -> dict:
                 "divergencias": [], "nota": "sem ciclos ainda"}
     ultima = linhas[-1]["carteira_depois"]
     registradas = {m: p["qtd"] for m, p in ultima.get("posicoes", {}).items()}
-    divergencias = []
+    if caixa < 0:
+        divergencias.append(
+            f"caixa replayada negativa ({caixa:.2f}); uma carteira "
+            "da coorte nunca fica negativa")
+    for moeda, qtd in sorted(quantidades.items()):
+        if qtd < 0:
+            divergencias.append(
+                f"{moeda}: replay termina em {qtd:g}, posicao longa "
+                "negativa (vendeu mais do que tinha)")
     if caixa != _centavos(ultima["caixa_usd"]):
         divergencias.append(
             f"caixa replayada {caixa:.2f} != registrada "

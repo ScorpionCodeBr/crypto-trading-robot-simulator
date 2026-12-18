@@ -125,11 +125,29 @@ def para_testnet(intencao: IntencaoOrdem, agora: str | None = None,
         leverage=1.0)
 
 
-def _quantidade(posicoes: dict, moeda: str) -> float:
-    pos = (posicoes or {}).get(moeda) or {}
-    qtd = pos.get("qtd", 0.0)
-    return float(qtd) if isinstance(qtd, (int, float)) \
-        and math.isfinite(qtd) else 0.0
+def _numero_finito(valor) -> bool:
+    try:
+        return not isinstance(valor, bool) \
+            and isinstance(valor, (int, float)) and math.isfinite(valor)
+    except OverflowError:
+        return False
+
+
+def _quantidade(posicoes: dict, moeda: str) -> float | None:
+    """The booked quantity, 0.0 when there is no position, or None
+    when a position EXISTS with a quantity no wallet can hold.
+
+    Until 2026-12-18 a NaN/text quantity read as 0.0 here: a NaN
+    position before AND after produced no divergence at all, and a
+    position that became NaN beside a sell row invented a clean
+    full close, equivalencia="ok". Corruption is a named divergence,
+    never an empty book."""
+    pos = (posicoes or {}).get(moeda)
+    if not pos:
+        return 0.0
+    if not isinstance(pos, dict) or not _numero_finito(pos.get("qtd")):
+        return None
+    return float(pos["qtd"])
 
 
 def _tolerancia_usd(preco: float) -> float:
@@ -172,6 +190,12 @@ def intencoes_do_ciclo(*, modelo: str, ciclo: int, agora: str,
     for moeda in moedas:
         antes = _quantidade(posicoes_antes, moeda)
         depois = _quantidade(posicoes_depois, moeda)
+        if antes is None or depois is None:
+            divergir(moeda, "quantidade corrompida no livro (NaN/texto/"
+                            "bool/ausente numa posicao aberta); nenhuma "
+                            "intencao e inventada sobre ela",
+                     (trades.get(moeda) or [None])[0])
+            continue
         delta = round(depois - antes, 10)
         linhas = trades.get(moeda, [])
         if not linhas:
@@ -189,8 +213,7 @@ def intencoes_do_ciclo(*, modelo: str, ciclo: int, agora: str,
         decisao = linhas[0]
         acao = decisao["acao"]
         preco = decisao.get("preco")
-        if not (isinstance(preco, (int, float)) and math.isfinite(preco)
-                and preco > 0):
+        if not (_numero_finito(preco) and preco > 0):
             divergir(moeda, f"preco do trade invalido ({preco!r})", decisao)
             continue
         if not delta:
@@ -203,8 +226,24 @@ def intencoes_do_ciclo(*, modelo: str, ciclo: int, agora: str,
                      decisao)
             continue
 
-        valor_historico = float(decisao.get("valor_usd") or 0.0)
-        taxas = float(decisao.get("taxas_usd") or 0.0)
+        bruto_valor = decisao.get("valor_usd")
+        bruto_taxas = decisao.get("taxas_usd")
+        bruto_valor = 0.0 if bruto_valor is None else bruto_valor
+        bruto_taxas = 0.0 if bruto_taxas is None else bruto_taxas
+        if not (_numero_finito(bruto_valor)
+                and _numero_finito(bruto_taxas) and bruto_taxas >= 0):
+            # Every comparison with NaN is False, so NaN dollars or a
+            # NaN fee RECONCILED (equivalencia="ok", a NaN-notional
+            # intent the cohort would then judge), a -100 "fee" made
+            # US$ 300 explain US$ 400 of coins, and text crashed the
+            # shadow outright (measured 2026-12-18).
+            divergir(moeda, f"dolares do trade invalidos (valor="
+                            f"{bruto_valor!r}, taxas={bruto_taxas!r}); "
+                            "NaN nao reconcilia e taxa negativa nao "
+                            "explica moeda nenhuma", decisao)
+            continue
+        valor_historico = float(bruto_valor)
+        taxas = float(bruto_taxas)
         observada = abs(delta)
         nota = ""
         if acao == "compra" and delta > 0 and antes >= 0:

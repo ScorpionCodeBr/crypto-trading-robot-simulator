@@ -178,6 +178,25 @@ def limites_do_modelo(nome, params=None, *, config=DEFAULT_CONFIG,
             if valor_atual_usd is None else "current wallet value")
     regua = params.get("modo") in ("buy_and_hold", "dca")
     fontes = []
+    # The sizing numbers themselves, at the source. Until 2026-12-18
+    # a NaN slice derived a NaN cap (the crash came later, in another
+    # module, naming neither thesis nor field), a negative slice a
+    # negative cap, True a 100%-of-capital slice, text a TypeError
+    # and a ladder without tranches_maximas a bare KeyError. Frozen
+    # theses register positive finite numbers; anything else fails
+    # closed here, by name.
+    for campo in ("tranche_pct", "tranches_maximas",
+                  "teto_por_moeda_pct", "exposicao_maxima_pct",
+                  "fatia_por_moeda_pct", "max_por_moeda_pct"):
+        if campo in params and not _positivo(params[campo]):
+            raise ValueError(
+                f"params_invalidos: {nome!r} {campo}="
+                f"{params[campo]!r} is not a positive finite number; "
+                "no limits are derived from it")
+    if "tranche_pct" in params and "tranches_maximas" not in params:
+        raise ValueError(
+            f"params_invalidos: {nome!r} registers tranche_pct "
+            "without tranches_maximas; the ladder has no hard cap")
 
     if params.get("modo") == "buy_and_hold":
         teto = ordem_long = inicial * config.max_por_moeda_pct

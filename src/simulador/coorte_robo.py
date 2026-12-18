@@ -195,8 +195,19 @@ def livro_do_ciclo(caminho: Path, agora: str) -> dict:
             continue
         if math.isfinite(mid) and mid > 0 and math.isfinite(spread) \
                 and spread >= 0:
-            livro[linha["moeda"]] = {"mid": mid, "spread_pct": spread}
-    return livro
+            moeda = linha.get("moeda")
+            if not moeda:
+                continue
+            # A duplicated coin in the same cycle is ambiguous, never
+            # "the last row wins": the collector already refuses a
+            # duplicated symbol in one answer, but a duplicated TAPE
+            # row still replaced the real mid here (measured
+            # 2026-12-18: 100 then 50, the cohort traded at 50).
+            # The coin falls back to the declared assumed spread,
+            # labelled, like any missing book.
+            livro[moeda] = None if moeda in livro else {
+                "mid": mid, "spread_pct": spread}
+    return {m: v for m, v in livro.items() if v is not None}
 
 
 def volatilidade_diaria(serie) -> tuple[float, str]:
