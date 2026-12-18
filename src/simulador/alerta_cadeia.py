@@ -21,7 +21,17 @@ chain, with two things the cycle did not need:
    "dead", and closes it itself on recovery, so a stale open issue
    can never suppress the next alert. The run still exits non-zero:
    red in the Actions tab AND an issue, never one instead of the
-   other.
+   other. Only an issue AUTHORED by the workflow bot counts for
+   that dedup (``AUTOR_DO_WORKFLOW``): a title is public text, so
+   title-only matching let any passer-by silence the switch by
+   opening the exact title with the marker -- and let this checker
+   comment on and close somebody else's issue on recovery. A
+   same-title issue from anyone else (or with no author the API
+   names) is ignored entirely: never dedup, never written to. The
+   open-issue listing is paginated to a declared bound
+   (``issues_abertas``); what happens when the whole list could not
+   be seen is declared there and in ``verificar_e_alertar``, not
+   guessed.
 
 2. **A duplicate-chain guard that is engineered, not assumed.**
    Three layers, each sufficient to keep the chain single:
@@ -71,12 +81,12 @@ the chain step that keeps the checker alive. Paper trading only.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
 import time
-import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -97,6 +107,21 @@ SEVERIDADE = {"atrasado": 1, "relogio": 1,
 _TENTATIVAS_DISPARO = 3
 _ESPERAS_DISPARO = (10, 30)  # seconds between dispatch attempts
 _MARCADOR = re.compile(r"<!-- alerta-status: (\w+) -->")
+# The workflow token's author identity on the host. This, not the
+# public title, is what makes an issue OURS: nobody else can open an
+# issue as this login, and every issue this chain (or the rehearsal)
+# creates with the workflow token carries it.
+AUTOR_DO_WORKFLOW = "github-actions[bot]"
+# Open-issue listing, bounded and shared with the rehearsal: ten
+# pages plus one probe page (see ``issues_abertas``). A short page
+# anywhere proves the whole list was seen -- exactly 1,000 open
+# issues included, never misread as "more than 1,000" -- and only
+# eleven full pages leave completeness unverified.
+POR_PAGINA_ISSUES = 100
+MAX_PAGINAS_ISSUES = 10
+# The smallest open count that can come back unverified: eleven
+# full pages. Below it the list is always seen whole.
+ISSUES_SEM_VERIFICACAO = POR_PAGINA_ISSUES * (MAX_PAGINAS_ISSUES + 1)
 
 
 class ErroApi(RuntimeError):
@@ -143,15 +168,42 @@ def sucessor_necessario(runs: list[dict], meu_id: int) -> tuple[bool, str]:
     return True, "no other live checker run: dispatching the successor"
 
 
-def issue_de_alerta(issues: list[dict]) -> dict | None:
-    """The open alert issue, by exact title. Pull requests never count."""
+def do_bot_do_workflow(issue: dict) -> bool:
+    """Authored by the workflow token, provably -- anything else is not.
+
+    A missing, null or malformed ``user`` is NOT the bot: the real
+    API names an author on every issue, so an authorless record can
+    only be a fake or a shape this code does not understand, and the
+    safe side of a dead-man's switch is to alert, never to dedup on
+    it or write to it.
+    """
+    autor = issue.get("user")
+    return isinstance(autor, dict) \
+        and autor.get("login") == AUTOR_DO_WORKFLOW
+
+
+def issue_do_bot(issues: list[dict], titulo: str) -> dict | None:
+    """The open bot-authored issue with this exact title, if any.
+
+    Shared by the real alert and the rehearsal, so the authorship
+    rule cannot drift between them. Pull requests never count, and
+    a same-title issue from anyone else is skipped, not returned
+    and not a blocker -- the caller acts as if it were not there,
+    which is also why it is never commented on or closed.
+    """
     for issue in issues:
         if "pull_request" in issue:
             continue
-        if issue.get("title") == TITULO_ISSUE \
-                and issue.get("state", "open") == "open":
+        if issue.get("title") == titulo \
+                and issue.get("state", "open") == "open" \
+                and do_bot_do_workflow(issue):
             return issue
     return None
+
+
+def issue_de_alerta(issues: list[dict]) -> dict | None:
+    """The open alert issue: exact title AND workflow-bot author."""
+    return issue_do_bot(issues, TITULO_ISSUE)
 
 
 def status_registrado(issue: dict) -> str | None:
@@ -176,8 +228,18 @@ def acao_de_alerta(saude: dict, issue: dict | None) -> str:
     return "escalar" if SEVERIDADE[saude["status"]] > anterior else "nada"
 
 
-def corpo_da_issue(saude: dict, dono: str) -> str:
+def corpo_da_issue(saude: dict, dono: str,
+                   lista_nao_vista_inteira: bool = False) -> str:
     limite = limite_declarado()
+    nao_verificada = (
+        f"Unverified dedup, named rather than hidden: at least "
+        f"{ISSUES_SEM_VERIFICACAO} issues are open, so the bounded "
+        f"listing could not see the whole list and an older alert may be "
+        f"buried past the bound. This issue was opened anyway -- a "
+        f"visible duplicate is noise, a silenced switch is the "
+        f"failure this exists to prevent -- and, being the newest, "
+        f"it is the one the next check sees first and dedups on.\n\n"
+        if lista_nao_vista_inteira else "")
     return (
         f"@{dono} the hourly paper-trading cycle has gone silent.\n\n"
         f"**[{saude['status']}] {saude['leitura']}**\n\n"
@@ -190,6 +252,7 @@ def corpo_da_issue(saude: dict, dono: str) -> str:
         f"once if late becomes dead and closes itself when a cycle "
         f"is recorded again. Closing it by hand while the cycle is "
         f"still silent only makes the next check open a new one.\n\n"
+        f"{nao_verificada}"
         f"Paper trading only; no real money is at stake in this "
         f"alert.\n\n<!-- alerta-status: {saude['status']} -->\n")
 
@@ -212,12 +275,63 @@ class ApiHost:
                      "Accept": "application/vnd.github+json",
                      "Content-Type": "application/json",
                      "User-Agent": "crypto-trading-robot-simulator-checker"})
+        # Read, decode and parse are INSIDE the wrap, on purpose: a
+        # 200 that is proxy HTML, a truncated body
+        # (http.client.IncompleteRead), non-UTF-8 bytes or a reset
+        # mid-read used to escape raw past every ``except ErroApi``
+        # -- including the successor step's "guard unverified,
+        # dispatch anyway", so one mangled answer killed the chain
+        # with no successor. OSError covers URLError, timeouts,
+        # resets and TLS failures; ValueError covers the decode and
+        # the JSON parse. The request above stays outside: a body
+        # this code cannot even serialize is a programming error,
+        # not a host failure, and must not be dressed as one.
         try:
             with urllib.request.urlopen(pedido, timeout=30) as resposta:
                 texto = resposta.read().decode()
-        except (urllib.error.URLError, TimeoutError) as erro:
-            raise ErroApi(f"{metodo} {caminho}: {erro}") from erro
-        return json.loads(texto) if texto.strip() else None
+            return json.loads(texto) if texto.strip() else None
+        except (OSError, http.client.HTTPException, ValueError,
+                RecursionError) as erro:
+            raise ErroApi(f"{metodo} {caminho}: {erro!r}") from erro
+
+
+def issues_abertas(cliente) -> tuple[list[dict], bool]:
+    """Open issues, newest first, and whether the WHOLE list was seen.
+
+    One page used to be the checker's whole world: an alert buried
+    behind 100 newer open issues was neither deduped on nor closed
+    on recovery. This is the rehearsal's bounded pagination, moved
+    here so both callers share one listing and one bound: up to
+    ``MAX_PAGINAS_ISSUES`` pages, then one probe page. The probe is
+    the honest edge: a short page anywhere has no successor, so it
+    proves the whole list was seen -- ten full pages and an empty
+    eleventh is exactly 1,000, not "more than 1,000", and a short
+    eleventh is likewise the whole list. Only eleven full pages
+    (at least ``ISSUES_SEM_VERIFICACAO`` open) return completeness
+    False, with everything seen still included. Newest-first is
+    requested explicitly, not assumed from a default, because the checker's
+    alert-anyway decision leans on a just-created alert being the
+    first thing the next check sees. A wrong-shape answer (valid
+    JSON that is not a list of issues) is ``ErroApi``, never a raw
+    crash past the callers' failure handling. What an incomplete
+    list MEANS is the caller's declared decision: the checker
+    alerts anyway, naming it; the rehearsal refuses.
+    """
+    abertas: list[dict] = []
+    for pagina in range(1, MAX_PAGINAS_ISSUES + 2):  # +1: the probe
+        lote = cliente.pedir(
+            "GET", f"/issues?state=open&per_page={POR_PAGINA_ISSUES}"
+                   f"&sort=created&direction=desc&page={pagina}")
+        if lote is None:
+            lote = []
+        if not isinstance(lote, list) or not all(
+                isinstance(issue, dict) for issue in lote):
+            raise ErroApi(f"open-issue listing page {pagina} answered "
+                          f"{type(lote).__name__}, not a list of issues")
+        abertas.extend(lote)
+        if len(lote) < POR_PAGINA_ISSUES:
+            return abertas, True  # a short page has no successor
+    return abertas, False
 
 
 # --- the two workflow steps ----------------------------------------------
@@ -236,13 +350,33 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
     saude = verificar(caminho_evolucao, agora)
     rotulo = "OK" if saude["codigo"] == 0 else "ALERT"
     print(f"{rotulo} [{saude['status']}] {saude['leitura']}")
-    issue = issue_de_alerta(
-        cliente.pedir("GET", "/issues?state=open&per_page=100") or [])
+    abertas, lista_inteira = issues_abertas(cliente)
+    issue = issue_de_alerta(abertas)
+    if not lista_inteira:
+        # Declared decision, the same survival-over-tidiness rule as
+        # the duplicate-chain guard: an alert FOUND in what was seen
+        # is certain and acted on normally; silence with none found
+        # alerts anyway, naming the unverified dedup in the issue
+        # itself (a duplicate is visible noise, a silenced switch is
+        # the failure; the new alert is the newest, so the next
+        # check sees it first and dedups on it rather than spamming);
+        # healthy with none found writes nothing, because an unseen
+        # issue cannot be closed -- a buried stale alert can then
+        # outlive its silence, which this warning names instead of
+        # hiding, and it still cannot mute the next silence while it
+        # stays past the bound, since that silence alerts anyway.
+        print(f"WARNING: at least {ISSUES_SEM_VERIFICACAO} issues "
+              f"open; the bounded listing did not see the whole "
+              f"list, so dedup/re-arming past the bound is "
+              f"unverified this check", file=sys.stderr)
     acao = acao_de_alerta(saude, issue)
     if acao == "criar":
         criada = cliente.pedir("POST", "/issues", {
-            "title": TITULO_ISSUE, "body": corpo_da_issue(saude, dono)})
-        print(f"alert issue opened: #{(criada or {}).get('number')}")
+            "title": TITULO_ISSUE,
+            "body": corpo_da_issue(saude, dono,
+                                   lista_nao_vista_inteira=not lista_inteira)})
+        numero = criada.get("number") if isinstance(criada, dict) else None
+        print(f"alert issue opened: #{numero}")
     elif acao == "escalar":
         numero = issue["number"]
         # Body first (the marker is what stops hourly re-escalation),
@@ -290,8 +424,14 @@ def agendar_proximo(cliente, meu_id: int, dormir=time.sleep,
             raise ErroApi("run id unknown")
         resposta = cliente.pedir(
             "GET", f"/actions/workflows/{WORKFLOW}/runs?per_page=20")
-        necessario, motivo = sucessor_necessario(
-            (resposta or {}).get("workflow_runs", []), meu_id)
+        runs = resposta.get("workflow_runs") \
+            if isinstance(resposta, dict) else None
+        if not isinstance(runs, list) or not all(
+                isinstance(run, dict) for run in runs):
+            # Valid JSON of the wrong shape is an unverified guard,
+            # not a raw crash with no successor.
+            raise ErroApi("run listing answered an unexpected shape")
+        necessario, motivo = sucessor_necessario(runs, meu_id)
         print(f"duplicate guard: {motivo}")
         if not necessario:
             return 0

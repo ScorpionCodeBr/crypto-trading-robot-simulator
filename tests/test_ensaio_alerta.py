@@ -20,6 +20,7 @@ import pytest
 
 import simulador.ensaio_alerta as ensaio
 from simulador.alerta_cadeia import (
+    AUTOR_DO_WORKFLOW,
     TITULO_ISSUE,
     ErroApi,
     issue_de_alerta,
@@ -81,8 +82,11 @@ class ApiComEstado:
                        if i.get("state", "open") == "open"]
             return abertas[(pagina - 1) * por_pagina:pagina * por_pagina]
         if metodo == "POST" and caminho == "/issues":
+            # Created with the workflow token, so the bot is the
+            # author -- the identity both dedups now require.
             issue = {"number": self._proximo, "state": "open",
                      "title": corpo["title"], "body": corpo["body"],
+                     "user": {"login": AUTOR_DO_WORKFLOW},
                      "comments": []}
             self._proximo += 1
             self.issues.append(issue)
@@ -101,13 +105,18 @@ class ApiComEstado:
         return [c for c in self.chamadas if c[0] != "GET"]
 
 
-def _real(status="morto", numero=7, estado="open"):
+def _real(status="morto", numero=7, estado="open",
+          autor=AUTOR_DO_WORKFLOW):
+    # Bot author by default, as the workflow token writes it; the
+    # title-only fixture was the forgery the authorship fix refuses.
     return {"number": numero, "title": TITULO_ISSUE, "state": estado,
+            "user": {"login": autor},
             "body": f"texto\n<!-- alerta-status: {status} -->\n"}
 
 
-def _ensaio_aberto(numero=5, estado="open"):
+def _ensaio_aberto(numero=5, estado="open", autor=AUTOR_DO_WORKFLOW):
     return {"number": numero, "title": TITULO_ENSAIO, "state": estado,
+            "user": {"login": autor},
             "body": "REHEARSAL\n<!-- ensaio-alerta: morto-sintetico -->\n"}
 
 
@@ -264,8 +273,8 @@ def test_csv_malformado_vazio_ou_ausente_recusa(tmp_path):
 
 
 def test_ensaio_pre_existente_aberto_recusa(tmp_path):
-    # A failed closure, or the same title opened by someone else: a
-    # human looks first; this run closes nothing it did not create.
+    # A failed closure of the BOT's own rehearsal: a human looks
+    # first; this run closes nothing it did not create.
     api = ApiComEstado([_ensaio_aberto()])
     assert _ensaiar(api, tmp_path) == 2
     assert api.escritas() == []
@@ -289,12 +298,43 @@ def test_guardas_veem_alem_da_primeira_pagina(tmp_path):
 
 
 def test_lista_aberta_alem_do_limite_recusa_inverificado(tmp_path):
+    # Eleven full pages: completeness unverified, so the rehearsal
+    # refuses (the checker, whose silence is the failure, alerts
+    # anyway instead -- test_alerta_cadeia).
     muitas = [{"number": n, "title": f"outra {n}", "state": "open",
-               "body": ""} for n in range(1, 1001)]
+               "body": ""} for n in range(1, 1101)]
     api = ApiComEstado(muitas)
     assert _ensaiar(api, tmp_path) == 2
     assert api.escritas() == []
-    assert len(api.chamadas) == 10  # bounded, never an endless listing
+    assert len(api.chamadas) == 11  # bounded, never an endless listing
+
+
+def test_exatamente_1000_abertas_e_lista_inteira_e_ensaia(tmp_path):
+    # The old edge: ten full pages were misread as "more than 1,000"
+    # and refused a list that had in fact been seen whole. The probe
+    # page comes back empty, so the rehearsal proceeds.
+    muitas = [{"number": n, "title": f"outra {n}", "state": "open",
+               "body": ""} for n in range(1, 1001)]
+    api = ApiComEstado(muitas)
+    assert _ensaiar(api, tmp_path) == 0
+    assert api.issues[-1]["title"] == TITULO_ENSAIO
+    assert api.issues[-1]["state"] == "closed"
+
+
+def test_titulos_exatos_de_terceiro_nao_bloqueiam_nem_sao_tocados(tmp_path):
+    # A passer-by holding BOTH exact titles open used to block the
+    # rehearsal forever. Authorship, not title, is the guard now:
+    # the rehearsal runs, closes only its own issue, and writes
+    # nothing to either foreign issue.
+    api = ApiComEstado([_ensaio_aberto(numero=5, autor="qualquer-pessoa"),
+                        _real(numero=7, autor="qualquer-pessoa")])
+    assert _ensaiar(api, tmp_path) == 0
+    assert all("/issues/5" not in c[1] and "/issues/7" not in c[1]
+               for c in api.escritas())
+    assert [i["state"] for i in api.issues[:2]] == ["open", "open"]
+    assert api.issues[-1]["state"] == "closed"
+    assert issue_de_ensaio(api.issues[:2]) is None
+    assert issue_de_alerta(api.issues[:2]) is None
 
 
 def test_vivo_adoece_durante_fecha_o_ensaio_e_sai_vermelho(tmp_path):
