@@ -114,6 +114,11 @@ def test_cohort_exploding_never_ends_the_live_cycle(tmp_path, capsys):
 
 
 def test_demo_cycle_never_births_the_cohort(tmp_path):
+    # Stronger since 2026-12-18: a demo cycle is refused whole,
+    # before loading, network or any write. It used to run generated
+    # prices through controle, sleeves, funding and the shadow tapes
+    # and persist them into state/ -- only the cohort was skipped.
+    import pytest
     raiz = tmp_path / "demo"
     raiz.mkdir()
     args = SimpleNamespace(coins="fixture", days=40, demo=True,
@@ -122,14 +127,8 @@ def test_demo_cycle_never_births_the_cohort(tmp_path):
     anterior = Path.cwd()
     try:
         os.chdir(raiz)
-        with patch.object(main_mod, "_carregar_series",
-                          lambda *a: (series(fonte="sintetico"), [])), \
-                patch("simulador.data.buscar_funding_rates_com_fonte",
-                      lambda moedas: ({}, {})), \
-                patch("simulador.funding_liquidado.coletar_liquidado",
-                      lambda *a, **k: {}), \
-                patch.object(_datetime, "datetime", _RelogioFixo):
+        with pytest.raises(SystemExit, match="Refused"):
             main_mod._cmd_ciclo(args)
     finally:
         os.chdir(anterior)
-    assert not (raiz / "state/coorte_robo").exists()
+    assert not (raiz / "state").exists()  # no cohort, no sample, nothing

@@ -35,18 +35,54 @@ from simulador.data import (buscar_precos_binance, buscar_precos_coingecko,
                             carregar_snapshot, gerar_dados_sinteticos,
                             salvar_snapshot)
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
-from simulador.relatorio import gerar_relatorio
+from simulador.relatorio import FRASE_DEMO, MARCA_DEMO, gerar_relatorio
 from simulador.scoring import pontuar
+
+# One line per subcommand, the single source for the top-level
+# --help, the unknown-subcommand error and the subparsers themselves.
+# The clean-clone demo (2026-12-18) found --help hiding every
+# subcommand behind the legacy flags, and a wrong subcommand
+# answered without naming a single right one.
+SUBCOMANDOS = {
+    "score": "show the coins' scores (--detalhe for components, --json for machines)",
+    "backtest": "backtest one thesis against buy-and-hold and DCA",
+    "dex": "search DEX pairs and run the anti-scam filter",
+    "relatorio": "generate the HTML report (results/relatorio.html)",
+    "ciclo": "one cycle of the 24/7 agent (paper trading, fictitious money)",
+    "autoavaliacao": "the agent's report to itself (thesis, wins and mistakes)",
+    "relatorio-financeiro": "financial report from the recorded history",
+    "portao-p1": "collect gate P1 live evidence from state/ and judge it",
+    "portao-p2": "collect gate P2 testnet evidence (P2 has not started)",
+    "funding-evidencia": "count the gate P0.3 funding-verification streak",
+    "funding-coletar": "import real settled funding into state/",
+}
+
+
+def _epilogo_subcomandos() -> str:
+    linhas = ["subcommands (run '<subcommand> --help' for its options):"]
+    linhas += [f"  {nome:<22s} {texto}"
+               for nome, texto in SUBCOMANDOS.items()]
+    linhas += ["",
+               "With no subcommand, the legacy CLI runs: scores + backtest",
+               "(add --demo for labelled synthetic data, no internet)."]
+    return "\n".join(linhas)
+
 
 MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink,binancecoin,ripple,dogecoin,avalanche-2,polkadot,tron,litecoin,near,sui,uniswap,aptos,arbitrum,stellar,hedera-hashgraph,cosmos"
 
 
-def _carregar_series(coins: str, days: int, demo: bool):
+def _carregar_series(coins: str, days: int, demo: bool,
+                     silencioso: bool = False):
+    # silencioso is for the named machine path (score --json): the
+    # JSON itself carries the demo label, so chatter on stdout would
+    # only break the parser.
+    diz = (lambda *a, **k: None) if silencioso else print
     moedas = [c.strip() for c in coins.split(",") if c.strip()]
     if demo:
-        print("DEMO mode — synthetic data, no internet, no real money.\n")
+        diz(f"{MARCA_DEMO}. No internet, no real money.\n"
+            f"{FRASE_DEMO}\n")
         return gerar_dados_sinteticos(moedas, dias=days), moedas
-    print("Fetching prices from Binance (public API, no login, no key)...\n")
+    diz("Fetching prices from Binance (public API, no login, no key)...\n")
     series = buscar_precos_binance(moedas, dias=days)
     if series:
         # Gate P0.2: never mix price sources inside one cycle. If
@@ -58,18 +94,54 @@ def _carregar_series(coins: str, days: int, demo: bool):
         # measurement. CoinGecko is a whole-cycle fallback only.
         faltando = [m for m in moedas if m not in {s.moeda for s in series}]
         if faltando:
-            print(f"Binance did not return {faltando}; skipping those coins "
+            diz(f"Binance did not return {faltando}; skipping those coins "
                   "this cycle (no source mixing, gate P0.2).\n")
         return series, moedas
-    print("Binance returned nothing; CoinGecko as whole-cycle fallback...\n")
+    diz("Binance returned nothing; CoinGecko as whole-cycle fallback...\n")
     return buscar_precos_coingecko(moedas, dias=days), moedas
 
 
-def _mostrar_scores(series) -> list[dict]:
+def _fmt_num(valor, casas: int = 2, sufixo: str = "") -> str:
+    """A missing number is a dash for a human, never a raw None."""
+    return "—" if valor is None else f"{valor:.{casas}f}{sufixo}"
+
+
+def _mostrar_scores(series, detalhe: bool = False) -> list[dict]:
+    """Aligned table, not a raw Python dict dump (the clean-clone demo
+    got 20 lines of ~350 characters with None and components). No
+    code in this repository parsed that dump — checked 2026-12-18 —
+    and machines now have a named path instead: ``score --json``.
+    Components appear only with --detalhe."""
     scores = [pontuar(s) for s in series]
     print("=== Scores (last day) ===")
+    if not scores:
+        print("No coin scored (no price series).")
+        return scores
+    largura = max(len("Coin"), *(len(str(s.get("moeda", ""))) for s in scores))
+    print(f"{'Coin':<{largura}s}  {'Score':>6s}  {'Trend':>9s}  "
+          f"{'7d momentum':>12s}  {'Volatility':>11s}")
     for s in scores:
-        print(s)
+        print(f"{str(s.get('moeda', '')):<{largura}s}  "
+              f"{_fmt_num(s.get('score'), 1):>6s}  "
+              f"{_fmt_num(s.get('tendencia_pct'), 2, '%'):>9s}  "
+              f"{_fmt_num(s.get('momentum_7d_pct'), 2, '%'):>12s}  "
+              f"{_fmt_num(s.get('volatilidade_diaria_pct'), 2, '%'):>11s}"
+              + (f"  ({s['motivo']})" if s.get("motivo") else ""))
+        if detalhe and s.get("componentes"):
+            c = s["componentes"]
+            print(f"{'':<{largura}s}  trend {_fmt_num(c.get('tendencia'), 1)} | "
+                  f"momentum {_fmt_num(c.get('momentum'), 1)} | "
+                  f"volume {_fmt_num(c.get('volume'), 1)} | "
+                  f"volatility {_fmt_num(c.get('volatilidade'), 1)} | "
+                  f"stability {_fmt_num(c.get('estabilidade'), 1)} | "
+                  f"liquidity adjustment {_fmt_num(c.get('ajuste_liquidez'), 1)} | "
+                  f"sharp drops (30d): {s.get('quedas_bruscas_30d', '—')} | "
+                  f"24h volume: "
+                  + (f"US$ {s['volume_24h_usd']:,.0f}"
+                     if s.get("volume_24h_usd") is not None else "not provided")
+                  + " | liquidity: "
+                  + (f"US$ {s['liquidez_usd']:,.0f}"
+                     if s.get("liquidez_usd") is not None else "not provided"))
     return scores
 
 
@@ -87,22 +159,38 @@ def _mostrar_backtest(resultado: dict) -> None:
     print(f"Initial capital: US$ {resultado['capital_inicial']:,.2f}")
     print(f"Final value:     US$ {resultado['valor_final']:,.2f}")
     print(f"Return:          {resultado['retorno_pct']}%")
+    if "sintetico" in (resultado.get("fontes_preco") or {}).values():
+        # Next to the number, not only at the top of the run: the
+        # fixed-seed demo return is the number that sticks.
+        print(f"⚠️ {MARCA_DEMO}. {FRASE_DEMO}")
     if _tem_pnl_short(resultado):
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
     print(f"Max drawdown:    {resultado['drawdown_max_pct']}%")
-    print(f"Sharpe:          {resultado.get('sharpe')}")
-    print(f"Sortino:         {resultado.get('sortino')}")
+    print(f"Sharpe:          {_fmt_num(resultado.get('sharpe'))}")
+    print(f"Sortino:         {_fmt_num(resultado.get('sortino'))}")
     win = resultado.get('win_rate_pct')
     print(f"Win rate:        {f'{win}%' if win is not None else '— (no closed trades)'}")
     cagr = resultado.get('cagr_pct')
     print(f"CAGR:            {f'{cagr}%' if cagr is not None else '— (period shorter than 1 year)'}")
     print(f"Trades:          {resultado['num_trades']}")
-    print(f"Final positions: {resultado['posicoes_finais']}")
+    print("Final positions: "
+          + (", ".join(resultado["posicoes_finais"]) or "none"))
 
 
 def _cmd_score(args) -> None:
-    series, _ = _carregar_series(args.coins, args.days, args.demo)
-    _mostrar_scores(series)
+    series, _ = _carregar_series(args.coins, args.days, args.demo,
+                                 silencioso=getattr(args, "json", False))
+    if getattr(args, "json", False):
+        import json as _json
+        print(_json.dumps({
+            "demo": bool(args.demo),
+            "synthetic_data": any(s.fonte == "sintetico" for s in series),
+            "price_sources": {s.moeda: s.fonte for s in series},
+            "scores": [pontuar(s) for s in series],
+            "warning": "Simulation. Not a forecast or investment advice.",
+        }, indent=2, ensure_ascii=False))
+        return
+    _mostrar_scores(series, detalhe=getattr(args, "detalhe", False))
 
 
 def _cmd_backtest(args) -> None:
@@ -152,7 +240,13 @@ def _cmd_backtest(args) -> None:
     resultado = comp["tese"]
     print(f"Variant: {resultado['variante']} ({resultado['versao']}) | "
           f"engine: {resultado['motor']} | period: {comp['periodo_dias']} days")
-    print(f"Price sources (gate P0.2): {resultado['fontes_preco']}")
+    _fontes = resultado.get("fontes_preco") or {}
+    _unicas = sorted(set(_fontes.values()))
+    print("Price sources (gate P0.2): "
+          + (f"{_unicas[0]} (all {len(_fontes)} coins)"
+             if len(_unicas) == 1
+             else ", ".join(f"{m}: {f}" for m, f in sorted(_fontes.items()))
+             or "not recorded"))
     _mostrar_backtest(resultado)
     print("\n=== Three numbers, same period (gate P0.4) ===")
     for nome, r in (("Thesis", comp["tese"]),
@@ -190,7 +284,10 @@ def _cmd_dex(args) -> None:
         print(f"  Price: US$ {par.preco_usd} | Liquidity: US$ {par.liquidez_usd:,.0f} "
               f"| 24h volume: US$ {par.volume_24h:,.0f}")
         print(f"  Market cap: US$ {par.market_cap:,.0f} | Pair age: {par.idade_par_dias} days")
-        print(f"  Anti-scam: approved={risco['aprovado']} | risk={risco['risco']}")
+        print("  Anti-scam: "
+              + ("passed the filter" if risco["aprovado"]
+                 else "did NOT pass the filter")
+              + f" | risk level: {risco['risco']}")
         for motivo in risco["motivos_reprovacao"]:
             print(f"    - REJECTED: {motivo}")
         for alerta in risco["alertas"]:
@@ -222,8 +319,10 @@ def _cmd_portao_p1(args) -> None:
     controle = resultado["teses"]["controle"]
     print(f"\nGate P1 (controle): {controle['dias_ao_vivo']} live days, "
           f"{controle['trades_fechados']} closed trades since the P0 "
-          f"closure; verdict approved="
-          f"{resultado['avaliacao_controle']['aprovado']}")
+          "closure; verdict: "
+          + ("APPROVED" if resultado["avaliacao_controle"]["aprovado"]
+             else "not approved yet (the evidence above says what is "
+                  "still missing)"))
     if controle.get("marca_pnl_short"):
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
 
@@ -237,9 +336,11 @@ def _cmd_portao_p2(args) -> None:
         Path(args.state) / "testnet" / "registro.jsonl", p1_aprovado=p1)
     print(_json.dumps(resultado, indent=2, ensure_ascii=False))
     print(f"\nGate P2 (testnet): {resultado['evidencias']['dias_testnet']} "
-          f"testnet day(s); P1 approved={p1}; verdict approved="
-          f"{resultado['avaliacao']['aprovado']} — preparation only, "
-          f"no mainnet, no real money")
+          f"testnet day(s); P1 {'approved' if p1 else 'not approved yet'}; "
+          "verdict: "
+          + ("APPROVED" if resultado["avaliacao"]["aprovado"]
+             else "not approved yet")
+          + " — preparation only, no mainnet, no real money")
 
 
 def _cmd_funding_evidencia(args) -> None:
@@ -250,8 +351,9 @@ def _cmd_funding_evidencia(args) -> None:
     print(f"\nGate P0.3 funding, LIVE clock: "
           f"{resultado['dias_consecutivos']} of 7 consecutive covered "
           f"day(s) ({resultado['sequencia_horas']}h, "
-          f"{resultado['ciclos_na_sequencia']} cycles), eligible="
-          f"{resultado['elegivel_7_dias']}"
+          f"{resultado['ciclos_na_sequencia']} cycles), "
+          + ("7-day clock complete" if resultado["elegivel_7_dias"]
+             else "7-day clock not complete yet")
           + (f", completes {resultado['elegivel_em']} if every coming "
              f"cycle stays covered" if resultado["elegivel_em"] else "")
           + "; new shorts stay suspended until a dated verification "
@@ -466,6 +568,27 @@ def _cmd_ciclo(args) -> None:
     same cycle and at the same prices, the sleeves defined in SLEEVES — each
     with its own virtual wallet of US$ 10,000 and its files in state/sleeves/<name>/.
     """
+    # Synthetic data never enters a cycle (hidden defect found by
+    # reading, 2026-12-18): 'ciclo --demo' used to load generated
+    # prices and then run the whole live path on them -- real funding
+    # fetched and recorded, shadow tapes, controle and every sleeve
+    # decided, traded and persisted into state/, self-assessment
+    # rewritten; only the cohort was skipped. One curious command in
+    # a clone would have polluted the pre-registered P1 sample with
+    # a random walk. A cycle writes live state by definition, so the
+    # demo is refused here, before any loading, network or write --
+    # not redirected to some other state tree a reader might later
+    # mistake for the sample. The synthetic-source check after the
+    # load below closes the same hole for any future loader.
+    if getattr(args, "demo", False):
+        raise SystemExit(
+            "Refused: 'ciclo --demo' would run generated prices "
+            "through the live cycle and persist them into state/ "
+            "(controle, sleeves, funding and shadow tapes), "
+            "polluting the pre-registered sample. Nothing was "
+            "fetched, decided, traded or written. For labelled "
+            "synthetic data use '--demo' with no subcommand, or "
+            "'score --demo', 'backtest --demo' or 'relatorio --demo'.")
     from datetime import datetime, timezone as _tz
     from pathlib import Path as _Path
     from simulador.agente import SLEEVES
@@ -475,6 +598,12 @@ def _cmd_ciclo(args) -> None:
         # just wait for the next cycle. Exits without failing the workflow.
         print("No prices this cycle (CoinGecko limit). Nothing was traded; trying again next cycle.")
         return
+    if any(s.fonte == "sintetico" for s in series):
+        raise SystemExit(
+            "Refused: synthetic price series reached the live cycle; "
+            "nothing was fetched, decided, traded or written. A "
+            "cycle persists into state/, so it only ever runs on "
+            "real market data (see 'ciclo --demo' above).")
     config = Config()
     agora = datetime.now(_tz.utc).isoformat()
     # Funding for open shorts: real Binance rate (when the
@@ -581,7 +710,8 @@ def _cmd_relatorio(args) -> None:
     scores = [pontuar(s) for s in series]
     resultado = rodar_backtest(series, Config())
     wf = rodar_walk_forward(series, Config()) if args.walk_forward else None
-    caminho = gerar_relatorio(scores, resultado, wf, caminho=args.saida)
+    caminho = gerar_relatorio(scores, resultado, wf, caminho=args.saida,
+                              demo=args.demo)
     print(f"Report generated: {caminho}")
     _mostrar_backtest(resultado)
 
@@ -589,32 +719,49 @@ def _cmd_relatorio(args) -> None:
 def _legado(args) -> None:
     """v0.1 behavior: scores + backtest, no subcommand."""
     series, _ = _carregar_series(args.coins, args.days, args.demo)
-    _mostrar_scores(series)
+    _mostrar_scores(series, detalhe=getattr(args, "detalhe", False))
     _mostrar_backtest(rodar_backtest(series, Config()))
     print("\n⚠️ Simulation. Not a forecast or investment advice.")
 
 
 def main() -> None:
-    subcomandos = {"score", "backtest", "dex", "relatorio", "ciclo", "relatorio-financeiro", "autoavaliacao", "portao-p1", "funding-evidencia", "funding-coletar", "portao-p2"}
-    # Compatibility: with no subcommand, uses the legacy CLI.
-    if len(sys.argv) < 2 or sys.argv[1] not in subcomandos:
-        parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
+    # Compatibility: with no subcommand, uses the legacy CLI — but
+    # its --help lists every subcommand, and a word that is not one
+    # is answered with the valid list instead of a bare argparse error.
+    if len(sys.argv) < 2 or sys.argv[1] not in SUBCOMANDOS:
+        parser = argparse.ArgumentParser(
+            description="Trader simulator — paper trading, fictitious money",
+            epilog=_epilogo_subcomandos(),
+            formatter_class=argparse.RawTextHelpFormatter)
         parser.add_argument("--coins", default=MOEDAS_PADRAO)
         parser.add_argument("--days", type=int, default=90)
-        parser.add_argument("--demo", action="store_true", help="uses synthetic data")
+        parser.add_argument("--demo", action="store_true",
+                            help="labelled synthetic data, no internet")
+        parser.add_argument("--detalhe", action="store_true",
+                            help="show each score's components")
+        if len(sys.argv) >= 2 and not sys.argv[1].startswith("-"):
+            parser.error(
+                f"unknown subcommand {sys.argv[1]!r}. Valid subcommands: "
+                + ", ".join(SUBCOMANDOS)
+                + ". Run with --help for what each one does, or with no "
+                  "subcommand for scores + backtest.")
         _legado(parser.parse_args())
         return
 
     parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
     sub = parser.add_subparsers(dest="comando", required=True)
 
-    p = sub.add_parser("score", help="shows the coins' scores")
+    p = sub.add_parser("score", help=SUBCOMANDOS["score"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
+    p.add_argument("--detalhe", action="store_true",
+                   help="show each score's components")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable JSON only (demo label inside)")
     p.set_defaults(func=_cmd_score)
 
-    p = sub.add_parser("backtest", help="runs the backtest")
+    p = sub.add_parser("backtest", help=SUBCOMANDOS["backtest"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
@@ -630,13 +777,13 @@ def main() -> None:
                         "(YYYY-MM-DD) of a disjoint regime (gate P1.2)")
     p.set_defaults(func=_cmd_backtest)
 
-    p = sub.add_parser("dex", help="searches DEX pairs via DexScreener")
+    p = sub.add_parser("dex", help=SUBCOMANDOS["dex"])
     p.add_argument("--busca", default="")
     p.add_argument("--token", default="")
     p.add_argument("--limite", type=int, default=5)
     p.set_defaults(func=_cmd_dex)
 
-    p = sub.add_parser("relatorio", help="generates results/relatorio.html")
+    p = sub.add_parser("relatorio", help=SUBCOMANDOS["relatorio"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--demo", action="store_true")
@@ -644,45 +791,48 @@ def main() -> None:
     p.add_argument("--saida", default="results/relatorio.html")
     p.set_defaults(func=_cmd_relatorio)
 
-    p = sub.add_parser("ciclo", help="one cycle of the 24/7 agent (paper trading)")
+    p = sub.add_parser("ciclo", help=SUBCOMANDOS["ciclo"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=40)
-    p.add_argument("--demo", action="store_true")
+    p.add_argument("--demo", action="store_true",
+                   help="refused: a cycle writes live state, so it "
+                        "never runs on synthetic data")
     p.add_argument("--estado", default="state/estado.json")
     p.add_argument("--historico", default="state/historico.csv")
     p.set_defaults(func=_cmd_ciclo)
 
-    p = sub.add_parser("autoavaliacao", help="the agent's report to itself (thesis, wins and mistakes)")
+    p = sub.add_parser("autoavaliacao", help=SUBCOMANDOS["autoavaliacao"])
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="state/autoavaliacao.md")
     p.set_defaults(func=_cmd_autoavaliacao)
 
-    p = sub.add_parser("relatorio-financeiro", help="financial report from the history")
+    p = sub.add_parser("relatorio-financeiro", help=SUBCOMANDOS["relatorio-financeiro"])
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="results/relatorio_financeiro.html")
     p.set_defaults(func=_cmd_relatorio_financeiro)
 
-    p = sub.add_parser("portao-p1", help="collects gate P1 live evidence from state/ and judges it")
+    p = sub.add_parser("portao-p1", help=SUBCOMANDOS["portao-p1"])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p1)
 
-    p = sub.add_parser("portao-p2", help="collects gate P2 testnet evidence from state/testnet/ (P2 has not started)")
+    p = sub.add_parser("portao-p2", help=SUBCOMANDOS["portao-p2"])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p2)
 
-    p = sub.add_parser("funding-evidencia", help="counts the gate P0.3 funding-verification streak from state/")
+    p = sub.add_parser("funding-evidencia", help=SUBCOMANDOS["funding-evidencia"])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_funding_evidencia)
 
-    p = sub.add_parser("funding-coletar", help="imports real settled funding (OKX proxy + Binance official archive) into state/")
+    p = sub.add_parser("funding-coletar", help=SUBCOMANDOS["funding-coletar"])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_funding_coletar)
 
     args = parser.parse_args()
     args.func(args)
-    print("\n⚠️ Simulation. Not a forecast or investment advice.")
+    if not getattr(args, "json", False):
+        print("\n⚠️ Simulation. Not a forecast or investment advice.")
 
 
 if __name__ == "__main__":
