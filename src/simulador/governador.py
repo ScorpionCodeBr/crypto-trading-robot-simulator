@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 from math import isfinite
 
 from .config import Config
+from .portfolio import numero_finito
 
 
 def _parse_quando(texto: str) -> datetime | None:
@@ -90,20 +91,32 @@ def avaliar_governador(pontos: list[tuple[datetime, float]],
     oldest first or any order. Returns a dict with `pausar_compras`,
     human-readable `alertas` and the measured numbers behind them.
     """
-    dd_24h = _drawdown_pct(pontos, agora, timedelta(hours=24), valor_atual)
-    dd_72h = _drawdown_pct(pontos, agora, timedelta(hours=72), valor_atual)
-    piso = config.capital_inicial * config.governador_capital_minimo_pct
-    dias_abaixo = _dias_abaixo_do_piso(pontos, agora, valor_atual, piso)
+    # Corrupt snapshots are dropped, never compared (2026-12-18):
+    # max() with a NaN is order-dependent, so one NaN snapshot
+    # first in the window blinded the governor to a real -20%
+    # fall, and an infinite snapshot blinded it in any order.
+    # pontos_da_evolucao already filters; direct callers get the
+    # same honesty here.
+    pontos = [(q, v) for q, v in pontos
+              if isinstance(q, datetime) and numero_finito(v)]
+    if numero_finito(valor_atual):
+        dd_24h = _drawdown_pct(pontos, agora, timedelta(hours=24), valor_atual)
+        dd_72h = _drawdown_pct(pontos, agora, timedelta(hours=72), valor_atual)
+        piso = config.capital_inicial * config.governador_capital_minimo_pct
+        dias_abaixo = _dias_abaixo_do_piso(pontos, agora, valor_atual, piso)
+    else:
+        dd_24h = dd_72h = None
+        dias_abaixo = 0.0
 
     pausar = (dd_24h is not None
               and dd_24h < -config.governador_drawdown_dia_pct * 100)
     alertas: list[str] = []
-    if not isfinite(valor_atual):
+    if not numero_finito(valor_atual):
         # A NaN/inf wallet value compared False against every
         # limit and bought on (2026-12-18). Unknown value pauses
         # new buys, loudly; sells and stops still run.
         pausar = True
-        alertas.append("risk governor: total value is not finite "
+        alertas.append("risk governor: total value is not a finite number "
                        f"({valor_atual!r}) -- new buys paused this "
                        "cycle; sells/stops still run")
     if pausar and dd_24h is not None:
@@ -137,9 +150,11 @@ def pontos_da_evolucao(linhas: list[dict]) -> list[tuple[datetime, float]]:
     pontos: list[tuple[datetime, float]] = []
     for linha in linhas:
         quando = _parse_quando(str(linha.get("quando", "")))
+        if isinstance(linha.get("valor_total_usd"), bool):
+            continue   # true is not a US$ 1.00 wallet
         try:
             valor = float(linha.get("valor_total_usd"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if quando is not None and isfinite(valor):
             pontos.append((quando, valor))

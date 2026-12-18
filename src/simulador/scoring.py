@@ -16,9 +16,11 @@ the rule in public. A high score in the past does not guarantee profit.
 """
 from __future__ import annotations
 
+import math
 import statistics
 
 from .data import SeriePrecos
+from .portfolio import numero_finito, preco_valido
 
 # Weights in points (they add up to 100, not counting the liquidity adjustment).
 PESOS = {
@@ -70,13 +72,38 @@ def pontuar(
     liquidez_usd: float | None = None,
 ) -> dict:
     precos = serie.precos
-    if len(precos) < 31:
+    if not isinstance(precos, (list, tuple)) or len(precos) < 31:
         return {"moeda": serie.moeda, "score": 0.0, "motivo": "too little data (<31 days)"}
+    # Corrupt history refuses by name (measured 2026-12-18): one
+    # NaN/inf close crashed the whole cycle inside statistics, a
+    # zero close raised ZeroDivisionError, and an all-negative or
+    # all-True series scored 67.5 -- above several theses' buy
+    # floors. Infinite volume/liquidity collected the maximum
+    # bonus. Score 0.0 is the existing "not scored" sentinel the
+    # agent already skips; valid series score exactly as before.
+    if not all(preco_valido(p) for p in precos):
+        return {"moeda": serie.moeda, "score": 0.0,
+                "motivo": "corrupt price history (NaN/inf/zero/"
+                          "negative/boolean/text close); not scored"}
+    for _nome, _valor in (("volume_24h", volume_24h),
+                          ("liquidez_usd", liquidez_usd)):
+        if _valor is not None and not (numero_finito(_valor)
+                                       and _valor >= 0):
+            return {"moeda": serie.moeda, "score": 0.0,
+                    "motivo": f"corrupt {_nome} ({_valor!r:.40}); "
+                              "not scored"}
 
     media30 = statistics.mean(precos[-30:])
     tendencia = (precos[-1] - media30) / media30  # >0 = above the average
     momentum7 = _retorno(precos, 7)
     retornos = [(precos[i] - precos[i - 1]) / precos[i - 1] for i in range(1, len(precos))]
+    if not (math.isfinite(tendencia) and math.isfinite(momentum7)
+            and all(math.isfinite(r) for r in retornos)):
+        # Each close finite, the ratio not (1e-308 -> 1e308 crashed
+        # statistics): no market moved like that, it is bad data.
+        return {"moeda": serie.moeda, "score": 0.0,
+                "motivo": "corrupt price history (non-finite return "
+                          "between closes); not scored"}
     vol = statistics.pstdev(retornos) if retornos else 0.0
     quedas_bruscas = sum(1 for r in retornos[-30:] if r < -0.08)
 

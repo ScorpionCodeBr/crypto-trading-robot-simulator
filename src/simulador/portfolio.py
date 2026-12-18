@@ -10,7 +10,21 @@ from math import isfinite
 from .config import Config
 
 
-def _preco_valido(preco) -> bool:
+def numero_finito(valor) -> bool:
+    """A real finite number: never a boolean (True == 1.0), text,
+    None, NaN/infinity, or an integer too large for a float
+    (math.isfinite(10**400) raises OverflowError)."""
+    if type(valor) is float:
+        return isfinite(valor)
+    if type(valor) is not int:      # bool is not int by type()
+        return False
+    try:
+        return isfinite(valor)
+    except OverflowError:
+        return False
+
+
+def preco_valido(preco) -> bool:
     """A price that can be a market: finite and positive.
 
     Adversarial round 2026-12-18: a 0.0 price stopped a long out
@@ -19,8 +33,15 @@ def _preco_valido(preco) -> bool:
     negative price opened a "short" with a positive quantity, and
     0.0 crashed abrir_short with ZeroDivisionError. Data quality
     breakers run in shadow only, so the wallet itself must refuse.
+    Later the same day: True still passed here (a US$ 1.00 coin)
+    and a 400-digit integer crashed it, and the agent's inline
+    buys/sells and the rulers never called this at all -- it is
+    public now so every decision path asks the same question.
     """
-    return isinstance(preco, (int, float)) and isfinite(preco) and preco > 0
+    return numero_finito(preco) and preco > 0
+
+
+_preco_valido = preco_valido
 
 
 @dataclass
@@ -83,7 +104,10 @@ class Carteira:
         The live agent does not call this method — it sizes buys
         inline in rodar_ciclo — so no live thesis changes behaviour.
         """
-        if score < self.config.score_minimo or not _preco_valido(preco):
+        # A NaN score compared False against the floor and bought
+        # (2026-12-18); an unmeasured score is not a high score.
+        if (not numero_finito(score) or score < self.config.score_minimo
+                or not _preco_valido(preco)):
             return False
         pos = self.posicoes.get(moeda)
         if pos is not None and pos["qtd"] < 0:
@@ -131,11 +155,20 @@ class Carteira:
         inicio = self.cooldowns.get(moeda)
         if inicio is None:
             return False
+        if isinstance(inicio, bool) or not isinstance(inicio, int):
+            # Cooldowns come straight from estado.json: text crashed
+            # the cycle and NaN silently cancelled the cooldown
+            # (2026-12-18). A corrupt start fails closed for that
+            # coin until the state is fixed, never re-enters blind.
+            return True
         return 0 <= ciclo - inicio < self.config.cooldown_pos_stop_ciclos
 
     def cooldown_restante(self, moeda: str, ciclo: int) -> int:
         """Cycles of cooldown still left for this coin (0 if none)."""
         inicio = self.cooldowns.get(moeda)
+        if inicio is not None and (isinstance(inicio, bool)
+                                   or not isinstance(inicio, int)):
+            return self.config.cooldown_pos_stop_ciclos  # corrupt: see above
         if inicio is None or ciclo < inicio:
             return 0   # a future start is not an 8-cycle cooldown
         return max(0, self.config.cooldown_pos_stop_ciclos - (ciclo - inicio))
@@ -157,7 +190,9 @@ class Carteira:
         for moeda in list(self.posicoes):
             pos = self.posicoes[moeda]
             preco = precos_atuais.get(moeda)
-            if not _preco_valido(preco) or not _preco_valido(pos["preco_medio"]):
+            if (not _preco_valido(preco)
+                    or not _preco_valido(pos.get("preco_medio"))
+                    or not numero_finito(pos.get("qtd"))):
                 continue   # no market price, no stop: never sell for 0
             variacao = (preco - pos["preco_medio"]) / pos["preco_medio"]
             if pos["qtd"] < 0:
@@ -213,8 +248,10 @@ class Carteira:
         minus the fees; to close, it must buy back (the agent does
         this when the score rises again or the stop triggers).
         """
-        if moeda not in self.config.short_moedas or score > self.config.score_maximo_short:
-            return False
+        if (moeda not in self.config.short_moedas
+                or not numero_finito(score)
+                or score > self.config.score_maximo_short):
+            return False   # a NaN score opened a short (2026-12-18)
         if not _preco_valido(preco):
             return False
         if moeda in self.posicoes:
@@ -244,7 +281,9 @@ class Carteira:
         (gate P0.5).
         """
         pos = self.posicoes.get(moeda)
-        if not pos or pos["qtd"] >= 0 or not _preco_valido(preco):
+        if (not pos or not numero_finito(pos.get("qtd"))
+                or pos["qtd"] >= 0 or not _preco_valido(preco)
+                or not _preco_valido(pos.get("preco_medio"))):
             return 0.0
         taxa = self.config.custo_trade(-pos["qtd"] * preco, "short")
         custo_recompra = round(-pos["qtd"] * preco + taxa, 2)
