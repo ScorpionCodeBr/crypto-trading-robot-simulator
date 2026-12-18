@@ -479,6 +479,42 @@ No optimisation landed in this round; the panel's apparent regression
 was disproved by A/B, and the two growth terms above are named with
 numbers instead of capped by invention.
 
+### Re-measured 2026-12-18 23:29-23:31 UTC (0.7.12, hidden clients)
+
+State: last cycle 2026-12-18T23:05:48Z, 20 models, cohort 14
+wallets x 6 cycles, wallet alert 33 verified / 0 problems. Shared
+VM, 1-minute load 1.6 falling to 0.7 (5-minute ~4-5, other fronts
+running), CPU medians (`time.process_time`, in-process, one
+warm-up), real state read-only, self-assessment to a temporary file.
+
+| Path | CPU median | Min | Reps |
+|---|---|---|---|
+| Panel collect + format | 955 ms | 810 ms | 5 |
+| Cohort report | 22 ms | 16 ms | 11 |
+| Self-assessment, with cohort | 57 ms | 46 ms | 11 |
+| State reconciliation, 20 models | 249 ms | 230 ms | 11 |
+| Tournament judgement + format (shared windows) | 47 ms | 44 ms | 5 |
+| Wallet alert (33 verified) | 4.0 ms | 3.2 ms | 21 |
+
+No path regressed against the 0.7.10 reading (panel 1,003 ms,
+cohort 18, self-assessment 55, reconciliation 252, tournament 79,
+alert 5.2); the machine was quieter here, so the tournament's
+79 -> 47 ms is consistent with the shared-window cache but is NOT
+an A/B proof of its size, and is not claimed as one. The hidden
+clients of this round fixed correctness, not speed (reconciliation
+overflow/400-digit/bool/control characters, tournament cache key
+missing the config class and instance; see
+`tests/test_clientes_0712_2026_12_18.py`), at no measured cost.
+
+One unbounded string named, not capped here: a cohort tape line
+whose `tese` is 100,000 characters produces a 100,036-character
+identity reason (`coorte_livro.problema_identidade_tese`, repr, so
+control-safe). The cohort report already cuts the displayed error
+to 200 characters, so its output is bounded; the cycle path's
+refusal carries the full reason. Bounding the repr in the shared
+question is a live-path wording slice of its own, queued with this
+reproduction rather than drive-by patched.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |

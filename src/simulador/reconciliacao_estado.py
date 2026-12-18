@@ -94,7 +94,27 @@ ENTRADAS_LISTADAS_POR_MODELO = 50
 CARACTERES_POR_ENTRADA_LISTADA = 500
 
 
+def _sem_controle(texto: str) -> str:
+    """Record text safe to print: controls shown, never obeyed.
+
+    Coin names, timestamps and folder names come from files, and a
+    0.7.12 hidden client put ESC[2K, a carriage return, a newline
+    and a bidi override in one JSON position key: the text CLI
+    printed them raw, so a corrupt record could erase its own
+    DIVERGE line and forge an ``ok`` one.  C0/C1 controls and the
+    bidi embedding/override/isolate marks become visible escapes;
+    ordinary text (accents, emoji, ZWJ) is untouched.  JSON was
+    already safe -- dumps escapes controls -- and stays readable.
+    """
+    return "".join(
+        f"\\x{ord(c):02x}" if ord(c) < 0x20 or 0x7F <= ord(c) < 0xA0
+        else f"\\u{ord(c):04x}" if ord(c) in range(0x202A, 0x202F)
+        or ord(c) in range(0x2066, 0x206A)
+        else c for c in texto)
+
+
 def _entrada_curta(texto: str) -> str:
+    texto = _sem_controle(texto)
     if len(texto) <= CARACTERES_POR_ENTRADA_LISTADA:
         return texto
     marca = (f"... [entrada truncada para exibicao: {len(texto)} "
@@ -154,9 +174,14 @@ def _numero(bruto) -> float | None:
     tolerance, so float() alone let a nan history row reconcile
     "ok" with a nan residual (2026-12-18 hunt); a malformed cell
     raised and killed the whole checker, every other model too."""
+    if isinstance(bruto, bool):
+        return None   # True is not US$ 1.00 of cash (0.7.12 clients)
     try:
         valor = float(bruto or 0.0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a 400-digit JSON integer parses as int and
+        # float() raises it, not ValueError -- one such trades/cash/
+        # quantity field crashed the whole checker, every model.
         return None
     return valor if math.isfinite(valor) else None
 
@@ -346,21 +371,36 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
                 f"taxas divergem: histórico soma US$ {taxas:.2f}, última "
                 f"evolução registra US$ {taxas_evolucao:.2f}",
                 sempre=True)
+    # Finite rows can still overflow a sum: two 1e308 funding rows
+    # made cash inf and --json printed Infinity, which is not JSON
+    # (0.7.12 hidden clients).  The model diverges by name and the
+    # overflowed figure is None, never a number no parser accepts.
+    _estourados = [n for n, v in (("caixa", caixa), ("residuo", residuo),
+                                  ("taxas", taxas),
+                                  ("poeira", poeira_destruida))
+                   if not math.isfinite(v)]
+    if _estourados:
+        divergencias.append(
+            "soma do historico estourou o float finito ("
+            + ", ".join(_estourados) + "); registro corrompido, "
+            "figura estourada omitida como nula, nunca Infinity",
+            sempre=True)
+    _finito_ou_nulo = lambda v: round(v, 2) if math.isfinite(v) else None
     return {
         "modelo": nome, "ok": not divergencias,
         "divergencias": divergencias.listadas,
         **divergencias.campos("divergencias"), "rotulos": rotulos,
         "shorts_nao_reproduzidos": shorts_nao.listadas,
         **shorts_nao.campos("shorts_nao_reproduzidos", "omitidos"),
-        "caixa_reproduzida_usd": round(caixa, 2),
-        "caixa_residuo_usd": residuo,
+        "caixa_reproduzida_usd": _finito_ou_nulo(caixa),
+        "caixa_residuo_usd": _finito_ou_nulo(residuo),
         "caixa_tolerancia_usd": tolerancia_caixa,
         "caixa_reproduzivel": not irreproduzivel,
         "nao_reproduzivel_porque": irreproduzivel.listadas,
         **irreproduzivel.campos("nao_reproduzivel_porque"),
-        "poeira_destruida_usd": round(poeira_destruida, 2),
+        "poeira_destruida_usd": _finito_ou_nulo(poeira_destruida),
         "trades_no_historico": trades,
-        "taxas_no_historico_usd": round(taxas, 2),
+        "taxas_no_historico_usd": _finito_ou_nulo(taxas),
         "sha256_estado": hashlib.sha256(bruto).hexdigest(),
         "limites": ("caixa/shorts reproduzidos onde o historico tem "
                     "os eventos; evento ausente = nao reproduzivel "
@@ -414,21 +454,22 @@ def main(argv=None) -> None:
             "existe (caminho errado, ou rodou fora da raiz do "
             "repositório?); nenhum número foi inventado.")
     resultado = reconciliar_estado(Path(args.state))
-    divergentes = [m["modelo"] for m in resultado["modelos"].values()
-                   if not m["ok"]]
+    divergentes = [_sem_controle(m["modelo"])
+                   for m in resultado["modelos"].values() if not m["ok"]]
     aviso = (f"⚠️ Reconciliação divergente em "
              f"{', '.join(divergentes)}: exit 1 (um verificador que "
              "diverge não sai 0; divergência conhecida continua "
              "divergência nomeada, nada foi corrigido nem alterado).")
     if args.json:
-        print(json.dumps(resultado, indent=2, ensure_ascii=False))
+        print(json.dumps(resultado, indent=2, ensure_ascii=False,
+                                 allow_nan=False))
         if divergentes:
             print(aviso, file=sys.stderr)
             raise SystemExit(1)
         return
     for m in resultado["modelos"].values():
         marca = "ok" if m["ok"] else "DIVERGE"
-        print(f"- {m['modelo']}: {marca} "
+        print(f"- {_sem_controle(m['modelo'])}: {marca} "
               f"({m.get('trades_no_historico', '?')} trades, taxas US$ "
               f"{m.get('taxas_no_historico_usd', '?')})")
         for d in m["divergencias"]:
@@ -439,9 +480,11 @@ def main(argv=None) -> None:
             print(f"    rótulo: {r}")
         if m.get("caixa_reproduzivel") is not None:
             print(f"    caixa: reproduzida US$ "
-                  f"{m.get('caixa_reproduzida_usd')} residuo US$ "
-                  f"{m.get('caixa_residuo_usd'):+} "
-                  f"(tolerancia {m.get('caixa_tolerancia_usd')})"
+                  f"{m.get('caixa_reproduzida_usd')} residuo "
+                  + ("n/d (soma estourou o float finito) "
+                     if m.get("caixa_residuo_usd") is None else
+                     f"US$ {m['caixa_residuo_usd']:+} ")
+                  + f"(tolerancia {m.get('caixa_tolerancia_usd')})"
                   + ("" if m["caixa_reproduzivel"] else
                      "; NAO reproduzivel: "
                      + "; ".join(m["nao_reproduzivel_porque"])))
