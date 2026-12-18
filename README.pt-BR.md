@@ -239,7 +239,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-55 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+56 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -262,6 +262,11 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   `alerta_ciclo.py` (o silêncio em si alerta), `alerta_cadeia.py`
   (a cadeia de checagem que se redispara, e um alerta por issue que
   um humano de fato recebe; a cadência não é garantida pelo runner),
+  `ensaio_alerta.py` (o ensaio manual e separado desse canal de
+  issue: registro vivo saudável ou recusa, silêncio sintético
+  rotulado, uma issue com faixa explícita criada e fechada na mesma
+  rodada; construído e testado, disparado só pelo dono —
+  `OPERACAO.md`),
   `fitas_idempotentes.py` (as fitas em sombra anteriores às teses leem
   a identidade de ciclo das carteiras, então um ciclo repetido não
   observa nada duas vezes), `monitoramento.py`

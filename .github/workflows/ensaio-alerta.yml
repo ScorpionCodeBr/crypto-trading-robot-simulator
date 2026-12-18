@@ -1,0 +1,57 @@
+name: Alert issue rehearsal (manual only)
+
+# One deliberate rehearsal of the dead-man's switch issue channel
+# (OPERACAO.md, "The issue rehearsal, corrected 2026-12-18"): can
+# this workflow's own token open an issue mentioning the owner, and
+# close it? Manual dispatch ONLY -- no schedule, no push trigger, no
+# self-dispatch, and never a dispatch into the checker workflow,
+# which would queue behind the sleeping checker and contaminate its
+# cadence observation. The code (src/simulador/ensaio_alerta.py)
+# refuses unless the committed live record is provably healthy and
+# no real or rehearsal issue is open, generates a labeled synthetic
+# stale CSV in the runner temp directory (never beside the sample),
+# posts one clearly bannered rehearsal issue whose title and marker
+# cannot collide with the real alert's dedup, then comments and
+# closes it in this same run. That proves POST plus closure; whether
+# the mention notification reached a human closes only with the
+# owner confirming receipt, never assumed. Building this file
+# dispatched nothing: running it is the owner's decision and act.
+# Read-only toward the sample: no cycle, nothing installed, no write
+# to the repository contents. Paper trading only.
+on:
+  workflow_dispatch:
+
+# Truly minimal, one step below the checker's set on purpose: the
+# checker needs actions write only to list its runs and dispatch its
+# successor, and this workflow dispatches nothing. What remains is
+# exactly the channel under test -- read the committed record, write
+# the one rehearsal issue.
+permissions:
+  contents: read
+  issues: write
+
+# Its own group, never the checker's: a rehearsal can neither queue
+# behind the sleeping checker nor be replaced by one of its runs,
+# and two manual rehearsals cannot overlap each other.
+concurrency:
+  group: ensaio-alerta-unico
+  cancel-in-progress: false
+
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    # Seconds of real work (checkout, two CSV reads, a few API
+    # calls) and no sleep anywhere, so the bound is short: a hung
+    # step fails red in minutes instead of holding anything.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rehearse the issue alert (refuses unless live is healthy)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=src python -m simulador.ensaio_alerta --diretorio-sintetico "$RUNNER_TEMP/ensaio-alerta"
