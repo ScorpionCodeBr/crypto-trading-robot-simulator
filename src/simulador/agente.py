@@ -377,8 +377,12 @@ def registrar_evolucao(caminho: Path, quando: str, carteira: Carteira,
     # the file with the new column (0.0 on old rows) before
     # appending the current row — without erasing the history.
     if caminho.exists():
-        linhas_antigas = caminho.read_text(encoding="utf-8").splitlines()
-        if linhas_antigas and "funding_acumulado_usd" not in linhas_antigas[0]:
+        # Only the header decides the migration; reading the whole
+        # growing file to look at its first line was pure waste
+        # (2026-12-18, SPEED.md). Same condition, same migration.
+        with caminho.open(encoding="utf-8") as _cab:
+            cabecalho = _cab.readline()
+        if cabecalho and "funding_acumulado_usd" not in cabecalho:
             import csv as _csv
             with caminho.open(encoding="utf-8", newline="") as _f:
                 leitor = _csv.DictReader(_f)

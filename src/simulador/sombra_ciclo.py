@@ -56,7 +56,11 @@ def registrar_qualidade_sombra(series, caminho: Path, agora: str) -> dict:
               "alertas": ""}
     if caminho.exists() and any(
             linha.startswith(agora + ",")
-            for linha in caminho.read_text(encoding="utf-8").splitlines()):
+            # Streamed, not read_text().splitlines() (2026-12-18,
+            # SPEED.md): the tape grows every cycle for years and
+            # the dedup check must not hold it all in memory twice.
+            # Same scan, same answer.
+            for linha in caminho.open(encoding="utf-8")):
         # Same cycle again (2026-12-18): the book shadow already
         # refused duplicates, this one doubled its rows, so
         # coverage counted from the file would overstate cycles.

@@ -63,6 +63,16 @@ CAMPOS_OBSERVACAO = ["quando", "moeda", "taxa_8h", "fonte", "status"]
 # Plausible-range guard: venue caps for these coins are well under
 # 1% per 8h; 2.5% refuses garbage without refusing a real extreme.
 TAXA_MAX_ABS = 0.025
+# Third-party size ceilings (2026-12-18, SPEED.md). The real monthly
+# archive is ~93 settlement rows, a few KB zipped; the real history
+# answer is the 100 rows requested. Measured before this: a 292 KB
+# zip expanding to ~300 MB was decompressed and decoded whole
+# (1.7 GB RSS on a shared VM) before the CSV field limit happened
+# to stop it. Ceilings refuse explicitly, never truncate: a source
+# answering orders of magnitude beyond its own shape is not data.
+MAX_ZIP_BYTES = 8 * 1024 * 1024
+MAX_ZIP_DESCOMPRIMIDO_BYTES = 32 * 1024 * 1024
+MAX_LINHAS_HISTORICO_API = 10_000
 HORAS_LIQUIDACAO = (0, 8, 16)
 
 
@@ -157,7 +167,13 @@ def buscar_okx_liquidado(agora: datetime, coleta: str = "ciclo",
         if resp.status_code != 200:
             raise RuntimeError(f"OKX history {simbolo}: "
                                f"HTTP {resp.status_code}")
-        for d in resp.json().get("data") or []:
+        brutas = resp.json().get("data") or []
+        if len(brutas) > MAX_LINHAS_HISTORICO_API:
+            raise ValueError(
+                f"OKX history {simbolo}: {len(brutas)} rows for a "
+                f"limit={limite} request, above the declared ceiling "
+                f"({MAX_LINHAS_HISTORICO_API}); refusing whole")
+        for d in brutas:
             if d.get("instId") != simbolo:
                 raise ValueError(f"OKX row for wrong instrument: {d!r}")
             quando = datetime.fromtimestamp(
@@ -193,8 +209,29 @@ def buscar_binance_oficial_mes(ano: int, mes: int, agora: datetime,
         if resp.status_code != 200:
             raise RuntimeError(f"Binance archive {nome}: "
                                f"HTTP {resp.status_code}")
+        if len(resp.content) > MAX_ZIP_BYTES:
+            raise ValueError(
+                f"Binance archive {nome}: {len(resp.content)} bytes "
+                f"zipped, above the declared ceiling ({MAX_ZIP_BYTES}); "
+                f"a month of settlements is a few KB -- refusing whole")
         z = zipfile.ZipFile(io.BytesIO(resp.content))
-        texto = z.read(z.namelist()[0]).decode("utf-8")
+        info = z.infolist()[0]
+        if info.file_size > MAX_ZIP_DESCOMPRIMIDO_BYTES:
+            raise ValueError(
+                f"Binance archive {nome}: declares {info.file_size} "
+                f"bytes decompressed, above the ceiling "
+                f"({MAX_ZIP_DESCOMPRIMIDO_BYTES}); refusing before "
+                f"decompressing")
+        # The declared size can lie, so the read itself is bounded
+        # too: one byte past the ceiling is a refusal, not a cut.
+        with z.open(info) as _f:
+            bruto = _f.read(MAX_ZIP_DESCOMPRIMIDO_BYTES + 1)
+        if len(bruto) > MAX_ZIP_DESCOMPRIMIDO_BYTES:
+            raise ValueError(
+                f"Binance archive {nome}: decompressed past the "
+                f"ceiling ({MAX_ZIP_DESCOMPRIMIDO_BYTES} bytes) "
+                f"despite its declared size; refusing whole")
+        texto = bruto.decode("utf-8")
         for d in csv.DictReader(io.StringIO(texto)):
             if int(d["funding_interval_hours"]) != 8:
                 raise ValueError(f"unexpected funding interval: {d!r}")

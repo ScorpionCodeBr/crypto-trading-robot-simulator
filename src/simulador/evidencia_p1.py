@@ -45,7 +45,9 @@ never silently shrink the sample. Paper trading only.
 """
 from __future__ import annotations
 
+import bisect
 import csv
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -130,13 +132,55 @@ def _retorno_e_drawdown(pontos: list[tuple[datetime, float]]):
     return round(retorno, 4), round(drawdown, 4)
 
 
+def _picos_24h_anteriores(pontos):
+    """For each point, the max value among EARLIER points in
+    [t-24h, t) -- or None. One sliding pass, not one rescan per point.
+
+    Speed is quality (2026-12-18, SPEED.md): the previous version
+    rebuilt that window from ``pontos[:indice]`` for every point,
+    in both callers, for every wallet in the panel -- quadratic in
+    the sample. Measured on a shared VM (a ceiling): 720 hourly
+    points 1.2s + 1.9s, 2,160 points 10.4s + 13.3s, 4,380 points
+    46.4s + 32.3s, per wallet; a one-year hourly sample would have
+    made the panel take hours. A monotone deque keeps the window
+    maximum in amortised O(1) per point.
+
+    Exact equivalence, test-checked against the brute-force window
+    (tests/test_rapidez_2026_12_18.py), including duplicate
+    timestamps (a point never sees its own instant: earlier points
+    are admitted only while strictly before ``t``), gaps, unsorted
+    input (which keeps the original brute force, because index
+    order is part of its meaning) and non-positive values. The
+    only live caller passes ``_ler_evolucao`` output, which is
+    sorted. No decision, fee or state reads this: it is evidence
+    arithmetic over the committed record, and the numbers are the
+    same numbers.
+    """
+    if any(pontos[i][0] > pontos[i + 1][0]
+           for i in range(len(pontos) - 1)):
+        return [max((v for t, v in pontos[:i]
+                     if q - timedelta(hours=24) <= t < q), default=None)
+                for i, (q, _v) in enumerate(pontos)]
+    picos, janela, admitidos = [], deque(), 0
+    for indice, (quando, _valor) in enumerate(pontos):
+        while admitidos < indice and pontos[admitidos][0] < quando:
+            t, v = pontos[admitidos]
+            while janela and janela[-1][1] <= v:
+                janela.pop()
+            janela.append((t, v))
+            admitidos += 1
+        inicio = quando - timedelta(hours=24)
+        while janela and janela[0][0] < inicio:
+            janela.popleft()
+        picos.append(janela[0][1] if janela else None)
+    return picos
+
+
 def _pior_dia(pontos: list[tuple[datetime, float]]):
     pior = None
-    for indice, (quando, valor) in enumerate(pontos):
-        janela = [v for t, v in pontos[:indice]
-                  if quando - timedelta(hours=24) <= t < quando]
-        if janela and max(janela) > 0:
-            mudanca = (valor / max(janela) - 1) * 100
+    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos)):
+        if pico is not None and pico > 0:
+            mudanca = (valor / pico - 1) * 100
             pior = mudanca if pior is None else min(pior, mudanca)
     return None if pior is None else round(pior, 4)
 
@@ -144,18 +188,19 @@ def _pior_dia(pontos: list[tuple[datetime, float]]):
 def _perdas_sem_pausa(pontos, pausas, limite_pct=10.0):
     """Recorded cycles >limite below the preceding-24h peak with no
     governor pause in [t-24h, t+4h]."""
+    ordenadas = sorted(pausas)  # existence in an interval: order-free
     descobertas = []
-    for indice, (quando, valor) in enumerate(pontos):
-        janela = [v for t, v in pontos[:indice]
-                  if quando - timedelta(hours=24) <= t < quando]
-        if not janela or max(janela) <= 0:
+    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos)):
+        if pico is None or pico <= 0:
             continue
-        mudanca = (valor / max(janela) - 1) * 100
-        if mudanca < -limite_pct and not any(
-                quando - timedelta(hours=24) <= t <= quando + timedelta(hours=4)
-                for t in pausas):
-            descobertas.append({"quando": quando.isoformat(),
-                                "mudanca_24h_pct": round(mudanca, 4)})
+        mudanca = (valor / pico - 1) * 100
+        if mudanca >= -limite_pct:
+            continue
+        i = bisect.bisect_left(ordenadas, quando - timedelta(hours=24))
+        if i < len(ordenadas) and ordenadas[i] <= quando + timedelta(hours=4):
+            continue
+        descobertas.append({"quando": quando.isoformat(),
+                            "mudanca_24h_pct": round(mudanca, 4)})
     return descobertas
 
 

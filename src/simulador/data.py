@@ -30,6 +30,18 @@ from dataclasses import dataclass
 
 from .rede import decidir as _decidir_rede
 
+# Third-party / supplied-file ceilings (2026-12-18, SPEED.md). Real
+# shapes: 91 daily candles per coin, ~2,200 intraday fallback
+# points, a 30 KB recorded snapshot (20 coins x 121 days; twenty
+# years of daily closes for 20 coins is ~2 MB). The ceilings sit
+# orders of magnitude above those and refuse explicitly, never
+# truncate. Honest limit: requests has already downloaded and
+# parsed the body when a list length can be checked, so these
+# bound the WORK done on an absurd answer, not the download
+# itself; streaming every call site is a separate, named slice.
+MAX_PONTOS_API = 200_000
+MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
+
 
 @dataclass
 class SeriePrecos:
@@ -181,6 +193,13 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
             break
         if dados is None:
             print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
+            continue
+        if not isinstance(dados, list) or len(dados) > MAX_PONTOS_API:
+            print(f"Warning: {moeda} answered "
+                  f"{len(dados) if isinstance(dados, list) else type(dados).__name__} "
+                  f"candles for a {dias + 1}-candle request, above the "
+                  f"declared ceiling ({MAX_PONTOS_API}); skipping the "
+                  f"coin whole, nothing truncated.")
             continue
         if ate_ms is not None:
             # Historical window: all candles must have closed by
@@ -354,6 +373,11 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
         if dados is None:
             print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
             continue
+        if not isinstance(dados, list) or len(dados) > MAX_PONTOS_API:
+            print(f"Warning: {moeda} answered an absurd point list "
+                  f"above the declared ceiling ({MAX_PONTOS_API}); "
+                  f"skipping the coin whole, nothing truncated.")
+            continue
         # One extra day requested: today is still open and must not
         # be scored as a close (P0.2); it becomes preco_atual.
         precos, preco_atual = _fechamentos_e_atual(dados, agora_ms)
@@ -415,7 +439,17 @@ def carregar_snapshot(caminho) -> list[SeriePrecos]:
     import json
     from pathlib import Path
 
-    dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
+    if Path(caminho).stat().st_size > MAX_SNAPSHOT_BYTES:
+        raise ValueError(
+            f"{caminho}: {Path(caminho).stat().st_size} bytes, above "
+            f"the declared snapshot ceiling ({MAX_SNAPSHOT_BYTES}); "
+            f"twenty years of daily closes for 20 coins is ~2 MB -- "
+            f"refusing whole, nothing truncated")
+    try:
+        dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
+    except RecursionError as e:
+        raise ValueError(f"{caminho}: JSON nested past the decoder's "
+                         f"recursion; not a snapshot") from e
     brutas = dados.get("series") if isinstance(dados, dict) else None
     if not brutas:
         raise ValueError(f"{caminho}: snapshot without series")

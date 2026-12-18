@@ -118,7 +118,11 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
                            "(demo/fallback): nenhuma chamada feita")}
     if caminho.exists() and any(
             linha.startswith(agora + ",")
-            for linha in caminho.read_text(encoding="utf-8").splitlines()):
+            # Streamed, not read_text().splitlines() (2026-12-18,
+            # SPEED.md): the tape grows every cycle for years and
+            # the dedup check must not hold it all in memory twice.
+            # Same scan, same answer.
+            for linha in caminho.open(encoding="utf-8")):
         return {"gravadas": 0, "ok": 0, "lacunas": 0,
                 "motivo": "ciclo ja registrado; nada duplicado"}
 
