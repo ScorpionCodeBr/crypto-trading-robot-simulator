@@ -156,3 +156,20 @@ happens).
 
 Recommendation: option 2. The whole value of P1 is that nobody has to
 argue about what changed inside it.
+
+## Dated update, 2026-12-18: a new sample beside P1, R02 still open
+
+By the owner's order later the same day, the simulated robot cohort
+(`ROBOT_COHORT.md`) runs this intent-first emission in a new,
+separate, dated sample -- 12 theses plus the rulers, per-thesis
+pre-trade limits against the real book, faithful simulated execution,
+recorded refusals. `_cmd_ciclo` imports the cohort lazily after the
+live sample has persisted; `agente.py` and `teses_torneio.py` still
+never reach this module, `INTENCAO_PRIMEIRO_ATIVO_NO_VIVO` stays
+`False` about P1, the import pin was updated dated rather than worked
+around, and a cycle with and without the cohort is proven identical
+outside `state/coorte_robo/`. The live cycle still trades directly,
+so **R02 stays open by the dated decision** -- the cohort is not the
+switch, not P2 evidence, and the dust rule is still a dated queue
+item (in the cohort, a non-reconciling intent refuses itself, never
+the stop beside it).

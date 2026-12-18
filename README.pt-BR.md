@@ -229,6 +229,10 @@ tests/           # pytest, com dados mockados (sem internet)
 - `THESES.pt-BR.md` — cada tese viva, régua e critério pré-registrado
 - `REGUAS.md` — denominadores fechados por trás de cada porcentagem
 - `SPEED.md` — rapidez de resposta medida em dados reais e hostis, tetos declarados
+- `ROBOT_COHORT.md` — a coorte do robô simulado (em inglês): 12 teses
+  + réguas por intenções, limites pré-trade e execução fiel simulada,
+  pré-registrada antes do primeiro ciclo; relatório em português com
+  `python -m simulador.relatorio_coorte`
 - `RUNBOOK_TESTNET.pt-BR.md` — preparação de testnet travada por portão
   (não começou; sem chave, sem transporte de rede)
 

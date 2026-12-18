@@ -119,7 +119,14 @@ SIMULADOR_V1 = (
        "fail-open, nothing fed back), so the assumption is now "
        "measurable from the next cycle on (no live row claimed here) "
        "-- calibrating from that tape is a dated decision "
-       "for a new sample, and a few cycles calibrate nothing"),
+       "for a new sample, and a few cycles calibrate nothing. "
+       "Dated 2026-12-18: that new sample now exists beside P1, "
+       "never instead of it -- the simulated robot cohort "
+       "(ROBOT_COHORT.md, 12 theses + the rulers, real book spread, "
+       "depth None and assumed volume declared, ATIVO_NO_VIVO still "
+       "False about P1, cycle with/without proven identical outside "
+       "state/coorte_robo/). It is not P1 or P2 evidence and closes "
+       "no ruler by itself"),
     _f("S15", "Advanced validation",
        "Rolling walk-forward, bootstrap/Monte Carlo, cost sensitivity "
        "1x/2x/5x, multiple-comparison correction in code; diagnosis "
@@ -254,7 +261,13 @@ ROBO_PRONTO_PARA_PORTAO = (
        "plan whole) and faithful execution; the live cycle is "
        "never switched mid-P1-sample. R02 therefore stays open "
        "until that sample by dated decision -- it is not waiting "
-       "on anyone, and no code round may close it early"),
+       "on anyone, and no code round may close it early. Dated "
+       "2026-12-18, later the same day: the simulated robot cohort "
+       "(ROBOT_COHORT.md) runs the intent-first path in a new, "
+       "separate sample beside P1 by the owner's order; the live "
+       "cycle still trades directly, so R02 stays OPEN by the same "
+       "dated decision -- the cohort is not the switch and not P2 "
+       "evidence"),
     _f("R03", "Pre-trade risk",
        "Per-asset/total/direction exposure, max order size, deviation "
        "vs reference price (fat-finger), daily loss limit; numbers "

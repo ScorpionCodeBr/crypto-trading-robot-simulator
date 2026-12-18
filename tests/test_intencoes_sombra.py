@@ -50,7 +50,13 @@ def _guarda(intencao, evidencia, caixa=10_000.0, **kw):
 
 def test_um_contrato_so_e_o_ciclo_vivo_nao_importa_execucao_fiel():
     # Paper and shadow read the same class; the faithful-execution
-    # model stays unimported by the live path (ATIVO_NO_VIVO=False).
+    # model stays unimported by the live P1 path (ATIVO_NO_VIVO=False).
+    # Dated 2026-12-18: main.py does lazily import the simulated robot
+    # cohort after persistence, and the cohort -- a new, separate
+    # sample, ROBOT_COHORT.md -- imports faithful execution. That is
+    # stated here, not hidden behind this top-level check; the dated
+    # pin and the with/without equivalence proof live in
+    # test_intencao_primeiro.py and test_coorte_equivalencia.py.
     assert execucao_simulada.IntencaoOrdem is IntencaoOrdem
     raiz = Path(__file__).resolve().parent.parent / "src" / "simulador"
     for nome in ("main.py", "agente.py", "intencoes_sombra.py",

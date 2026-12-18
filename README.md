@@ -38,7 +38,12 @@ opinions, decide which idea survives.
 
 **As of 2026-12-18, no model has proved anything yet:** the live P1
 sample is still running, no thesis has met its pre-registered floor,
-and nothing below is a promise of profit.
+and nothing below is a promise of profit. Since 2026-12-18 a separate,
+dated simulated robot cohort (`ROBOT_COHORT.md`) also runs 12 theses
+plus the rulers through the intent-first robot path with faithful
+simulated costs, beside P1 and never instead of it; it is not P1 or
+P2 evidence, and its report says "too early" until a pre-registered
+floor is reached.
 
 Re-run 2026-12-15 on recorded data with the unified engine (the exact
 live cycle function, gate P0.1 in `PORTAO.md`): **controle-v2 +5.82%
@@ -312,6 +317,10 @@ tests/           # pytest, with mocked data (no internet)
 - `SPEED.md` — response speed measured on real and hostile inputs, declared ceilings
 - `EXECUCAO_FIEL.md`, `VALIDATION_AND_SHADOW_RISK.md` — faithful shadow
   execution, data breakers, honest validation, shadow risk
+- `ROBOT_COHORT.md` — the simulated robot cohort: 12 theses + rulers
+  through intents, pre-trade limits and faithful simulated execution,
+  pre-registered before its first cycle
+  (`python -m simulador.relatorio_coorte`)
 - `RUNBOOK_TESTNET.md` — gated testnet preparation (not started; no key,
   no network transport) and the emergency-stop runbook
 

@@ -55,11 +55,39 @@ def test_flag_off_is_the_live_function_itself_and_default():
 
 
 def test_live_cycle_does_not_import_this_module():
-    # Byte-for-byte untouched means main/agente never reach the new path.
-    for nome in ("main.py", "agente.py", "teses_torneio.py"):
-        fonte = (Path(agente.__file__).parent / nome).read_text(
-            encoding="utf-8")
-        assert "intencao_primeiro" not in fonte, nome
+    # Updated 2026-12-18, dated, when the simulated robot cohort
+    # landed (ROBOT_COHORT.md, the owner's order of that day). The
+    # original pin said the word intencao_primeiro never appears in
+    # main.py at all. That sentence is no longer true and is not
+    # worked around with an indirect name: _cmd_ciclo now imports the
+    # COHORT lazily, in one block after the live sample has persisted,
+    # and the cohort imports this module. What the pin protects is
+    # unchanged and still asserted here: the P1 decision path
+    # (agente, teses_torneio) never reaches the new path, main.py
+    # never imports it directly or at module level, the cohort is
+    # reached exactly once and only after persistence, and both P1
+    # flags stay False. The behavioural half -- a cycle with and
+    # without the cohort leaves identical trees outside
+    # state/coorte_robo/ -- is tests/test_coorte_equivalencia.py.
+    from simulador.execucao_simulada import ATIVO_NO_VIVO
+    assert INTENCAO_PRIMEIRO_ATIVO_NO_VIVO is False
+    assert ATIVO_NO_VIVO is False
+    raiz = Path(agente.__file__).parent
+    for nome in ("agente.py", "teses_torneio.py"):
+        assert "intencao_primeiro" not in (raiz / nome).read_text(
+            encoding="utf-8"), nome
+        assert "coorte" not in (raiz / nome).read_text(encoding="utf-8"), nome
+    fonte = (raiz / "main.py").read_text(encoding="utf-8")
+    imports = [l.strip() for l in fonte.splitlines()
+               if l.strip().startswith(("import ", "from "))]
+    assert not [l for l in imports if "intencao_primeiro" in l
+                or "execucao_simulada" in l]
+    coorte = [l for l in imports if "coorte_robo" in l]
+    assert coorte == ["from simulador.coorte_robo import rodar_coorte"]
+    # After the sleeves persisted, before the self-assessment.
+    assert fonte.index("for nome in SLEEVES:") \
+        < fonte.index("rodar_coorte(") \
+        < fonte.index("auto = gerar_autoavaliacao")
 
 
 def test_emission_moves_nothing_in_the_real_wallet():
