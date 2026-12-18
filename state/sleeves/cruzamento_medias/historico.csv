@@ -8,3 +8,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-17T22:31:27.749755+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-17T23:32:42.484983+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-18T00:34:12.613768+00:00,litecoin,compra,41.06,0.0,"crossover entry: SMA7 40.03 above SMA21 39.24, close above the long average",0.9,600.0,binance
+2026-12-18T01:35:27.080022+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
