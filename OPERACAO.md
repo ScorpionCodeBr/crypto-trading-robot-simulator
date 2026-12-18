@@ -261,3 +261,88 @@ several self-dispatched runs with no duplicates; a schedule firing
 mid-sleep collapsing to one chain; and the issue alert reaching the
 owner (the redesigned rehearsal above, or a real silence). Until then both stay
 open: this section is code and a bound, not an observed alert.
+
+## Update 2026-12-18 (later): the rehearsal is built; dispatching it is the owner's act
+
+The redesigned rehearsal above now exists as code and tests:
+`src/simulador/ensaio_alerta.py`, `.github/workflows/ensaio-alerta.yml`
+and `tests/test_ensaio_alerta.py`. Building it dispatched nothing,
+opened no issue and mentioned nobody, and the real alert code
+(`alerta_cadeia.py`, `alerta_ciclo.py`, `alerta-ciclo.yml`) was not
+edited at all -- unchanged behavior by construction, with its
+existing tests still green beside the new ones.
+
+**Shape.** A separate workflow, `workflow_dispatch` only: no
+schedule, no push trigger, no self-dispatch, its own concurrency
+group (`ensaio-alerta-unico`, never the checker's), a 10-minute
+timeout (seconds of work, no sleep to cover), checkout of `main`,
+nothing installed, no cycle, no repository write. Permissions are
+one step below the checker's set sketched above, on purpose: the
+checker needs `actions: write` only to list its runs and dispatch
+its successor, and the rehearsal dispatches nothing, so the truly
+minimal set is `contents: read` plus `issues: write` -- exactly the
+channel under test, the workflow token opening an issue. The
+synthetic stale CSV is generated on the runner under `$RUNNER_TEMP`,
+refused inside the live record's directory, labeled
+`REHEARSAL-SYNTHETIC-NOT-A-REAL-RECORD` in filename and rows, and
+judged by the real health code (it must read exactly "dead", 2h past
+the running threshold, or nothing is posted).
+
+**Guards, all refusing with a non-zero exit and no issue written:**
+the committed live record not provably healthy (late, dead, future
+clock, no data, malformed or unreadable -- judged before the API is
+even asked); a real alert issue open (that issue belongs to the
+checker chain and is never touched here); a rehearsal issue already
+open (a failed closure, or the same title opened by someone else --
+a human looks first; a run never closes an issue it did not create);
+more open issues than the bounded, paginated listing can see
+(unverified refuses, never guesses). The rehearsal title
+(`[REHEARSAL] Dead-man's switch alert rehearsal - not a real
+silence`), its banner-first body and its own marker cannot collide
+with the real dedup, which matches one exact title and reads its own
+severity marker; tests prove both directions against the real
+checker -- an open rehearsal neither mutes a real late/dead silence
+nor is closed or escalated on a healthy check, a real escalation
+touches only the real issue, and the rehearsal never writes to the
+real issue. Also tested: two rehearsals in a row, a pre-existing
+open rehearsal, malformed/empty/missing live CSVs, a token refused
+by the API (loud, no residue), a failed closing comment (closure
+still happens), a failed closure (loud, issue named), the live
+record turning unhealthy mid-run (rehearsal still closed, run red,
+the real checker owns the real alert), and the workflow's static
+shape (manual only, minimal permissions, no sample path, short
+timeout; parsed where a YAML parser exists, the host being the real
+oracle on push).
+
+**The closure trade-off, written plainly.** The same run that
+creates the issue re-reads the live record, comments the result and
+closes the issue. The mention notification is born at creation, so
+closing seconds later does not un-send it -- but a closed rehearsal
+proves only POST plus closure with the workflow's token. It does
+**not** prove the notification reached a human; that closes only
+when the owner confirms having received it, a human act never faked
+or assumed here. Closing is still the right trade: an open rehearsal
+left behind is residue that can confuse a reader and blocks the next
+rehearsal by guard, while the closed, bannered issue stays as the
+permanent labeled record.
+
+**How it runs -- the owner's decision and act, nobody else's.**
+After this lands on `main`, the owner picks a moment when the last
+recorded cycle is recent (well inside the 2.5h late threshold,
+ideally soon after a cycle, so the window cannot cross a threshold
+mid-run) and no alert or rehearsal issue is open, then dispatches
+"Alert issue rehearsal (manual only)" on `main` -- the Actions tab's
+"Run workflow" button, or `gh workflow run ensaio-alerta.yml --ref
+main`. No inputs, no token to supply: the workflow's own token is
+the point. Expected: a green run in about a minute, one bannered
+rehearsal issue created and already closed, and a mention
+notification for the owner. A red run names its own reason (refused
+window, or an API failure with the issue number when one exists).
+The owner then confirms -- or denies -- that the notification
+actually arrived; only that confirmation, recorded here, closes the
+"issue alert reaching the owner" observation. It does not close R12
+or S20 by itself: the chain's hourly cadence across several
+self-dispatched runs and a schedule collapsing mid-sleep are their
+own live observations, still owed above. Until the owner dispatches
+it, this section is built and tested code, not an observed alert.
+Paper trading only.
