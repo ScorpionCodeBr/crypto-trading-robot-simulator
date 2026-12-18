@@ -38,12 +38,30 @@ from simulador.validacao import (  # noqa: E402
 VARIANTES = ("controle", "reversao", "score_baixo", "buy_and_hold", "dca")
 
 
+def _dia_corte(series) -> int:
+    """Day 80 on the usual 121-day snapshot, earlier on a short one.
+
+    Measured 2026-12-18: a valid 40-day snapshot ran every diagnostic
+    and then died with a traceback, because the lookahead cut was
+    hard-coded at day 80 and the check rightly refuses a cut that
+    leaves no future to poison. The cut now always leaves a future;
+    a sample too short to have decided anything by then reads
+    INCONCLUSIVE in the check itself, never clean.
+    """
+    return min(80, min(len(s.precos) for s in series) - 2)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot", default="")
     args = ap.parse_args()
     if args.snapshot:
-        series = carregar_snapshot(args.snapshot)
+        try:
+            series = carregar_snapshot(args.snapshot)
+        except (OSError, ValueError) as erro:
+            raise SystemExit(
+                f"Refused: cannot read snapshot {args.snapshot}: "
+                f"{erro}") from None
         origem = f"recorded snapshot {args.snapshot}"
     else:
         series = gerar_dados_sinteticos(
@@ -74,9 +92,10 @@ def main() -> int:
     print("\n## Fractional Kelly diagnostic (never autopilot)")
     print(json.dumps(kelly_diagnostico(retornos), indent=1, ensure_ascii=False))
 
-    print("\n## No-lookahead check (poison the future, cut at day 80)")
+    corte = _dia_corte(series)
+    print(f"\n## No-lookahead check (poison the future, cut at day {corte})")
     print(json.dumps(detectar_lookahead(
-        lambda s: decisoes_do_motor(s, "controle"), series, dia_corte=80),
+        lambda s: decisoes_do_motor(s, "controle"), series, dia_corte=corte),
         indent=1, ensure_ascii=False))
 
     por_variante = {}
