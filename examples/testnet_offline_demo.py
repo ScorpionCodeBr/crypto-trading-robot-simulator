@@ -10,6 +10,7 @@ Nothing here is testnet evidence and nothing can reach an exchange:
 no network transport ships in this repository.
 """
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -65,7 +66,8 @@ def main():
             p1=ResultadoPortao("P1", True, []),
             decision=ExpressDecision("testnet_p2", "2027-01-01",
                                      "SYNTHETIC demo fixture")),
-        kill_switch=kill, clock_ms=lambda: NOW, sleeper=lambda s: None)
+        kill_switch=kill, clock_ms=lambda: NOW, sleeper=lambda s: None,
+        today=date(2027, 1, 1))  # synthetic injected "today"
     manager = OrderManager(
         adapter, PreTradeLimits(1_000.0, 8_000.0, 0.02),
         max_adverse_slippage_fraction="0.01", clock_ms=lambda: NOW)
@@ -100,7 +102,8 @@ def main():
     blocked = submit(buy("demo-4"))
     closing = submit(reduce_only_intent_for(record, "demo-close", 100.0),
                      GuardContext(cash_usd=9_400.0,
-                                  existing_position_usd=400.0))
+                                  existing_position_usd=400.0,
+                                  existing_position_quantity="4"))
     print(f"   kill switch:   opening {blocked.state.value}, but the "
           f"reduce-only close still {closing.state.value} "
           "(a switch never traps a position)")

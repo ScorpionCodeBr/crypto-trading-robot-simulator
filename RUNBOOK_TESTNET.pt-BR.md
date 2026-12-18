@@ -30,8 +30,10 @@
    **cancelar uma ordem não é fechar uma posição.** O que já executou
    continua executado e em risco.
 3. **Decida sobre as posições separadamente.** Fechar é uma ordem
-   reduce-only por posição, decisão humana — o switch nunca liquida
-   sozinho.
+   reduce-only por posição, dimensionada pela quantidade exata
+   executada (o contexto precisa reportar a quantidade da posição;
+   poeira abaixo do passo é nomeada, nunca escondida), decisão
+   humana — o switch nunca liquida sozinho.
 4. **Reconcilie** os registros locais contra a corretora (ordens
    abertas + posições). Divergências são investigadas, nunca corrigidas
    automaticamente. Uma ordem aberta desconhecida localmente é tratada
@@ -46,8 +48,11 @@
   não existe, nada reenvia automaticamente — só um operador que
   confirmou a ausência pode reenviar, com o mesmo ID.
 - **HTTP 429 (rate limit):** backoff respeitando o `Retry-After`,
-  retentativas limitadas, mesmo ID de idempotência. 429 repetido
-  significa pausar o não-crítico e alertar um humano.
+  retentativas limitadas, mesmo ID de idempotência. Limite
+  registrado (2026-12-18): espera pedida de até 300 s é dormida;
+  além disso, ou cabeçalho impossível, o adapter para e alerta em
+  vez de dormir ou retentar cedo (PORTAO.md). 429 repetido significa
+  pausar o não-crítico e alertar um humano.
 - **HTTP 418 (ban): parada dura.** O kill-switch aciona e o adapter
   trava. Espere o ban acabar, corrija a causa, limpe a trava com nota
   escrita, reconcilie, e só então decida sobre soltar. **Nunca contorne
@@ -94,7 +99,11 @@
 4. Exercício de kill-switch contra a testnet antes da primeira ordem da
    estratégia: acionar, cancelar, reconciliar, soltar — registrado.
 5. Rodar pelo menos 14 dias; toda execução reconciliada; nenhuma falha
-   inexplicada arquivada como sucesso. A liquidez de testnet é artificial:
+   inexplicada arquivada como sucesso. A evidência conta só dentro da
+   última corrida ininterrupta e cada período de 24h precisa da sua
+   linha de perda diária (PORTAO.md, 2026-12-18) — registre um ciclo
+   depois do exercício de kill-switch, ou o exercício fica fora da
+   corrida. A liquidez de testnet é artificial:
    ela valida engenharia, **nunca retorno**.
 
 ## Limites honestos desta preparação

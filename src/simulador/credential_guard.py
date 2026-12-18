@@ -289,8 +289,25 @@ class PermissionVerdict:
         return tuple(r.split(":", 1)[0] for r in self.reasons)
 
 
-_DANGEROUS_IF_TRUE = ("margin_borrow_enabled", "universal_transfer_enabled",
-                      "internal_transfer_enabled", "withdrawal_whitelist_bypass")
+# The registered permission-field lists (2026-12-18, DATED_QUEUE
+# item 4; generic names, mapped to the concrete exchange response
+# at P2 in a dated change). Every reported field must be in exactly
+# one list: required with its one allowed value, dangerous (must be
+# explicitly False when reported), or benign if reported (grants no
+# power beyond reading back what reconciliation must read; still
+# must be a bool). A field in NO list is an unknown power and
+# refuses -- extending a list is a dated registration with the
+# exchange documentation in hand, never a runtime guess. The lists
+# are disjoint by test.
+PERMISSION_REQUIRED = {"withdrawals_enabled": False,
+                       "ip_allowlist_enabled": True,
+                       "trading_enabled": True}
+PERMISSION_DANGEROUS_IF_TRUE = (
+    "margin_borrow_enabled", "margin_trading_enabled",
+    "options_enabled", "universal_transfer_enabled",
+    "internal_transfer_enabled", "withdrawal_whitelist_bypass",
+    "subaccount_management_enabled", "api_key_management_enabled")
+PERMISSION_BENIGN_IF_REPORTED = ("read_enabled",)
 
 
 def validate_key_permissions(permissions) -> PermissionVerdict:
@@ -307,9 +324,7 @@ def validate_key_permissions(permissions) -> PermissionVerdict:
         return PermissionVerdict(False, (
             "permissions_not_a_record: permission record must be a dict",))
     reasons = []
-    required = {"withdrawals_enabled": False,
-                "ip_allowlist_enabled": True,
-                "trading_enabled": True}
+    required = PERMISSION_REQUIRED
     for name, wanted in required.items():
         value = permissions.get(name)
         if not isinstance(value, bool):
@@ -320,14 +335,22 @@ def validate_key_permissions(permissions) -> PermissionVerdict:
             reasons.append(
                 f"permission_{name}_refused: must be {wanted} for this "
                 "project (trade-only key, withdrawals off, IP allowlist)")
-    for name in _DANGEROUS_IF_TRUE:
+    for name in PERMISSION_DANGEROUS_IF_TRUE:
         if name in permissions and permissions[name] is not False:
             # 1 / "true" / None are not "off" (2026-12-18 hunt: only
             # the literal True was refused).
             reasons.append(
                 f"permission_{name}_refused: powers beyond plain "
                 "trading must be explicitly False when reported")
-    unknown = set(permissions) - set(required) - set(_DANGEROUS_IF_TRUE)
+    for name in PERMISSION_BENIGN_IF_REPORTED:
+        if name in permissions and permissions[name] is not True:
+            reasons.append(
+                f"permission_{name}_refused: reading back orders "
+                "and positions is reconciliation itself; a reported "
+                "read flag must be True")
+    unknown = (set(permissions) - set(required)
+               - set(PERMISSION_DANGEROUS_IF_TRUE)
+               - set(PERMISSION_BENIGN_IF_REPORTED))
     if unknown:
         reasons.append(
             "permission_unknown_fields: unmapped field(s) "

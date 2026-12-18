@@ -48,16 +48,30 @@ time, in a dated change, before any transport is written.
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Protocol
 
 from .kill_switch import KillSwitch
 from .portao import ResultadoPortao
 from .testnet import (ValidationResult, exact_decimal, is_valid_symbol,
                       validate_endpoint, validate_request_timing)
+
+# Registered 2026-12-18 (DATED_QUEUE.md item 4), before P2 runs: the
+# longest exchange-asked Retry-After this adapter sleeps out. It is
+# NOT the exponential-backoff cap (60 s, our own guess when the
+# exchange asks for nothing): a legitimate asked wait of e.g. 120 s
+# used to stop-and-alert only for exceeding our guess. 300 s because
+# the cycle is hourly and at most 3 rate-limit retries are allowed,
+# so even three maximal asked waits (15 min) end well inside one
+# cycle; a longer ask is a ban-shaped event (418 is its own hard
+# stop) or a broken header, and the rule is stop, alert the
+# operator, never sleep it out and never retry early. Changing the
+# number is a new dated registration, not a constructor knob.
+RETRY_AFTER_MAX_SECONDS = 300.0
 
 
 # --- Errors ------------------------------------------------------------------
@@ -166,14 +180,23 @@ class GateAuthorization:
     decision: ExpressDecision | None = None
 
 
-def authorize_testnet(authorization) -> ValidationResult:
+def authorize_testnet(authorization, today=None) -> ValidationResult:
     """Would testnet be allowed to start? Fail closed, every reason.
 
     Requires BOTH a passing P1 result with no blockers AND an express
     recorded decision scoped to testnet. This function authorises a
     *mock-transport rehearsal* today; it cannot create an account, a
     key or a network route, and it never authorises real money.
+
+    ``today`` is injected (2026-12-18, DATED_QUEUE item 4): a
+    decision dated in the future has not been taken yet and
+    authorises nothing. None means the real UTC date; tests and
+    rehearsals pass their synthetic date explicitly instead of
+    depending on the wall clock. No expiry is invented: an old
+    decision is judged by its record, not by an unregistered age.
     """
+    if today is None:
+        today = datetime.now(timezone.utc).date()
     reasons = []
     if not isinstance(authorization, GateAuthorization):
         return ValidationResult(False, (
@@ -203,10 +226,20 @@ def authorize_testnet(authorization) -> ValidationResult:
                 "gate_decision_scope: the decision must be scoped "
                 "exactly to 'testnet_p2'")
         try:
-            date.fromisoformat(decision.decided_on)
+            decided = date.fromisoformat(decision.decided_on)
         except (TypeError, ValueError):
+            decided = None
             reasons.append(
                 "gate_decision_undated: decided_on must be an ISO date")
+        if not isinstance(today, date) or isinstance(today, datetime):
+            reasons.append(
+                "gate_today_invalid: the injected today must be a "
+                "datetime.date (a dated decision is never judged "
+                "against a guess)")
+        elif decided is not None and decided > today:
+            reasons.append(
+                "gate_decision_future: decided_on is after today; "
+                "a decision not yet taken authorises nothing")
         if not isinstance(decision.record, str) \
                 or not decision.record.strip():
             reasons.append(
@@ -239,8 +272,9 @@ class GatedTestnetAdapter:
                  recv_window_ms=5000, paths=ExchangePaths(),
                  exchange_info_ttl_ms=900_000,
                  max_rate_limit_retries=3, max_read_retries=2,
-                 base_backoff_seconds=1.0, max_backoff_seconds=60.0):
-        verdict = authorize_testnet(authorization)
+                 base_backoff_seconds=1.0, max_backoff_seconds=60.0,
+                 today=None):
+        verdict = authorize_testnet(authorization, today=today)
         if not verdict.ok:
             raise GateClosedError("; ".join(verdict.reasons))
         endpoint = validate_endpoint(endpoint_url)
@@ -280,7 +314,11 @@ class GatedTestnetAdapter:
                     seconds = float(value)
                 except (TypeError, ValueError):
                     return None  # HTTP-date form: fall back to backoff
-                return seconds if seconds >= 0 else None
+                # A numeric but impossible ask (NaN, negative) is
+                # returned as-is so the caller stops: falling back
+                # to our own backoff retried into a limit whose
+                # terms we could not read (2026-12-18).
+                return seconds
         return None
 
     def _request(self, method, path, params, write=False,
@@ -350,18 +388,25 @@ class GatedTestnetAdapter:
                         f"{self._max_429} bounded retries; pause "
                         "non-critical work and alert the operator")
                 delay = self._retry_after_seconds(response.headers)
-                if delay is not None and delay > self._max_backoff:
-                    # Retry-After: inf / 999999999 slept for years
-                    # (2026-12-18 hunt). Never retry early either:
-                    # stop and alert instead of sleeping or guessing.
+                if delay is not None and (
+                        not math.isfinite(delay) or delay < 0
+                        or delay > RETRY_AFTER_MAX_SECONDS):
+                    # Retry-After: inf / 999999999 slept for years,
+                    # and NaN/negative fell back to retrying early
+                    # (2026-12-18). The registered bound decides:
+                    # an asked wait inside it is slept exactly,
+                    # beyond it (or unreadable) stops and alerts.
                     raise RateLimitExhausted(
                         "rate_limit_retry_after_beyond_bound: the "
-                        "exchange asked for a wait beyond the bounded "
-                        f"{self._max_backoff}s; pause and alert the "
-                        "operator, never sleep it out or retry early")
-                if delay is None:
-                    delay = min(self._max_backoff,
-                                self._base_backoff * 2 ** rate_retries)
+                        "exchange asked for a wait beyond the "
+                        f"registered {RETRY_AFTER_MAX_SECONDS:.0f}s "
+                        "bound (or an impossible one); pause and "
+                        "alert the operator, never sleep it out or "
+                        "retry early")
+                own = min(self._max_backoff,
+                          self._base_backoff * 2 ** rate_retries)
+                # Both are floors: Retry-After 0 never retries at once.
+                delay = own if delay is None else max(delay, own)
                 rate_retries += 1
                 self._sleeper(delay)
                 continue

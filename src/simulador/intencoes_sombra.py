@@ -91,16 +91,21 @@ _CAMPOS = ["quando", "ciclo", "modelo", "id_cliente", "moeda", "simbolo",
 
 
 def para_testnet(intencao: IntencaoOrdem, agora: str | None = None,
-                 simbolos: dict | None = None) -> OrderIntent:
+                 simbolos: dict | None = None,
+                 por_quantidade: bool = False) -> OrderIntent:
     """Project the one contract onto the guard/adapter shape.
 
     Refuses, loudly, what it would otherwise have to guess: an
     undeclared reduce-only flag, a coin with no known symbol, and --
     when ``agora`` is given -- an expired or validity-less signal.
-    Declared loss: the guard shape is notional-only, so a close
-    travels at its reference-price notional and the exact
-    ``quantidade_alvo`` stays on the canonical intent; sizing the
-    real order by quantity is the P2 layer's job, with lot filters.
+    Declared loss by default: a close travels at its
+    reference-price notional and the exact ``quantidade_alvo`` stays
+    on the canonical intent -- the LIVE shadow shape, untouched
+    mid-sample. ``por_quantidade=True`` (2026-12-18, the offline
+    P2 chain) carries the target quantity into the guard shape so
+    lot filters floor it and name the dust; the caller's context
+    must then report the position quantity, and a close with no
+    target quantity is refused, never guessed.
     """
     if agora is not None:
         recusa = motivo_recusa_vigencia(intencao, agora)
@@ -115,6 +120,15 @@ def para_testnet(intencao: IntencaoOrdem, agora: str | None = None,
         raise ValueError(
             f"moeda sem simbolo conhecido: {intencao.moeda!r} "
             "(falha fechada, nenhum simbolo e inventado)")
+    quantidade = None
+    if por_quantidade and intencao.reduzir_apenas:
+        alvo = intencao.quantidade_alvo
+        if not _numero_finito(alvo) or alvo <= 0:
+            raise ValueError(
+                "quantidade_alvo ausente: fechamento por quantidade "
+                "sem quantidade exata nao e adivinhado")
+        from decimal import Decimal
+        quantidade = format(Decimal(str(alvo)).normalize(), "f")
     return OrderIntent(
         side="buy" if intencao.lado == "comprar" else "sell",
         symbol=simbolo,
@@ -122,7 +136,7 @@ def para_testnet(intencao: IntencaoOrdem, agora: str | None = None,
         reference=intencao.id_cliente,
         reduce_only=intencao.reduzir_apenas,
         short=intencao.tipo == "short",
-        leverage=1.0)
+        leverage=1.0, quantity=quantidade)
 
 
 def _numero_finito(valor) -> bool:

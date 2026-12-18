@@ -4,6 +4,7 @@ The passing P1/decision in the fixtures are synthetic mock material.
 Real P1 has not passed; these tests prove the code refuses without
 them and behaves against an in-memory mock with them. No network.
 """
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -58,9 +59,11 @@ def test_adapter_refuses_to_exist_without_p1_and_express_decision(
 def test_non_allowlisted_endpoint_and_missing_transport_refused():
     with pytest.raises(ValueError, match="endpoint_not_allowlisted"):
         GatedTestnetAdapter("https://exchange.example.com", transport(),
-                            synthetic_authorization())
+                            synthetic_authorization(),
+                            today=date(2027, 1, 1))
     with pytest.raises(ValueError, match="transport_absent"):
-        GatedTestnetAdapter(SPOT_URL, None, synthetic_authorization())
+        GatedTestnetAdapter(SPOT_URL, None, synthetic_authorization(),
+                            today=date(2027, 1, 1))
 
 
 def test_no_network_code_ships_in_the_p2_preparation():
