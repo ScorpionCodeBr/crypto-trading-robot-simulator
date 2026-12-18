@@ -121,11 +121,39 @@ def _preco_da_fonte(bruto, origem: str) -> float:
         raise ValueError(f"{origem}: boolean price")
     try:
         preco = float(bruto)
-    except (TypeError, ValueError) as e:
+    except (TypeError, ValueError, OverflowError) as e:
+        # OverflowError: JSON parses a 400-digit integer happily and
+        # float()/math.isfinite() then explode -- measured 2026-12-18
+        # escaping the named refusal and killing the whole cycle.
         raise ValueError(f"{origem}: unparseable price {bruto!r}") from e
     if not math.isfinite(preco) or preco <= 0:
         raise ValueError(f"{origem}: non-positive/non-finite price {preco}")
     return preco
+
+
+def _instante_ms(bruto, origem: str) -> float:
+    """One third-party millisecond instant, or a named refusal.
+
+    Booleans (True == 1 ms after the epoch), text, NaN/infinity and
+    integers too large for a float are corrupt, never a time.
+    """
+    if isinstance(bruto, bool) or not isinstance(bruto, (int, float)):
+        raise ValueError(f"{origem}: invalid timestamp {bruto!r}")
+    try:
+        valor = float(bruto)
+    except OverflowError as e:
+        raise ValueError(f"{origem}: invalid timestamp {bruto!r}") from e
+    if not math.isfinite(valor):
+        raise ValueError(f"{origem}: invalid timestamp {bruto!r}")
+    return valor
+
+
+# Clock margin for "this candle has not opened yet": a venue clock a
+# few minutes ahead of ours is skew; a daily candle opening days
+# from now is corrupt data pricing the coin from the future
+# (measured 2026-12-18: a candle 30 days ahead became the live
+# price, 999).
+MARGEM_RELOGIO_MS = 10 * 60_000
 
 
 def _fechamentos_velas(velas: list) -> list[float]:
@@ -143,9 +171,7 @@ def _fechamentos_velas(velas: list) -> list[float]:
     for v in velas:
         if not isinstance(v, (list, tuple)) or len(v) < 5:
             raise ValueError("kline without a close field")
-        if isinstance(v[0], bool) or not isinstance(v[0], (int, float)) \
-                or not math.isfinite(v[0]):
-            raise ValueError(f"kline with invalid open time {v[0]!r}")
+        _instante_ms(v[0], "kline open time")
         if anterior is not None and v[0] <= anterior:
             raise ValueError("klines out of order or duplicated")
         anterior = v[0]
@@ -165,7 +191,19 @@ def _separar_candle_aberto(velas: list, agora_ms: int) -> tuple[list[float], flo
         return [], None
     fechamentos = _fechamentos_velas(velas)
     ultima = velas[-1]
-    fecha_em = int(ultima[6]) if len(ultima) > 6 and ultima[6] is not None else None
+    if ultima[0] > agora_ms + MARGEM_RELOGIO_MS:
+        raise ValueError("kline opening in the future; no price is "
+                         "taken from a day that has not started")
+    fecha_em = None
+    if len(ultima) > 6 and ultima[6] is not None:
+        bruto = ultima[6]
+        if isinstance(bruto, str):      # recorded data may carry text
+            try:
+                bruto = float(bruto)
+            except ValueError as e:
+                raise ValueError(
+                    f"kline close time: invalid timestamp {bruto!r}") from e
+        fecha_em = int(_instante_ms(bruto, "kline close time"))
     if fecha_em is not None and fecha_em >= agora_ms:
         return fechamentos[:-1], fechamentos[-1]
     return fechamentos, fechamentos[-1]
@@ -218,22 +256,33 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
                       "limit": dias if ate_ms is not None else dias + 1}
             if ate_ms is not None:
                 params["endTime"] = ate_ms
-            resp = requests.get(url, params=params, timeout=20)
-            # Rate-limit/ban policy (rede.py, 2026-12-17): Retry-After
-            # is a floor, never capped; 418 stops this source for the
-            # cycle with no retry and no workaround (the old code
-            # retried a ban after at most 60s).
-            decisao = _decidir_rede(resp.status_code, resp.headers, tentativa)
-            if decisao.acao == "parar_fonte":
-                print(f"ALERT: {decisao.motivo}")
-                return series
-            if decisao.acao == "tentar_de_novo":
-                print(f"Rate-limited on {moeda}: {decisao.motivo} "
-                      f"(attempt {tentativa + 1}/3)...")
-                time.sleep(decisao.espera_s)
-                continue
-            resp.raise_for_status()
-            dados = resp.json()
+            try:
+                resp = requests.get(url, params=params, timeout=20)
+                # Rate-limit/ban policy (rede.py, 2026-12-17):
+                # Retry-After is a floor, never capped; 418 stops this
+                # source for the cycle with no retry and no workaround
+                # (the old code retried a ban after at most 60s).
+                decisao = _decidir_rede(resp.status_code, resp.headers,
+                                        tentativa)
+                if decisao.acao == "parar_fonte":
+                    print(f"ALERT: {decisao.motivo}")
+                    return series
+                if decisao.acao == "tentar_de_novo":
+                    print(f"Rate-limited on {moeda}: {decisao.motivo} "
+                          f"(attempt {tentativa + 1}/3)...")
+                    time.sleep(decisao.espera_s)
+                    continue
+                resp.raise_for_status()
+                dados = resp.json()
+            except Exception as e:  # noqa: BLE001 -- one coin, not the cycle
+                # Measured 2026-12-18: a 500 or a connection error on
+                # the first coin crashed the cycle before the
+                # whole-cycle fallback could ever run. The coin is
+                # absent this cycle; no price is invented, and if no
+                # coin answers the caller falls back whole (P0.2).
+                print(f"Warning: {moeda} fetch failed "
+                      f"({type(e).__name__}: {e}); skipping the coin.")
+                dados = None
             break
         if dados is None:
             print(f"Warning: no prices for {moeda} on Binance this cycle, skipping the coin.")
@@ -248,19 +297,26 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
         if ate_ms is not None:
             # Historical window: all candles must have closed by
             # ate_ms; one closing later would extend the window past
-            # the recorded end and break disjointness (P1.2).
-            if any(isinstance(v, (list, tuple)) and len(v) > 6
-                   and v[6] is not None
-                   and isinstance(v[6], (int, float))
-                   and int(v[6]) > ate_ms for v in dados):
-                print(f"Warning: {moeda} returned a candle closing after "
-                      "the requested window end, skipping the coin.")
-                continue
+            # the recorded end and break disjointness (P1.2). The
+            # OPEN time is checked too: measured 2026-12-18, a candle
+            # opening 9 days past the end with no close_time sailed
+            # through a check that only read close_time.
             try:
                 precos = _fechamentos_velas(dados)
-            except ValueError as e:
+                fora = any(
+                    v[0] > ate_ms
+                    or (len(v) > 6 and v[6] is not None
+                        and _instante_ms(
+                            float(v[6]) if isinstance(v[6], str) else v[6],
+                            "kline close time") > ate_ms)
+                    for v in dados)
+            except (ValueError, OverflowError) as e:
                 print(f"Warning: {moeda} refused whole ({e}); skipping "
                       f"the coin, no price guessed.")
+                continue
+            if fora:
+                print(f"Warning: {moeda} returned a candle past "
+                      "the requested window end, skipping the coin.")
                 continue
             series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
                                       fonte="binance", preco_atual=None))
@@ -284,6 +340,23 @@ SIMBOLOS_OKX = {
     "binancecoin": "BNB-USDT-SWAP",
     "solana": "SOL-USDT-SWAP",
 }
+
+
+def _taxa_funding(bruto) -> float | None:
+    """One third-party funding rate, or None (absent, never invented).
+
+    Measured 2026-12-18: "NaN" became NaN cash on any open short,
+    true became 1.0 (100% per 8h) and "5.0" flowed in whole. Real
+    venue caps sit orders of magnitude below 100% per 8h, so that
+    is the declared ceiling; a valid rate parses exactly as before.
+    """
+    if isinstance(bruto, bool):
+        return None
+    try:
+        taxa = float(bruto)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return taxa if math.isfinite(taxa) and abs(taxa) <= 1.0 else None
 
 
 def buscar_funding_rates_com_fonte(
@@ -319,33 +392,70 @@ def buscar_funding_rates_com_fonte(
              "api3.binance.com"]
     rates: dict[str, float] = {}
     fontes: dict[str, str] = {}
+    # rede.py applies here too. Measured 2026-12-18: a 418 ban was
+    # answered by trying the other three hosts and then every next
+    # coin (10 calls for 2 coins) -- the workaround that turns a
+    # short ban into a long one. 429/418 stop that provider for the
+    # rest of the cycle, with no retry; the other provider, a
+    # different venue, may still answer until it limits us too.
+    paradas: set[str] = set()
     for moeda in moedas:
         simbolo = SIMBOLOS_BINANCE.get(moeda)
-        if simbolo:
+        if simbolo and "binance" not in paradas:
             for host in hosts:
                 try:
                     resp = requests.get(
                         f"https://{host}/fapi/v1/premiumIndex",
                         params={"symbol": simbolo}, timeout=10)
+                    decisao = _decidir_rede(resp.status_code,
+                                            getattr(resp, "headers", {}), 0)
+                    if decisao.acao != "seguir":
+                        print(f"ALERT: funding {decisao.motivo}")
+                        paradas.add("binance")
+                        break
                     if resp.status_code != 200:
                         continue
                     dados = resp.json()
-                    if "lastFundingRate" in dados:
-                        rates[moeda] = float(dados["lastFundingRate"])
+                    if not isinstance(dados, dict):
+                        continue
+                    # An answer naming another symbol is not this
+                    # coin's rate, however well-formed.
+                    if dados.get("symbol") not in (None, simbolo):
+                        continue
+                    taxa = _taxa_funding(dados.get("lastFundingRate"))
+                    if taxa is not None:
+                        rates[moeda] = taxa
                         fontes[moeda] = "binance"
                         break
                 except Exception:
                     continue
-        if moeda not in rates and moeda in SIMBOLOS_OKX:
+        if moeda not in rates and moeda in SIMBOLOS_OKX \
+                and "okx" not in paradas:
             try:
                 resp = requests.get(
                     "https://www.okx.com/api/v5/public/funding-rate",
                     params={"instId": SIMBOLOS_OKX[moeda]}, timeout=10)
-                if resp.status_code == 200:
-                    dados = resp.json().get("data") or []
-                    if dados and "fundingRate" in dados[0]:
-                        rates[moeda] = float(dados[0]["fundingRate"])
-                        fontes[moeda] = "okx"
+                decisao = _decidir_rede(resp.status_code,
+                                        getattr(resp, "headers", {}), 0)
+                if decisao.acao != "seguir":
+                    print(f"ALERT: funding {decisao.motivo}")
+                    paradas.add("okx")
+                elif resp.status_code == 200:
+                    corpo = resp.json()
+                    corpo = corpo if isinstance(corpo, dict) else {}
+                    # This venue reports errors in a 200 body ("code"
+                    # other than "0"); that body prices nothing.
+                    dados = corpo.get("data") or []
+                    if str(corpo.get("code", "0")) == "0" \
+                            and isinstance(dados, list):
+                        for item in dados:
+                            if isinstance(item, dict) and item.get(
+                                    "instId") in (None, SIMBOLOS_OKX[moeda]):
+                                taxa = _taxa_funding(item.get("fundingRate"))
+                                if taxa is not None:
+                                    rates[moeda] = taxa
+                                    fontes[moeda] = "okx"
+                                break
             except Exception:
                 pass
         if moeda not in rates:
@@ -389,9 +499,7 @@ def _fechamentos_e_atual(pontos: list,
         if not isinstance(ponto, (list, tuple)) or len(ponto) < 2:
             raise ValueError("fallback point without [timestamp, price]")
         ts_ms, bruto = ponto[0], ponto[1]
-        if isinstance(ts_ms, bool) or not isinstance(ts_ms, (int, float)) \
-                or not math.isfinite(ts_ms):
-            raise ValueError(f"fallback point with invalid timestamp {ts_ms!r}")
+        _instante_ms(ts_ms, "fallback point")
         preco = round(_preco_da_fonte(bruto, "fallback point"), 4)
         dia = int(ts_ms) // 86_400_000
         visto = ultimo.get(dia)
@@ -430,18 +538,26 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
         url = f"https://api.coingecko.com/api/v3/coins/{moeda}/market_chart"
         dados = None
         for tentativa in range(3):
-            resp = requests.get(url, params={"vs_currency": "usd", "days": dias + 1}, timeout=20)
-            decisao = _decidir_rede(resp.status_code, resp.headers, tentativa)
-            if decisao.acao == "parar_fonte":
-                print(f"ALERT: {decisao.motivo}")
-                return series
-            if decisao.acao == "tentar_de_novo":
-                print(f"Fallback rate-limited on {moeda}: {decisao.motivo} "
-                      f"(attempt {tentativa + 1}/3)...")
-                time.sleep(decisao.espera_s)
-                continue
-            resp.raise_for_status()
-            dados = resp.json()["prices"]
+            try:
+                resp = requests.get(url, params={"vs_currency": "usd", "days": dias + 1}, timeout=20)
+                decisao = _decidir_rede(resp.status_code, resp.headers, tentativa)
+                if decisao.acao == "parar_fonte":
+                    print(f"ALERT: {decisao.motivo}")
+                    return series
+                if decisao.acao == "tentar_de_novo":
+                    print(f"Fallback rate-limited on {moeda}: {decisao.motivo} "
+                          f"(attempt {tentativa + 1}/3)...")
+                    time.sleep(decisao.espera_s)
+                    continue
+                resp.raise_for_status()
+                corpo = resp.json()
+                # A 200 without "prices" (or not even a map) crashed
+                # the cycle with KeyError (measured 2026-12-18).
+                dados = corpo.get("prices") if isinstance(corpo, dict) else None
+            except Exception as e:  # noqa: BLE001 -- one coin, not the cycle
+                print(f"Warning: {moeda} fallback fetch failed "
+                      f"({type(e).__name__}: {e}); skipping the coin.")
+                dados = None
             break
         if dados is None:
             print(f"Warning: no prices for {moeda} this cycle (CoinGecko limit), skipping the coin.")
@@ -550,7 +666,11 @@ def carregar_snapshot(caminho) -> list[SeriePrecos]:
                 for p in brutos):
             raise ValueError(
                 f"{caminho}: {moeda} prices are not a list of numbers")
-        precos = [float(p) for p in brutos]
+        try:
+            precos = [float(p) for p in brutos]
+        except OverflowError as e:      # a 400-digit integer price
+            raise ValueError(
+                f"{caminho}: non-positive/non-finite price in {moeda}") from e
         if any(not (p > 0) or p != p or p == float("inf") for p in precos):
             raise ValueError(
                 f"{caminho}: non-positive/non-finite price in {moeda}")

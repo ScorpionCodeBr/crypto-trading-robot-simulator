@@ -59,6 +59,7 @@ def avaliar_risco(par, regras: RegrasAntiGolpe | None = None) -> dict:
     market_cap = _campo(par, "market_cap")
     fdv = _campo(par, "fdv")
     tx = _campo(par, "tx_24h")
+    preco = _campo(par, "preco_usd")
 
     motivos: list[str] = []
     alertas: list[str] = []
@@ -72,20 +73,39 @@ def avaliar_risco(par, regras: RegrasAntiGolpe | None = None) -> dict:
                           ("idade_par_dias", idade),
                           ("variacao_24h_pct", variacao),
                           ("market_cap", market_cap), ("fdv", fdv),
-                          ("tx_24h", tx)):
+                          ("tx_24h", tx), ("preco_usd", preco)):
+        try:
+            _finito = isinstance(_valor, (int, float)) \
+                and math.isfinite(_valor)
+        except OverflowError:      # a 400-digit JSON integer
+            _finito = False
         if _valor is not None and (isinstance(_valor, bool)
-                                   or not isinstance(_valor, (int, float))
-                                   or not math.isfinite(_valor)):
+                                   or not _finito):
             motivos.append(
                 f"{_nome} is not a finite number ({_valor!r:.40}); "
                 "corrupt data cannot pass a filter it cannot be "
                 "compared with")
             _valor = None
         _campos[_nome] = _valor
-    (liquidez, volume, idade, variacao, market_cap, fdv, tx) = (
+    (liquidez, volume, idade, variacao, market_cap, fdv, tx, preco) = (
         _campos["liquidez_usd"], _campos["volume_24h"],
         _campos["idade_par_dias"], _campos["variacao_24h_pct"],
-        _campos["market_cap"], _campos["fdv"], _campos["tx_24h"])
+        _campos["market_cap"], _campos["fdv"], _campos["tx_24h"],
+        _campos["preco_usd"])
+
+    # The price itself was not gated at all until 2026-12-18: a pair
+    # priced NaN, zero or negative passed approved, as did negative
+    # transaction counts and a negative market cap. A pair with no
+    # positive price is not a market, whatever its liquidity claims.
+    if preco is None:
+        if not any(m.startswith("preco_usd") for m in motivos):
+            alertas.append("unknown price — cannot assess the pair")
+    elif preco <= 0:
+        motivos.append(f"non-positive price: US$ {preco}")
+    for _nome, _valor in (("market_cap", market_cap), ("fdv", fdv),
+                          ("tx_24h", tx)):
+        if _valor is not None and _valor < 0:
+            motivos.append(f"{_nome} is negative ({_valor}); corrupt data")
 
     if liquidez is None:
         alertas.append("unknown liquidity — cannot assess the risk")

@@ -9,6 +9,7 @@ a transaction, never asks for a key. If the network fails, it returns an empty l
 """
 from __future__ import annotations
 
+import math
 import time
 from urllib.parse import quote
 from dataclasses import dataclass, field
@@ -54,12 +55,35 @@ class ParDEX:
 
 def _idade_dias(pair_created_at_ms) -> float | None:
     """Converts the pair's creation timestamp (ms) into age, in days."""
+    if isinstance(pair_created_at_ms, bool):
+        return float("nan")   # true was a 20,805-day-old pair (2026-12-18)
     if not pair_created_at_ms:
         return None
     try:
-        return round((time.time() * 1000 - float(pair_created_at_ms)) / 86_400_000, 1)
-    except (TypeError, ValueError):
+        criado = float(pair_created_at_ms)
+    except (TypeError, ValueError, OverflowError):
         return None
+    if criado <= 0:
+        return None
+    return round((time.time() * 1000 - criado) / 86_400_000, 1)
+
+
+def _numero(bruto) -> float:
+    """A third-party number; a boolean stays visibly corrupt (NaN, so
+    the anti-scam filter rejects it by name) instead of becoming 1.0
+    -- priceUsd=true was a US$ 1.00 pair until 2026-12-18."""
+    if isinstance(bruto, bool):
+        return float("nan")
+    return float(bruto or 0.0)
+
+
+def _contagem(bruto) -> int:
+    if isinstance(bruto, bool) or not isinstance(bruto or 0, (int, float)):
+        raise ValueError("transaction count is not a number")
+    valor = float(bruto or 0)
+    if not math.isfinite(valor) or valor < 0:
+        raise ValueError("transaction count cannot be negative")
+    return int(valor)
 
 
 def _par_de_json(item: dict) -> ParDEX:
@@ -74,18 +98,31 @@ def _par_de_json(item: dict) -> ParDEX:
             f"{(item.get('quoteToken') or {}).get('symbol', '')}",
         endereco_par=item.get("pairAddress", ""),
         endereco_token=(item.get("baseToken") or {}).get("address", ""),
-        preco_usd=float(item.get("priceUsd") or 0.0),
-        liquidez_usd=float(liquidez.get("usd") or 0.0),
-        volume_24h=float(volume.get("h24") or 0.0),
-        market_cap=float(item.get("marketCap") or 0.0),
-        fdv=float(item.get("fdv") or 0.0),
+        preco_usd=_numero(item.get("priceUsd")),
+        liquidez_usd=_numero(liquidez.get("usd")),
+        volume_24h=_numero(volume.get("h24")),
+        market_cap=_numero(item.get("marketCap")),
+        fdv=_numero(item.get("fdv")),
         idade_par_dias=_idade_dias(item.get("pairCreatedAt")),
-        tx_24h=int((h24.get("buys") or 0) + (h24.get("sells") or 0)),
-        variacao_24h_pct=float((item.get("priceChange") or {}).get("h24") or 0.0),
+        tx_24h=_contagem(h24.get("buys")) + _contagem(h24.get("sells")),
+        variacao_24h_pct=_numero((item.get("priceChange") or {}).get("h24")),
     )
 
 
-def _buscar(url: str, limite: int) -> list[ParDEX]:
+# The venue answers a token/search query with a few dozen pairs; this
+# bounds the work done on an absurd answer, never truncates a real one.
+MAX_PARES = 10_000
+
+
+def _mesmo_endereco(a, b: str) -> bool:
+    if not isinstance(a, str):
+        return False
+    if a.lower().startswith("0x") and b.lower().startswith("0x"):
+        return a.lower() == b.lower()     # hex addresses fold case
+    return a == b                          # base58 does not
+
+
+def _buscar(url: str, limite: int, token: str = "") -> list[ParDEX]:
     """GET with timeout; any network error returns an empty list."""
     try:
         import requests
@@ -106,7 +143,18 @@ def _buscar(url: str, limite: int) -> list[ParDEX]:
     # the anti-scam filter can reject them by name instead of the
     # pair silently vanishing.
     lidos = []
-    for item in pares[:limite]:
+    for item in pares[:MAX_PARES]:
+        if len(lidos) >= limite:
+            break
+        if token:
+            # An answer about a different token is not this token's
+            # market (measured 2026-12-18: shown as if it were). The
+            # requested token may sit on either side of the pair.
+            lados = [(item.get(lado) or {}).get("address")
+                     for lado in ("baseToken", "quoteToken")] \
+                if isinstance(item, dict) else []
+            if not any(_mesmo_endereco(e, token) for e in lados):
+                continue
         try:
             lidos.append(_par_de_json(item))
         except (AttributeError, TypeError, ValueError, OverflowError):
@@ -125,4 +173,5 @@ def buscar_pares_por_token(endereco: str, limite: int = 5) -> list[ParDEX]:
     """Searches pairs for a token address. E.g. the token's address on Solana."""
     if not endereco or not endereco.strip():
         return []
-    return _buscar(f"{BASE_URL}/tokens/{quote(endereco.strip(), safe='')}", limite)
+    return _buscar(f"{BASE_URL}/tokens/{quote(endereco.strip(), safe='')}",
+                   limite, token=endereco.strip())
