@@ -195,6 +195,11 @@ python3 -m simulador.main dex --busca SOL
 python3 -m simulador.main dex --token <endereco-do-token>
 ```
 
+`--days` conta os fechamentos diários buscados, e os primeiros 31
+são o aquecimento do score, então `--days 90` roda um período de 59
+dias (a saída diz `period: 59 days`); peça `--days 121` para 90 dias
+de operação (121 fechamentos = 31 de aquecimento + 90).
+
 Rode os comandos a partir da raiz do repositório, porque `state/` e
 `results/` são relativos a ela. Depois da instalação editável acima,
 você **não** precisa do prefixo `PYTHONPATH=src`: ela coloca o pacote

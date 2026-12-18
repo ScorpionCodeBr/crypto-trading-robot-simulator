@@ -88,6 +88,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from simulador import __version__
 from simulador import coorte_livro
 from simulador.config import DEFAULT_CONFIG
 from simulador.coorte_robo import CRITERIOS_COORTE, REGUAS_COORTE
@@ -806,7 +807,7 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
         "teses": resumos,
         "limites": [
             "spread e mid reais quando o livro foi coletado; impacto "
-            "modelado com volume suposto; profundidade None (praticamente "
+            "modelado com volume suposto; profundidade do livro não modelada (praticamente "
             "sem fill parcial); sem grid, timeout nem fila",
             "taxa de fechamento = taker + meio spread conhecido; impacto "
             "e latência do fechamento não entram",
@@ -848,6 +849,26 @@ def _equacao_execucao(c: dict) -> str:
             f"+ diferença mid-referência {_usd(parcelas[4])} "
             f"+ arredondamentos "
             f"{_usd(round(total - sum(parcelas), 2))}")
+
+
+def _linha_saude(saude: dict) -> str:
+    """The health dict in words.  The text report used to print the
+    raw Python dict (``Saúde: {'sem_ciclos': [], ...}``) at a reader
+    the panel already served in Portuguese (hidden clients,
+    2026-12-18); --json keeps the structured form unchanged."""
+    partes = []
+    for chave, rotulo in (
+            ("sem_ciclos", "sem nenhum ciclo"),
+            ("ilegiveis", "⚠️ ilegíveis"),
+            ("atrasadas", "atrás do último ciclo"),
+            ("replay_divergente", "⚠️ replay divergente do registro"),
+            ("criterios_diferentes_do_codigo",
+             "⚠️ critérios diferentes dos do código")):
+        if saude.get(chave):
+            partes.append(f"{rotulo}: " + ", ".join(saude[chave]))
+    partes += [f"⚠️ {p}" for p in saude.get("problemas", [])]
+    return ("; ".join(partes) if partes else
+            "todas as carteiras no mesmo ciclo e replay conferindo")
 
 
 def texto(r: dict) -> str:
@@ -922,7 +943,7 @@ def texto(r: dict) -> str:
         for problema in t.get("problemas", []):
             l.append(f"  ⚠️ {problema}")
         l.append(f"  veredito: {t['veredito']}")
-    l += ["", f"Saúde: {r['saude']}",
+    l += ["", "Saúde: " + _linha_saude(r["saude"]) + ".",
           "Limites: " + "; ".join(r["limites"]) + ".",
           "Dinheiro fictício apenas, fills simulados. Não é previsão nem "
           "promessa de lucro."]
@@ -934,7 +955,18 @@ def main(argv=None) -> None:
         description="Relatório da coorte do robô simulado (só leitura)")
     ap.add_argument("--state", default="state")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--version", action="version",
+                    version=f"crypto-trading-robot-simulator {__version__}")
     args = ap.parse_args(argv)
+    if not Path(args.state).is_dir():
+        # A mistyped path is not an unborn sample: the panel
+        # already refuses it by name, and a calm "still not
+        # born" / empty verdict at exit 0 sent a hidden client
+        # (2026-12-18) looking for a birth that had happened.
+        raise SystemExit(
+            f"Recusado: a pasta de estado {args.state!r} não "
+            "existe (caminho errado, ou rodou fora da raiz do "
+            "repositório?); nenhum número foi inventado.")
     try:
         r = relatorio(Path(args.state))
     except ValueError as erro:

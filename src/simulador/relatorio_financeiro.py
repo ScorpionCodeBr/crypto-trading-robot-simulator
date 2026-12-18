@@ -52,12 +52,28 @@ from .autoavaliacao import (
 from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 
-def _ler_csv(caminho: Path) -> list[dict]:
+def _ler_csv(caminho: Path, colunas: tuple = ()) -> list[dict]:
     if not caminho.exists():
         return []
     try:
         with caminho.open(newline="", encoding="utf-8") as f:
-            return list(csv.DictReader(f))
+            leitor = csv.DictReader(f)
+            faltam = [c for c in colunas
+                      if c not in (leitor.fieldnames or [])]
+            if faltam:
+                # A wrong or truncated header used to read as a calm
+                # wallet with zero decisions and US$ 0.00 of fees
+                # beside hundreds of evolution cycles, no warning
+                # anywhere (hidden clients, 2026-12-18).  Only the
+                # manual report names its columns; the live cycle
+                # calls this without them and reads what it always
+                # read.
+                raise ValueError(
+                    f"{caminho} is not the record it should be: its "
+                    f"header lacks {', '.join(faltam)} (found: "
+                    f"{', '.join(leitor.fieldnames or []) or 'nothing'}); "
+                    "correct the file or the path, not the report")
+            return list(leitor)
     except (OSError, UnicodeDecodeError, csv.Error) as e:
         raise ValueError(
             f"the financial report could not read {caminho} as a CSV "
@@ -284,8 +300,8 @@ def gerar_relatorio_financeiro(
     estado_path: str | Path | None = None,
 ) -> Path:
     historico_path, evolucao_path = Path(historico_path), Path(evolucao_path)
-    historico = _ler_csv(historico_path)
-    evolucao = _ler_csv(evolucao_path)
+    historico = _ler_csv(historico_path, ("quando", "acao"))
+    evolucao = _ler_csv(evolucao_path, ("quando", "valor_total_usd"))
     estado_path = (Path(estado_path) if estado_path is not None
                    else evolucao_path.parent / "estado.json")
     estado = _ler_estado(estado_path)

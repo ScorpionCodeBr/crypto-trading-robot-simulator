@@ -85,6 +85,7 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
+from simulador import __version__
 from simulador.config import DEFAULT_CONFIG
 from simulador.portao import MARCA_PNL_SHORT_PROVISORIO
 
@@ -950,6 +951,8 @@ def main(argv=None) -> None:
         description="Painel único do simulador (só leitura)")
     ap.add_argument("--state", default="state")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--version", action="version",
+                    version=f"crypto-trading-robot-simulator {__version__}")
     args = ap.parse_args(argv)
     try:
         p = coletar_painel(Path(args.state))

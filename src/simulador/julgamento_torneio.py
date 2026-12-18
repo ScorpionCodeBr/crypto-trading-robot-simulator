@@ -73,6 +73,7 @@ import math
 from datetime import datetime
 from pathlib import Path
 
+from simulador import __version__
 from simulador.config import DEFAULT_CONFIG, Config
 from simulador.data import SeriePrecos
 from simulador.portfolio import Carteira
@@ -473,9 +474,10 @@ def _usd(v) -> str:
 
 def formatar(resultado: dict) -> str:
     f = resultado["fita_de_precos"]
+    fita = (f"{f['ciclos']} ciclos, {f['primeiro']} a {f['ultimo']}"
+            if f["ciclos"] else "nenhum ciclo ainda")
     linhas = [f"Julgamento do torneio (fictício) — réguas recomputadas desde "
-              f"o nascimento de cada manga; fita registrada: {f['ciclos']} "
-              f"ciclos, {f['primeiro']} a {f['ultimo']}", ""]
+              f"o nascimento de cada manga; fita registrada: {fita}", ""]
     for t in resultado["teses"].values():
         if t["veredito"] == "nao_nascida":
             linhas.append(f"- {t['tese']}: ainda não nasceu (nasce por "
@@ -508,7 +510,18 @@ def main(argv=None) -> None:
         description="Julgamento do torneio: réguas da mesma janela (só leitura)")
     ap.add_argument("--state", default="state")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--version", action="version",
+                    version=f"crypto-trading-robot-simulator {__version__}")
     args = ap.parse_args(argv)
+    if not Path(args.state).is_dir():
+        # A mistyped path is not an unborn sample: the panel
+        # already refuses it by name, and a calm "still not
+        # born" / empty verdict at exit 0 sent a hidden client
+        # (2026-12-18) looking for a birth that had happened.
+        raise SystemExit(
+            f"Recusado: a pasta de estado {args.state!r} não "
+            "existe (caminho errado, ou rodou fora da raiz do "
+            "repositório?); nenhum número foi inventado.")
     resultado = coletar_julgamento(Path(args.state))
     print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str)
           if args.json else formatar(resultado))
