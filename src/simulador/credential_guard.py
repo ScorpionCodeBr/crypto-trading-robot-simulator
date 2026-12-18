@@ -46,6 +46,7 @@ import re
 import stat
 import traceback
 from dataclasses import dataclass
+from types import MappingProxyType
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -299,9 +300,13 @@ class PermissionVerdict:
 # refuses -- extending a list is a dated registration with the
 # exchange documentation in hand, never a runtime guess. The lists
 # are disjoint by test.
-PERMISSION_REQUIRED = {"withdrawals_enabled": False,
-                       "ip_allowlist_enabled": True,
-                       "trading_enabled": True}
+# A mapping proxy, not a dict: the registered table was mutable by
+# any caller, and one assignment turned it into
+# ``withdrawals_enabled: True`` (2026-12-18 hidden clients).
+PERMISSION_REQUIRED = MappingProxyType(
+    {"withdrawals_enabled": False,
+     "ip_allowlist_enabled": True,
+     "trading_enabled": True})
 PERMISSION_DANGEROUS_IF_TRUE = (
     "margin_borrow_enabled", "margin_trading_enabled",
     "options_enabled", "universal_transfer_enabled",

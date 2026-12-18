@@ -371,9 +371,11 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
     wallet, and a wallet failure never softens the control's code.
     """
     from simulador.alerta_carteiras import (
+        PROBLEMAS_LISTADOS,
         TITULO_ISSUE_CARTEIRAS,
         acao_carteiras,
         corpo_da_issue_carteiras,
+        nome_seguro,
         verificar_carteiras,
     )
     from simulador.alerta_ciclo import verificar
@@ -463,10 +465,18 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
         cliente.pedir("PATCH", f"/issues/{numero}", {"body":
                       corpo_da_issue_carteiras(
                           problemas, dono, INTERVALO_SEGUNDOS / 3600)})
+        # Names inert and the list bounded, as in the body: a raw
+        # name here carried mentions and markup out of the tree,
+        # and an unbounded list could refuse the comment write.
+        listados = problemas[:PROBLEMAS_LISTADOS]
         cliente.pedir("POST", f"/issues/{numero}/comments", {"body":
                       f"@{dono} wallet failure changed: "
-                      + "; ".join(f"[{p['status']}] {p['carteira']}"
-                                  for p in problemas)})
+                      + "; ".join(f"[{p['status']}] "
+                                  f"{nome_seguro(p['carteira'])}"
+                                  for p in listados)
+                      + (f"; and {len(problemas) - len(listados)} "
+                         f"more, named in the checker log"
+                         if len(problemas) > len(listados) else "")})
         print(f"wallet alert issue #{numero} updated")
     elif acao_das_carteiras == "fechar":
         numero = issue_carteiras["number"]

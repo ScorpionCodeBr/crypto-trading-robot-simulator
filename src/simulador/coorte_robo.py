@@ -309,7 +309,8 @@ def _rodar_tese(nome, series, config, agora, funding_rates,
                            f"{versao_registrada}, codigo {versao}; tese "
                            "nova e coorte nova, nunca edicao sob a "
                            "mesma carteira")}
-    linhas, notas = coorte_livro.ler_cauda_ciclos(pasta / "ciclos.jsonl")
+    linhas, notas = coorte_livro.ler_cauda_ciclos(
+        pasta / "ciclos.jsonl", tese=nome)
     if any(l["chave"] == agora for l in linhas):
         return {"tese": nome, "estado": "ja_gravado",
                 "motivo": "chave do ciclo ja na fita; nada reexecutado"}

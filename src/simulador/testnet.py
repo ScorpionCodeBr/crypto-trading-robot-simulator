@@ -696,6 +696,10 @@ def _size_payload(payload, price_usd, step_size, min_qty, min_notional_usd):
         raise ValueError("price_usd_invalid: must be positive")
     if step <= 0:
         raise ValueError("step_size_invalid: must be positive")
+    if min_q < 0:
+        raise ValueError("min_qty_invalid: must be >= 0")
+    if min_n < 0:
+        raise ValueError("min_notional_usd_invalid: must be >= 0")
     steps = int(Fraction(requested) // Fraction(step))
     with localcontext() as ctx:
         ctx.prec = 200

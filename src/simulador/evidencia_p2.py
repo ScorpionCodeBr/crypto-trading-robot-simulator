@@ -73,11 +73,27 @@ def coletar_evidencia_p2(caminho: Path = REGISTRO_PADRAO,
         evidencias = {"dias_testnet": 0, "falhas_execucao_nao_explicadas": 0,
                       "replica_simulador": None, "perda_diaria_excedida": None,
                       "kill_switch_testado": False}
-        return {"registro": None, "evidencias": evidencias,
+        # The same shape the started answer carries: a JSON consumer
+        # must not meet a second schema on the day P2 starts.
+        return {"registro": None, "ciclos": 0,
+                "registros_fora_de_testnet_excluidos": 0,
+                "corrida_inicio": None, "corrida_fim": None,
+                "registros_fora_da_corrida_excluidos": 0,
+                "periodos_com_perda_diaria": 0,
+                "evidencias": evidencias,
                 "nota": "P2 has not started; no testnet record exists",
                 "avaliacao": avaliar_p2(evidencias, p1_aprovado).como_dicionario()}
-    registros = [json.loads(linha) for linha in
-                 caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
+    registros = []
+    for numero, linha in enumerate(
+            caminho.read_text(encoding="utf-8").splitlines(), 1):
+        if not linha.strip():
+            continue
+        try:
+            registros.append(json.loads(linha))
+        except RecursionError:
+            raise ValueError(
+                f"corrupt testnet record: line {numero} is nested "
+                "too deep to read safely") from None
     reais, excluidos, falhas = [], 0, 0
     for r in registros:
         if not isinstance(r, dict):

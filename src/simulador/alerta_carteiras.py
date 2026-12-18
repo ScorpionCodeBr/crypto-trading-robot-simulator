@@ -134,6 +134,14 @@ CICLOS_PERDIDOS_MORTO = 6
 _CAUDA_MAXIMA_BYTES = 1024 * 1024
 _CAUDA_INICIAL_BYTES = 64 * 1024
 _MARCADOR = re.compile(r"<!-- alerta-carteiras: ([0-9a-f]{64}) -->")
+# The host refuses an issue body past 65,536 characters, and a
+# refused write is no alert at all (measured 2026-12-18: 500
+# wallets rendered 117,794 characters, one long manifesto name
+# 91,936). Names are capped for display and at most this many
+# wallets are listed, with the omitted count named; the marker
+# fingerprint always covers the whole set.
+_NOME_MAXIMO = 80
+PROBLEMAS_LISTADOS = 100
 
 
 def _nome_seguro(nome: str) -> str:
@@ -144,9 +152,17 @@ def _nome_seguro(nome: str) -> str:
     cannot break out of the line -- or forge this module's marker --
     through it.
     """
-    limpo = "".join(c if c.isprintable() and c not in "`<>" else "?"
+    limpo = "".join(c if c.isprintable() and c not in "`<>@" else "?"
                     for c in nome)
+    if len(limpo) > _NOME_MAXIMO:
+        limpo = limpo[:_NOME_MAXIMO - 3] + "..."
     return limpo or "?"
+
+
+# The chain's update comment owes a wallet name the same treatment
+# as the issue body (2026-12-18: it carried names raw, mentions,
+# backticks and all).
+nome_seguro = _nome_seguro
 
 
 def _problema(carteira: str, status: str, leitura: str,
@@ -331,7 +347,10 @@ def _carteira_de_arquivo(carteira: str, caminho: Path, ler,
                          f"no record at {caminho.name}: a wallet that "
                          f"exists and never recorded, or whose record "
                          f"was removed")
-    except OSError as erro:
+    except (OSError, ValueError) as erro:
+        # ValueError: an embedded NUL from a manifesto name crashed
+        # the whole checker -- control alert included -- instead of
+        # alerting this wallet (2026-12-18).
         return _problema(carteira, "ilegivel",
                          f"cannot read {caminho.name} "
                          f"({type(erro).__name__}): health is unknown, "
@@ -346,8 +365,15 @@ def _sleeves(estado: Path, controle, agora) -> tuple[int, list[dict]]:
     if pasta.is_symlink() or not pasta.is_dir():
         return 0, [_problema("sleeves", "ilegivel",
                              "sleeves is not a committed directory")]
+    try:
+        diretorios = sorted(pasta.iterdir(), key=lambda p: p.name)
+    except OSError as erro:
+        return 0, [_problema("sleeves", "ilegivel",
+                             f"cannot list sleeves "
+                             f"({type(erro).__name__}): health is "
+                             f"unknown, which is an alert, not a pass")]
     problemas, verificadas = [], 0
-    for diretorio in sorted(pasta.iterdir(), key=lambda p: p.name):
+    for diretorio in diretorios:
         if not diretorio.is_dir() and not diretorio.is_symlink():
             continue  # a stray file is not a wallet
         verificadas += 1
@@ -419,7 +445,8 @@ def _coorte(estado: Path, controle, agora) -> tuple[int, list[dict]]:
         vistos.add(nome)
         verificadas += 1
         carteira = f"cohort/{nome}"
-        if nome in ("", ".", "..") or "/" in nome or "\\" in nome:
+        if nome in ("", ".", "..") or "/" in nome or "\\" in nome \
+                or "\x00" in nome:
             problemas.append(_problema(
                 carteira, "ilegivel",
                 "the manifesto name would escape the cohort "
@@ -468,7 +495,11 @@ def impressao_digital(problemas: list[dict]) -> str:
     """
     retrato = sorted((p["carteira"], p["status"]) for p in problemas)
     return hashlib.sha256(
-        json.dumps(retrato, ensure_ascii=False).encode("utf-8")
+        # surrogatepass: a sleeve directory whose name is not UTF-8
+        # arrives with surrogates and crashed the fingerprint --
+        # hence the alert -- instead of being named (2026-12-18).
+        json.dumps(retrato, ensure_ascii=False).encode(
+            "utf-8", "surrogatepass")
     ).hexdigest()
 
 
@@ -498,7 +529,13 @@ def corpo_da_issue_carteiras(problemas: list[dict], dono: str,
                              issues_sem_verificacao: int = 0) -> str:
     linhas = "\n".join(
         f"- **[{p['status']}] `{_nome_seguro(p['carteira'])}`** -- "
-        f"{p['leitura']}" for p in problemas)
+        f"{p['leitura']}" for p in problemas[:PROBLEMAS_LISTADOS])
+    if len(problemas) > PROBLEMAS_LISTADOS:
+        linhas += (f"\n- ... and {len(problemas) - PROBLEMAS_LISTADOS} "
+                   f"more failing wallet(s) not listed, so this body "
+                   f"fits the host's issue limit; the checker log "
+                   f"names every one, and the marker below covers "
+                   f"the whole set")
     nao_verificada = (
         f"Unverified dedup, named rather than hidden: at least "
         f"{issues_sem_verificacao} issues are open, so the bounded "
