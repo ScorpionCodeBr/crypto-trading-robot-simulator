@@ -1269,3 +1269,59 @@ output predated the unified engine (+38.84%/10 trades announced;
 verified clean-copy demo is +6.96%/134 trades, trailing buy-and-hold
 +12.12% on synthetic data) and the per-coin cap (4%, not 16%).
 Fictitious money only, thesis and gate thresholds untouched.
+
+## P2 evidence scoping and offline rules, registered (2026-12-18)
+
+DATED_QUEUE.md item 4, decided while testnet does not exist — the
+cheap moment. It only tightens or clarifies; no P2 threshold moves
+(14 days, zero unexplained failures, replication, daily-loss limit,
+kill switch tested), P1 and the running samples are untouched, and
+P2 still has not started: no account, key, transport or order.
+
+- **Evidence belongs to the latest unbroken run.** Executions,
+  kill-switch tests and daily losses count only from the first to
+  the last cycle of the run after the last gap over 48h, inclusive.
+  Pre-gap rows neither pass the restarted run nor block it (a fixed
+  failure's count restarts with the run); rows after the last cycle
+  or with no cycles are not a run's evidence yet. Excluded rows are
+  counted in the report. One exception: a testnet claim on a
+  non-allowlisted endpoint is never scoped away — it is an incident,
+  not stale evidence.
+- **Daily-loss coverage is per 24h period.** A row covers the whole
+  period it falls in, end-inclusive (a loss is known at the end of
+  its day); the limit reads "not exceeded" only when every whole
+  period is covered. One row never covers 14 days, and a breach
+  inside the run counts even when coverage is incomplete.
+- **Retry-After bound: 300 s** (`RETRY_AFTER_MAX_SECONDS`), separate
+  from the 60 s cap on our own exponential guess. The cycle is
+  hourly and rate-limit retries are at most 3, so three maximal
+  asked waits end in 15 minutes, well inside one cycle. An asked
+  wait inside the bound is slept (both it and our backoff are
+  floors); beyond it, or impossible (NaN, negative, infinite), the
+  adapter stops and alerts — never sleeps it out, never retries
+  early. A ban (418) stays its own hard stop.
+- **Permission fields are three registered lists** — required with
+  one allowed value, dangerous (explicitly False when reported:
+  margin, options, transfers, subaccount/API-key management and
+  the rest in `credential_guard.py`), benign if reported (read,
+  which must be True: it is reconciliation). A field in no list is
+  an unknown power and refuses; extending a list is a dated change
+  with the exchange documentation in hand.
+- **"Today" is injected** for the dated testnet decision: a
+  future-dated decision authorises nothing. No expiry age is
+  invented.
+- **Reduce-only closes are quantity-shaped** in the offline chain:
+  the exact base quantity (decimal string), bounded by the reported
+  position quantity — dollars cannot bound a quantity once the
+  price moved — floored to the lot step with sub-step dust named
+  (`dustQuantity`), below-filter dust refused by name. Openings stay
+  notional-shaped. The live shadow projection keeps its historical
+  notional shape by default (proven byte-identical on the real
+  state); quantity is opt-in for the P2 chain.
+
+Honest limits: all of this is behaviour of our own offline code
+against synthetic records and a mock. Testnet liquidity, filters,
+field names and rate limits are confirmed against current
+documentation at P2 time; a close below the venue's minimum
+notional still needs an operator rule then. No model has proven
+anything.

@@ -584,7 +584,9 @@ class OrderManager:
                        "reference": r.intent.reference,
                        "reduce_only": r.intent.reduce_only,
                        "short": r.intent.short,
-                       "leverage": r.intent.leverage},
+                       "leverage": r.intent.leverage,
+                       **({"quantity": r.intent.quantity}
+                          if r.intent.quantity is not None else {})},
             "decision_price_usd": r.decision_price_usd,
             "state": r.state.value, "payload": r.payload,
             "executed_qty": r.executed_qty, "quote_qty": r.quote_qty,
@@ -667,7 +669,10 @@ class OrderManager:
 
 def reduce_only_intent_for(record, reference, price_usd) -> OrderIntent:
     """The closing order a cancel never was: reduce-only, opposite
-    side, sized to what actually executed at the given price."""
+    side, sized BY QUANTITY to what actually executed (2026-12-18:
+    notional sizing stranded dust the moment the price moved; the
+    notional still travels at the given price for the dollar bound).
+    The caller's context must report the position quantity."""
     executed = Decimal(record.executed_qty)
     if executed <= 0:
         raise ValueError(
@@ -680,4 +685,5 @@ def reduce_only_intent_for(record, reference, price_usd) -> OrderIntent:
     return OrderIntent(
         side=side, symbol=record.intent.symbol,
         notional_usd=float(executed * Decimal(str(price_usd))),
-        reference=reference, reduce_only=True, short=record.intent.short)
+        reference=reference, reduce_only=True, short=record.intent.short,
+        quantity=format(executed.normalize(), "f"))

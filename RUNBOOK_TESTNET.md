@@ -30,8 +30,10 @@
    **cancelling an order is not closing a position.** Whatever already
    executed stays executed and at risk.
 3. **Decide about positions separately.** Closing is a reduce-only
-   order per position, a human decision — the switch never liquidates
-   on its own.
+   order per position, sized by the exact executed quantity (the
+   context must report the position quantity; sub-step dust is
+   named, never hidden), a human decision — the switch never
+   liquidates on its own.
 4. **Reconcile** local records against the exchange (open orders +
    positions). Divergences are investigated, never auto-fixed. An open
    order unknown locally is treated as a possible intrusion until
@@ -46,8 +48,11 @@
   order is absent, nothing resends automatically — only an operator
   who confirmed absence may re-send, with the same id.
 - **HTTP 429 (rate limit):** back off respecting `Retry-After`,
-  bounded retries, same idempotency id. Repeated 429s mean pause
-  non-critical work and alert a human.
+  bounded retries, same idempotency id. Registered bound
+  (2026-12-18): an asked wait up to 300 s is slept; beyond it, or an
+  impossible header, the adapter stops and alerts instead of
+  sleeping it out or retrying early (PORTAO.md). Repeated 429s mean
+  pause non-critical work and alert a human.
 - **HTTP 418 (ban): hard stop.** The kill switch engages and the
   adapter halts. Wait out the ban, fix the cause, clear the halt with a
   written note, reconcile, then decide about releasing. **Never route
@@ -93,8 +98,11 @@
 4. Kill-switch drill against the testnet before the first strategy
    order: engage, cancel, reconcile, release — recorded.
 5. Run at least 14 days; every execution reconciled; no unexplained
-   failure filed as success. Testnet liquidity is artificial: it
-   validates engineering, **never returns**.
+   failure filed as success. Evidence counts only inside the latest
+   unbroken run and every 24h period needs its own daily-loss row
+   (PORTAO.md, 2026-12-18) — record a cycle after the kill-switch
+   drill, or the drill sits outside the run. Testnet liquidity is
+   artificial: it validates engineering, **never returns**.
 
 ## Honest limits of this preparation
 

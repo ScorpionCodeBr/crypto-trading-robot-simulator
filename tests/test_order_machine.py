@@ -9,7 +9,10 @@ from simulador.testnet import GuardContext, OrderIntent
 
 
 def close_context(position=400.0):
-    return GuardContext(cash_usd=9_600.0, existing_position_usd=position)
+    # Synthetic BTC at 100: the position quantity the quantity-
+    # shaped close is bounded by (2026-12-18).
+    return GuardContext(cash_usd=9_600.0, existing_position_usd=position,
+                        existing_position_quantity=str(position / 100))
 
 
 # --- happy path and idempotency ---------------------------------------------------

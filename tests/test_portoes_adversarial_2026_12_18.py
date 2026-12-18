@@ -205,8 +205,10 @@ def _reg(tipo, quando=T0, **m):
 
 def _p2_base():
     return ([_reg("ciclo", T0 + timedelta(days=d)) for d in range(15)]
+            # One loss row per 24h period (2026-12-18 scoping).
+            + [_reg("perda_diaria", T0 + timedelta(days=d + 1),
+                    perda_pct=-2.0) for d in range(14)]
             + [_reg("execucao", resultado="ok", diverge_do_simulador=False),
-               _reg("perda_diaria", perda_pct=-2.0),
                _reg("kill_switch_teste", ok=True)])
 
 
@@ -216,7 +218,7 @@ def test_p2_nan_sem_divergencia_e_sem_timestamp(tmp_path):
     with pytest.raises(ValueError, match="perda_pct"):
         _p2(tmp_path, [], bruto=linhas.replace("-2.0", "NaN"))
     regs = _p2_base()
-    del regs[-3]["diverge_do_simulador"]  # never said: was replica True
+    del regs[-2]["diverge_do_simulador"]  # never said: was replica True
     r = _p2(tmp_path, regs)
     assert r["evidencias"]["replica_simulador"] is None
     assert r["avaliacao"]["aprovado"] is False

@@ -38,8 +38,10 @@ def test_quatorze_dias_limpos_e_lacuna_reinicia(tmp_path):
     base = [_ciclo(d) for d in range(15)] + [
         {"quando": T0.isoformat(), "ambiente": "testnet", "endpoint": EP,
          "tipo": "execucao", "resultado": "ok", "diverge_do_simulador": False},
-        {"quando": T0.isoformat(), "ambiente": "testnet", "endpoint": EP,
-         "tipo": "perda_diaria", "perda_pct": -2.0},
+        *[{"quando": (T0 + timedelta(days=d + 1)).isoformat(),
+           "ambiente": "testnet", "endpoint": EP,
+           "tipo": "perda_diaria", "perda_pct": -2.0}
+          for d in range(14)],  # one row per 24h period (2026-12-18)
         {"quando": T0.isoformat(), "ambiente": "testnet", "endpoint": EP,
          "tipo": "kill_switch_teste", "ok": True}]
     r = coletar_evidencia_p2(_gravar(tmp_path, base), p1_aprovado=True)

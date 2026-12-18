@@ -182,6 +182,17 @@ class OrderIntent:
     reduce_only: bool = False
     short: bool = False
     leverage: float = 1.0
+    # Quantity-shaped close (2026-12-18, DATED_QUEUE item 4): the
+    # exact base quantity to close, as a decimal string (never a
+    # float). Reduce-only only -- openings stay notional-shaped
+    # because caps and the reserve floor are dollar rules. Sizing a
+    # close by notional alone strands dust the moment the price
+    # moves (executed 4 at 100, floored 400/110 = 3.63636) or
+    # exceeds the position when it falls. None keeps the historical
+    # notional shape byte for byte (the live shadow projection).
+    # ``notional_usd`` still travels: it is the close at the
+    # reference price, what the dollar bound and the panel read.
+    quantity: str = None
 
 
 @dataclass(frozen=True)
@@ -207,10 +218,14 @@ class GuardContext:
     # never pass a number invented at the call site.
     per_coin_cap_usd: float = None
     reserve_floor_usd: float = None
+    # The position in base quantity (decimal string), required to
+    # judge a quantity-shaped close: dollars cannot bound a quantity
+    # once the price has moved, and an unbounded quantity refuses.
+    existing_position_quantity: str = None
 
 
 _INTENT_FIELDS = {"side", "symbol", "notional_usd", "reference",
-                  "reduce_only", "short", "leverage"}
+                  "reduce_only", "short", "leverage", "quantity"}
 
 
 def _is_number(value) -> bool:
@@ -313,6 +328,20 @@ def validate_order_intent(intent, context) -> ValidationResult:
     for name in ("reduce_only", "short"):
         if not isinstance(getattr(intent, name), bool):
             reasons.append(f"{name}_invalid: {name} must be a bool")
+    quantity = _exact_decimal(intent.quantity) \
+        if intent.quantity is not None else None
+    if intent.quantity is not None and (quantity is None or quantity <= 0):
+        reasons.append("quantity_invalid: quantity must be a positive "
+                       "exact decimal string")
+        quantity = None
+    position_quantity = _exact_decimal(context.existing_position_quantity) \
+        if context.existing_position_quantity is not None else None
+    if context.existing_position_quantity is not None and (
+            position_quantity is None or position_quantity < 0):
+        reasons.append("position_quantity_invalid: "
+                       "existing_position_quantity must be an exact "
+                       "decimal string >= 0")
+        position_quantity = None
     if not _is_number(intent.leverage) or intent.leverage != 1.0:
         reasons.append("leverage_refused: leverage must be exactly 1x "
                        "(this project never uses leverage)")
@@ -331,6 +360,10 @@ def validate_order_intent(intent, context) -> ValidationResult:
                 "intent_incoherent: side/short/reduce_only do not describe "
                 "open-long, close-long, open-short or close-short")
 
+    if opening and intent.quantity is not None:
+        reasons.append("quantity_only_for_reduce_only: openings are "
+                       "notional-shaped (caps and reserve are dollar "
+                       "rules); only a close is sized by quantity")
     if reasons or opening is None or notional is None or capital is None:
         return _reject(reasons)
 
@@ -340,6 +373,17 @@ def validate_order_intent(intent, context) -> ValidationResult:
             reasons.append(
                 "reduce_only_exceeds_position: a closing order may not "
                 "exceed the existing position (it would flip or grow it)")
+        if quantity is not None:
+            if position_quantity is None:
+                reasons.append(
+                    "position_quantity_unreported: a quantity-shaped "
+                    "close needs existing_position_quantity; dollars "
+                    "cannot bound a quantity once the price moved")
+            elif quantity > position_quantity:
+                reasons.append(
+                    "reduce_only_quantity_exceeds_position: a closing "
+                    "quantity may not exceed the position quantity "
+                    "(it would flip or grow it)")
         return ValidationResult(ok=not reasons, reasons=tuple(reasons))
 
     # -- opening orders: risk switches first --
@@ -421,6 +465,11 @@ def client_order_id(intent) -> str:
     if not _is_number(intent.leverage):
         raise ValueError("leverage_invalid: leverage must be a finite number")
 
+    quantity = _exact_decimal(intent.quantity) \
+        if intent.quantity is not None else None
+    if intent.quantity is not None and (quantity is None or quantity <= 0):
+        raise ValueError("quantity_invalid: quantity must be a "
+                         "positive exact decimal string")
     canonical = "|".join([
         "sim-testnet-v1",
         side,
@@ -430,7 +479,8 @@ def client_order_id(intent) -> str:
         "reduce_only" if intent.reduce_only else "opening",
         "short" if intent.short else "long",
         repr(float(intent.leverage)),
-    ])
+    ] + (["quantity=" + format(quantity.normalize(), "f")]
+         if quantity is not None else []))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return "simtn-" + digest[:24]
 
@@ -497,6 +547,11 @@ def build_unsigned_order_payload(intent, context, endpoint_url) -> dict:
         "newClientOrderId": client_order_id(intent),
         "unsigned": True,
     }
+    if intent.quantity is not None:
+        # Not "quantity" yet: lot filters have not judged it. The
+        # quantity builders floor it to the step and name the dust.
+        payload["requestedQuantity"] = format(
+            _exact_decimal(intent.quantity).normalize(), "f")
     if intent.short:
         payload["leverage"] = 1
     return payload
@@ -614,6 +669,55 @@ def convert_notional_to_quantity(notional_usd, price_usd, step_size,
         )
 
 
+def _size_payload(payload, price_usd, step_size, min_qty, min_notional_usd):
+    """Size a guard-approved payload: notional, or exact quantity.
+
+    A quantity-shaped close is floored to the lot step (never rounded
+    up past the position), the sub-step remainder is named
+    ``dustQuantity`` (a balance can be non-step after base-asset
+    fees; hiding it would rehearse a close the venue never made),
+    and a floored quantity below the filters refuses by name.
+    ``remainderUsd`` is then the dust at the supplied price.
+    """
+    if "requestedQuantity" not in payload:
+        conv = convert_notional_to_quantity(
+            payload["notionalUsd"], price_usd, step_size,
+            min_qty=min_qty, min_notional_usd=min_notional_usd)
+        payload["quantity"] = conv.quantity
+        payload["effectiveNotionalUsd"] = conv.effective_notional_usd
+        payload["remainderUsd"] = conv.remainder_usd
+        return payload
+    requested = _as_decimal("quantity", payload["requestedQuantity"])
+    price = _as_decimal("price_usd", price_usd)
+    step = _as_decimal("step_size", step_size)
+    min_q = _as_decimal("min_qty", min_qty)
+    min_n = _as_decimal("min_notional_usd", min_notional_usd)
+    if price <= 0:
+        raise ValueError("price_usd_invalid: must be positive")
+    if step <= 0:
+        raise ValueError("step_size_invalid: must be positive")
+    steps = int(Fraction(requested) // Fraction(step))
+    with localcontext() as ctx:
+        ctx.prec = 200
+        quantity = Decimal(steps) * step
+        dust = requested - quantity
+        effective = quantity * price
+        if quantity <= 0 or quantity < min_q:
+            raise ValueError(
+                "quantity_below_min_qty: the close floored to the lot "
+                "step is below min_qty (dust the venue will not take; "
+                "refused by name, never rounded up)")
+        if effective < min_n:
+            raise ValueError(
+                "quantity_below_min_notional: the close is worth less "
+                "than min_notional_usd at the supplied price")
+        payload["quantity"] = format(quantity.normalize(), "f")
+        payload["dustQuantity"] = format(dust.normalize(), "f")
+        payload["effectiveNotionalUsd"] = format(effective.normalize(), "f")
+        payload["remainderUsd"] = format((dust * price).normalize(), "f")
+    return payload
+
+
 def build_unsigned_quantity_payload(intent, context, endpoint_url,
                                     price_usd, step_size,
                                     min_qty="0", min_notional_usd="0"):
@@ -635,13 +739,8 @@ def build_unsigned_quantity_payload(intent, context, endpoint_url,
     own exchangeInfo); nothing is fetched or assumed here.
     """
     payload = build_unsigned_order_payload(intent, context, endpoint_url)
-    conv = convert_notional_to_quantity(
-        payload["notionalUsd"], price_usd, step_size,
-        min_qty=min_qty, min_notional_usd=min_notional_usd)
-    payload["quantity"] = conv.quantity
-    payload["effectiveNotionalUsd"] = conv.effective_notional_usd
-    payload["remainderUsd"] = conv.remainder_usd
-    return payload
+    return _size_payload(payload, price_usd, step_size,
+                         min_qty, min_notional_usd)
 
 
 # --- exchangeInfo lot filters (rehearsal only) ---------------------------
@@ -1109,25 +1208,20 @@ def build_unsigned_quantity_payload_from_exchange_info(
     validate_price_against_filter(price_usd,
                                   extract_price_filter(symbol_entry))
     market = extract_market_lot_filters(symbol_entry)
-    conv = convert_notional_to_quantity(
-        payload["notionalUsd"], price_usd, market.step_size,
-        min_qty=market.min_qty,
-        min_notional_usd=filters.min_notional_usd)
+    _size_payload(payload, price_usd, market.step_size,
+                  market.min_qty, filters.min_notional_usd)
     if market.max_qty is not None and \
-            Decimal(conv.quantity) > Decimal(market.max_qty):
+            Decimal(payload["quantity"]) > Decimal(market.max_qty):
         raise ValueError(
             "quantity_above_max_qty: floored quantity exceeds the "
             "entry's MARKET_LOT_SIZE maxQty (refused, never "
             "silently shrunk)")
     if filters.max_notional_usd is not None and \
-            Decimal(conv.effective_notional_usd) > \
+            Decimal(payload["effectiveNotionalUsd"]) > \
             Decimal(filters.max_notional_usd):
         raise ValueError(
             "notional_above_max_notional: effective notional exceeds "
             "the entry's maxNotional (refused, never silently shrunk)")
-    payload["quantity"] = conv.quantity
-    payload["effectiveNotionalUsd"] = conv.effective_notional_usd
-    payload["remainderUsd"] = conv.remainder_usd
     return payload
 
 

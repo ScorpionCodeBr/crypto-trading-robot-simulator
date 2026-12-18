@@ -100,13 +100,16 @@ def ensaiar_plano(plano, manager, *, config: Config,
     for indice, intencao in enumerate(plano.intencoes):
         if antes_de_cada is not None:
             antes_de_cada(indice, intencao)
-        projetada = para_testnet(intencao, agora=plano.agora)
+        projetada = para_testnet(intencao, agora=plano.agora,
+                                 por_quantidade=True)
         pos = plano.posicoes_inicio.get(intencao.moeda)
         contexto = GuardContext(
             cash_usd=max(caixa, 0.0),
             existing_position_usd=(abs(pos["qtd"])
                                    * intencao.preco_referencia
                                    if pos else 0.0),
+            existing_position_quantity=(str(abs(pos["qtd"]))
+                                        if pos else None),
             config=config)
         record = manager.submit(
             projetada, contexto,
@@ -139,6 +142,7 @@ def fechar_executado(ensaio: dict, plano, manager, *, indice: int,
         fechamento,
         GuardContext(cash_usd=max(ensaio["caixa_inicio_usd"], 0.0),
                      existing_position_usd=fechamento.notional_usd,
+                     existing_position_quantity=fechamento.quantity,
                      config=config),
         decision_price_usd=preco, mid_price_usd=preco,
         current_total_exposure_usd=0.0)

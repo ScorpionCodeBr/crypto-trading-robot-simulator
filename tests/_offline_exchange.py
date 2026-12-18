@@ -5,6 +5,8 @@ decision exist ONLY to exercise the mock transport. They are not
 evidence, they do not start P2, and no network transport exists in
 this repository for them to unlock.
 """
+from datetime import date
+
 from simulador.exchange_adapter import (ExpressDecision,
                                         GateAuthorization,
                                         GatedTestnetAdapter)
@@ -68,7 +70,10 @@ class Harness:
         self.adapter = GatedTestnetAdapter(
             SPOT_URL, self.transport, synthetic_authorization(),
             kill_switch=self.kill, clock_ms=lambda: self.now[0],
-            sleeper=self.sleeps.append, **adapter_kw)
+            sleeper=self.sleeps.append,
+            # Injected synthetic "today": the fixture decision is
+            # dated 2027-01-01 and must not depend on the wall clock.
+            today=date(2027, 1, 1), **adapter_kw)
         self.manager = OrderManager(
             self.adapter, LIMITS, max_adverse_slippage_fraction="0.01",
             clock_ms=lambda: self.now[0])
