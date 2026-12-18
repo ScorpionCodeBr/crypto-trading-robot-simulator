@@ -484,6 +484,16 @@ def _ler_manifesto(quente: Path) -> dict | None:
                 f"({str(segmento)[:120]!r}); a manifest names plain "
                 "segment files beside itself, with month, counts, "
                 "range and hash, or nothing is read from it")
+    nomes = [s["arquivo"] for s in manifesto["segmentos"]]
+    meses = [s["mes"] for s in manifesto["segmentos"]]
+    if len(set(nomes)) != len(nomes) or meses != sorted(set(meses)):
+        # 2026-12-18 hunt: a duplicated manifest entry read its
+        # segment twice, doubling a month of the record in silence
+        # (verificar flagged it; the reader never looked).
+        raise RecusaRotacao(
+            f"{caminho}: segment files/months not unique and "
+            f"ascending ({meses}); a duplicated entry would read a "
+            "month twice, so nothing is read from it")
     return manifesto
 
 
@@ -523,9 +533,10 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
                     and primeiro > ate):
             pulados += 1
             continue
-        partes.append(arquivo / segmento["arquivo"])
+        partes.append((arquivo / segmento["arquivo"],
+                       segmento["sha256"]))
     if quente.exists():
-        partes.append(quente)
+        partes.append((quente, None))
     # Set beside the ordered list: membership in the list alone was
     # quadratic in the header (20,001 columns, one row: ~10 s on a
     # loaded VM, hidden clients 2026-12-18); same order, same rows.
@@ -537,11 +548,26 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
                 vistas.add(coluna)
                 uniao.append(coluna)
     linhas, lidos = [], 0
-    for parte in partes:
+    for parte, sha in partes:
         if not parte.exists():
             raise RecusaRotacao(
                 f"{parte}: named by the manifest, missing on disk; "
                 "the record is incomplete and says so")
+        if sha is not None:
+            # 2026-12-18 hunt: the reader trusted the manifest's
+            # ranges but never its hashes, so a tampered immutable
+            # segment (cash 100 -> 999999) read back as the record.
+            # Linear hashing of exactly the segments read; skipped
+            # segments stay unopened, the hot file stays unpinned.
+            digest = hashlib.sha256()
+            with parte.open("rb") as _f:
+                for _bloco in iter(lambda: _f.read(1024 * 1024), b""):
+                    digest.update(_bloco)
+            if digest.hexdigest() != sha:
+                raise RecusaRotacao(
+                    f"{parte}: SHA-256 differs from the manifest -- "
+                    "an immutable segment changed, which is tampering "
+                    "or rot; the reader refuses it, never serves it")
         lidos += 1
         if formato == "csv":
             cabecalho = None

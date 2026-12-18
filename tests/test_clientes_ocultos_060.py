@@ -22,6 +22,7 @@ defect reproduced before the fix, synthetic and labelled.
 Nothing live is touched: both modules are offline/dry-run, shorts
 stay suspended and unwired, the P1 sample and cohort are untouched.
 """
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -203,10 +204,14 @@ def test_inventario_streaming_mesmas_contagens_e_erro_limpo(tmp_path):
 def test_uniao_de_cabecalhos_mesma_ordem(tmp_path):
     # Equivalence for the quadratic fix: first-seen order, blanks.
     fita = _fita(tmp_path, "quando,b,c\n2026-06-01T00:00:00+00:00,2,3\n")
-    _manifesto(fita, [_segmento(cabecalho=["quando", "a", "b"])])
+    conteudo = "quando,a,b\n2026-01-01T00:00:00+00:00,1,9\n"
+    # The reader verifies the pinned hash since 2026-12-18 (17:02
+    # hunt), so the fixture pins the segment it actually writes.
+    _manifesto(fita, [_segmento(
+        cabecalho=["quando", "a", "b"],
+        sha256=hashlib.sha256(conteudo.encode()).hexdigest())])
     arquivo = rr.pasta_arquivo(fita)
-    (arquivo / "2026-01.csv").write_text(
-        "quando,a,b\n2026-01-01T00:00:00+00:00,1,9\n")
+    (arquivo / "2026-01.csv").write_text(conteudo)
     linhas = rr.ler_segmentado(fita)
     assert [list(linha) for linha in linhas] == \
         [["quando", "a", "b", "c"]] * 2

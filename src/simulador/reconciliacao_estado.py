@@ -46,9 +46,11 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from simulador.config import Config
+from simulador.estado_atomico import loads_finito
 from simulador.teses_torneio import TRADE_MINIMO_USD
 
 
@@ -59,16 +61,50 @@ def _ler_csv(caminho: Path) -> list[dict]:
         return [r for r in csv.DictReader(f) if r.get("quando")]
 
 
+def _numero(bruto) -> float | None:
+    """A finite float, or None.  NaN compares False against every
+    tolerance, so float() alone let a nan history row reconcile
+    "ok" with a nan residual (2026-12-18 hunt); a malformed cell
+    raised and killed the whole checker, every other model too."""
+    try:
+        valor = float(bruto or 0.0)
+    except (TypeError, ValueError):
+        return None
+    return valor if math.isfinite(valor) else None
+
+
 def reconciliar_modelo(nome: str, pasta: Path) -> dict:
-    historico = _ler_csv(pasta / "historico.csv")
-    evolucao = _ler_csv(pasta / "evolucao.csv")
+    try:
+        historico = _ler_csv(pasta / "historico.csv")
+        evolucao = _ler_csv(pasta / "evolucao.csv")
+    except (UnicodeDecodeError, csv.Error, OSError) as erro:
+        return {"modelo": nome, "ok": False,
+                "divergencias": [f"tape unreadable ({type(erro).__name__}: "
+                                 f"{erro}); this model only, the rest "
+                                 "of the record still reconciles"]}
     caminho_estado = pasta / "estado.json"
     if not caminho_estado.exists():
         return {"modelo": nome, "ok": False,
                 "divergencias": ["estado.json ausente"]}
     bruto = caminho_estado.read_bytes()
-    estado = json.loads(bruto.decode("utf-8"))
+    try:
+        estado = loads_finito(bruto.decode("utf-8"))
+        if not isinstance(estado, dict):
+            raise ValueError("not a JSON object")
+    except (ValueError, UnicodeDecodeError, RecursionError) as erro:
+        return {"modelo": nome, "ok": False,
+                "divergencias": [f"estado.json unreadable or non-finite "
+                                 f"({erro})"],
+                "sha256_estado": hashlib.sha256(bruto).hexdigest()}
     posicoes = estado.get("posicoes", {})
+    if not isinstance(posicoes, dict) or any(
+            not isinstance(v, dict) or _numero(v.get("qtd")) is None
+            for v in posicoes.values()):
+        return {"modelo": nome, "ok": False,
+                "divergencias": ["posicoes is not a map of finite "
+                                 "quantities; refusing to reconcile "
+                                 "against it"],
+                "sha256_estado": hashlib.sha256(bruto).hexdigest()}
 
     quantidades: dict[str, float] = {}
     ultimos_precos: dict[str, float] = {}
@@ -79,11 +115,21 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
     caixa = Config().capital_inicial
     poeira_destruida = 0.0
     for r in historico:
-        taxas += float(r.get("taxas_usd") or 0.0)
         acao, moeda = r.get("acao"), r.get("moeda")
-        preco = float(r.get("preco") or 0.0)
-        valor = float(r.get("valor_usd") or 0.0)
-        taxa = float(r.get("taxas_usd") or 0.0)
+        preco, valor, taxa = (_numero(r.get("preco")),
+                              _numero(r.get("valor_usd")),
+                              _numero(r.get("taxas_usd")))
+        if preco is None or valor is None or taxa is None:
+            divergencias.append(
+                f"linha de {r.get('quando')} ({acao} {moeda}) tem "
+                "numero ilegivel ou nao finito (preco="
+                f"{r.get('preco')!r}, valor_usd={r.get('valor_usd')!r}, "
+                f"taxas_usd={r.get('taxas_usd')!r}); nao reproduzida, "
+                "nunca aprovada em silencio")
+            irreproduzivel.append(f"linha nao finita/ilegivel em "
+                                  f"{r.get('quando')}")
+            continue
+        taxas += taxa
         if moeda and preco > 0 and acao not in ("funding", "funding_correcao"):
             ultimos_precos[moeda] = preco
         if acao in ("compra", "venda", "short"):
@@ -174,7 +220,11 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
                     f"quantidade diverge em {moeda}: histórico reproduz "
                     f"{reproduzida:.6f}, estado registra {registrada:.6f}")
     shorts_nao = [m for m in shorts if m not in aberturas]
-    caixa_registrada = float(estado.get("caixa_usd") or 0.0)
+    caixa_registrada = _numero(estado.get("caixa_usd"))
+    if caixa_registrada is None:
+        divergencias.append(f"caixa_usd ilegivel ou nao finita: "
+                            f"{estado.get('caixa_usd')!r}")
+        caixa_registrada = 0.0
     residuo = round(caixa_registrada - caixa, 2)
     # Cash is saved rounded to cents each cycle; funding carries 4
     # decimals and some gross values were unrounded, so half a cent
@@ -185,13 +235,17 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
             f"caixa diverge: historico reproduz US$ {caixa:.2f}, "
             f"estado registra US$ {caixa_registrada:.2f} (residuo "
             f"US$ {residuo:+.2f}, tolerancia US$ {tolerancia_caixa:.2f})")
-    if int(estado.get("trades", 0)) != trades:
+    _trades_estado = _numero(estado.get("trades", 0))
+    if _trades_estado is None or int(_trades_estado) != trades:
         divergencias.append(
             f"trades divergem: histórico tem {trades}, estado registra "
             f"{estado.get('trades')}")
     if evolucao:
-        taxas_evolucao = float(evolucao[-1].get("taxas_acumuladas_usd") or 0.0)
-        if abs(round(taxas, 2) - taxas_evolucao) > 0.01:
+        taxas_evolucao = _numero(evolucao[-1].get("taxas_acumuladas_usd"))
+        if taxas_evolucao is None:
+            divergencias.append("taxas_acumuladas_usd da ultima evolucao "
+                                "ilegivel ou nao finita")
+        elif abs(round(taxas, 2) - taxas_evolucao) > 0.01:
             divergencias.append(
                 f"taxas divergem: histórico soma US$ {taxas:.2f}, última "
                 f"evolução registra US$ {taxas_evolucao:.2f}")

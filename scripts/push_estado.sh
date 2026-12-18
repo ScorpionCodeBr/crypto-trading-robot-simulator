@@ -59,6 +59,28 @@ for i in $(seq 1 "$tentativas"); do
     sleep $((espera * i))
     continue
   fi
+  # Both sides touched the SAME state/ file since the base?  Red
+  # BEFORE merging
+  # (2026-12-18 hunt): git only conflicts on the same lines, so an
+  # integrator push changing caixa_usd and a cycle changing ciclos
+  # auto-merged into a Franken-state neither side wrote -- and
+  # pushed it, exit 0, without a word.  The header's promise was
+  # red rather than guessing which state is true; a textual merge
+  # of two states is exactly that guess.  Code-only remote work,
+  # the normal race, merges exactly as before.
+  # Different state files still merge clean (tested policy); the
+  # same file never does, conflict markers or not.
+  base="$(git merge-base HEAD FETCH_HEAD || true)"
+  comuns=""
+  if [ -n "$base" ]; then
+    comuns="$(comm -12 \
+      <(git diff --name-only "$base" HEAD -- state/ | sort) \
+      <(git diff --name-only "$base" FETCH_HEAD -- state/ | sort))"
+  fi
+  if [ -n "$comuns" ]; then
+    echo "push_estado: MERGE CONFLICT with origin/$branch -- both sides changed state/ file(s) since the base ($(echo $comuns)); refusing a textual merge of two states, nothing forced; next cycle starts from the remote state" >&2
+    exit 1
+  fi
   if ! git merge --no-edit FETCH_HEAD; then
     git merge --abort || true
     echo "push_estado: MERGE CONFLICT with origin/$branch -- aborted, nothing forced; next cycle starts from the remote state" >&2

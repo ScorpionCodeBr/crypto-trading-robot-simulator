@@ -4,9 +4,19 @@ on:
   push:
   pull_request:
 
+# Tests and the synthetic demo write nothing back.  Without this
+# block the job inherited the repository default token -- which can
+# be contents: write -- while installing and running the checked-out
+# code, pull requests included (2026-12-18 hunt).
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Minutes of real work; without a bound a hung step burns the
+    # host default of 6 h.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
