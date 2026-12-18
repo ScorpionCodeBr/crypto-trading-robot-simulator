@@ -148,10 +148,14 @@ a swapped tape is unreadable by name), and missed-cycle counting in the
 wallet alert is a bisect (oracle-identical, 41.1 ms to 13.1 us CPU per
 check at 33 x 43,800; the product term is erased).
 
-- The manual `alerta_ciclo` CLI still judges only the control, so a
-  manual OK can hide a dead wallet (the live chain covers wallets);
-  including wallets changes that CLI's exit meaning, so it enters
-  only as its own named, noted slice.
+Built 2026-12-18 (0.7.13, its own named slice): the manual
+`alerta_ciclo` CLI judges the wallets too, reusing the live chain's
+`verificar_carteiras` — exit is the worse of control and wallets,
+problem wallets named with the issue's 100-listing cap and safe names,
+the control's 2.5h/6h bound untouched, `verificar()` still
+control-only for the chain and the rehearsal, no compatibility flag
+(nothing consumes that exit but a person). Live copy diff is exactly
+one new wallet line, exit 0 identical.
 
 Built 2026-12-18 (0.7.12): reconciliation listing capped at 50 entries
 per model per list (divergences, causes, unreproduced shorts) and 500
@@ -166,8 +170,37 @@ byte-identical (the 9 live sleeves share one window, 18 replays to 2,
 71 to 44 ms CPU), synthetic hourly year 9,463 to 3,213 ms CPU, the rest
 being the single tape read that belongs to the rotation slice.
 
-- `fitas_idempotentes` reads the cohort tape's last line without thesis
-  identity (duplicate-guard reference; the cycle refuses a swapped
-  tape by name anyway), and the cohort/tape duplicate messages still
-  say "duplicate" for a future record. Live-path wording and guard
-  slices, each with equivalence proof.
+Built 2026-12-18 (0.7.13): `fitas_idempotentes` asks the cycle's own
+thesis-identity question about the cohort tape's reference line (a
+foreign line is doubt, and doubt records; never a fallback to an older
+own line), and all three 55-minute guards name a future record in
+honest words — including a real find: a future cohort tape used to be
+discarded as "already recorded", invisible until time caught up; now
+it is a named problem. Equivalence over a frozen copy of the real
+state: references, 14 tape loads, cohort report and accepted/refused
+sets byte-identical over 18 offsets; accepted cycles byte-identical
+trees. Hidden clients of 0.7.11/0.7.12 fixed read-only defects:
+reconciliation JSON could carry `Infinity`, a 400-digit integer
+crashed the whole checker, boolean cash reconciled as money, terminal
+escapes in a corrupt record printed raw, a giant `estado.json` was
+read whole, and the tournament cache key missed config class/instance
+overrides.
+
+Still named, no dated decision needed:
+
+- The chain log prints `problema['carteira']` raw and the rehearsal
+  refusal joins raw wallet names without a cap (`alerta_cadeia.py`,
+  `ensaio_alerta.py`); `nome_seguro` already exists there. Small
+  slices, equivalence for normal names.
+- A cohort line valid by `problema_linha_coorte` but missing
+  `taxas_acumuladas_usd`/`trades_total` dies in `KeyError` per thesis
+  (fail-safe, no wrong money); requiring the fields in the line
+  question is a slice with equivalence.
+- The thesis-identity refusal reason is uncapped on the cycle path (a
+  100,000-character thesis makes a 100,036-character reason; the
+  report already cuts at 200), and `.bak1` stats before reading, so a
+  file growing between stat and read is read uncapped. Live-path
+  wording/guard slices with equivalence.
+- `duplicado_ignorado: True` is still returned for a future record in
+  the shadows (the `motivo` is honest); renaming the field is its own
+  slice.
