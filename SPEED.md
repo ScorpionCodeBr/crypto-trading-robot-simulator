@@ -237,6 +237,51 @@ declared sizes, 3 reps unless named.
   answers a 1 MB hostile string in under a millisecond, and a 1 MB
   timestamp refuses in ~3 ms. No ReDoS surface found.
 
+### Re-measured 2026-12-18 evening (0.7.5, cohort live)
+
+Shared VM under heavy parallel load (load average 2.6-16.3 across
+the runs), so wall times are ceilings and CPU time is given where
+the load would otherwise lie. Three reps, median, real state
+(20 models, cohort of 14 wallets x 3 cycles) unless labelled
+synthetic: panel read-only 4,812 ms wall (min 2,988; 1.01 s CPU in
+a later single run), cohort report 177 ms (min 102), financial
+report 321 ms, self-assessment 111 ms, recorded 20-coin x 121-day
+backtest 1,703 ms, three-number comparison 1,744 ms, walk-forward
+1,602 ms, rolling segments 1,076 ms, offline cycle of all
+20 wallets on a state copy with recorded series 2,685 ms (no
+network, funding fetch, shadows or cohort -- the live cycle's
+fetches and rate-limit waits are not in this number). No regression
+is separable from the load; the panel's CPU is ~1 s.
+
+Three entries with no ceiling measured before, synthetic:
+
+- **The cohort tape is linear, unbounded, and the panel inherits
+  it.** Last real line repeated hourly with no events, 14 wallets:
+  90 days (2,163 cycles/wallet, 36.8 MB) 2.53 s CPU, 235 MB RSS;
+  365 days (8,763 cycles, 149.1 MB) 11.37 s CPU, 884 MB RSS --
+  4.5x the CPU for 4.1x the data, no quadratic found. But every
+  panel call re-reads and replays the whole tape, so at one year
+  the panel alone carries ~11 s CPU and most of a gigabyte before
+  the live record is read. No ceiling was set here: refusing the
+  project's own record is worse than reading it slowly, and the
+  tape's validation is a dated queue item (items 9/16) whose slice
+  should carry this number -- rotation, an index or aggregates
+  beside the tape, decided with the record-rotation design, not a
+  cap invented in a speed round.
+- **The funding clock, five hourly years** (43,800 cycles,
+  175,200 observations): 1.27 s CPU, linear, unbounded for the
+  same reason; it is read by every panel call.
+- **200 sleeves** (synthetic copies of a small sleeve beside the
+  real 20): panel median 9,206 ms wall under load (min 5,083),
+  201 models -- linear in wallets, no cross-wallet quadratic
+  found. Sleeves are code-defined, so this is headroom, not a
+  third-party door.
+
+No optimisation landed in this round: the costs above are linear
+record growth, and the only smaller wastes sit inside frozen
+evidence or tape code, where a constant-factor gain is not worth
+touching a running sample's definitions.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |
