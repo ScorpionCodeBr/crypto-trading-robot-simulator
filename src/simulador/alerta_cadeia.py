@@ -445,9 +445,18 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
               f"invented and none was closed as recovered",
               file=sys.stderr)
     problemas = carteiras["problemas"]
+    # Every failing wallet, one bounded line each: the issue body
+    # and update comment list at most PROBLEMAS_LISTADOS and promise
+    # this log names every one, and a log has no host body limit to
+    # fit -- but the name is inert, as there (2026-12-18: raw, it
+    # carried terminal escapes, a newline could forge a healthy
+    # line, and a manifesto name could run to the manifesto's own
+    # cap). The reading beside it is already bounded by
+    # alerta_carteiras (fixed text, counts, nome_seguro).
     for problema in problemas:
         print(f"ALERT [{problema['status']}] "
-              f"{problema['carteira']}: {problema['leitura']}")
+              f"{nome_seguro(problema['carteira'])}: "
+              f"{problema['leitura']}")
     if acao_das_carteiras == "criar":
         criada = cliente.pedir("POST", "/issues", {
             "title": TITULO_ISSUE_CARTEIRAS,
