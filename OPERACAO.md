@@ -3,6 +3,16 @@
 Paper trading only. This file records operational facts verified on
 2026-12-17, so nobody has to rediscover them or guess.
 
+> **Read this first (2026-12-18).** The sections below are a dated
+> record, oldest first, and the opening section's "not live yet /
+> missing token scope" is **no longer true**: the `workflow` scope was
+> granted and both workflows were activated on 2026-12-17 (see the
+> update at the end of this file), and the safe push was
+> adversarially fixed on 2026-12-18 (`SAFE_PUSH.md`). What is still
+> unproven live: a hosted cycle being rejected and retrying, and the
+> alerter cadence (the host drops most scheduled runs; ruler R12 was
+> reopened for exactly that).
+
 ## The cycle push race, and why the fix is not live yet (slice S20)
 
 The hourly workflow (`.github/workflows/agendado.yml`) commits `state/`

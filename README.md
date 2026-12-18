@@ -115,6 +115,33 @@ Run every command from the repository root, with `PYTHONPATH=src`.
 The old mode (`python3 -m simulador.main --demo`) still works.
 Requires Python 3.10+.
 
+### Windows (PowerShell)
+
+The bash block above does not run as written on Windows: there is no
+`source`, `python3` may not exist, and `PYTHONPATH=src command` is not
+PowerShell syntax. The same quickstart, translated (added 2026-12-18
+after a hidden-client review found Windows missing from the manual;
+not yet retested on a real Windows machine -- if a command differs on
+yours, that report is the proof this section still owes):
+
+```powershell
+git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
+cd crypto-trading-robot-simulator
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+$env:PYTHONPATH = "src"
+python -m simulador.main --demo
+python -m simulador.painel
+python -m simulador.reconciliacao_estado
+```
+
+If PowerShell refuses the activation script, either run
+`Set-ExecutionPolicy -Scope Process RemoteSigned` first, or skip
+activation and call `.\.venv\Scripts\python` directly. Everything
+above is read-only or synthetic; nothing trades, and the demo needs
+no internet.
+
 ### Example output
 
 From `examples/demo_output.txt` (demo mode, synthetic data):
