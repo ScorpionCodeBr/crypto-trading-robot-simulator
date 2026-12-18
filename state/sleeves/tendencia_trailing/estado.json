@@ -5,12 +5,12 @@
       "qtd": 14.516598,
       "preco_medio": 41.27,
       "ciclo_entrada": 1,
-      "maior_fechamento": 40.3
+      "maior_fechamento": 41.07
     }
   },
-  "ciclos": 8,
+  "ciclos": 9,
   "trades": 1,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-17T23:32:49.483815+00:00"
+  "atualizado_em": "2026-12-18T00:34:21.675423+00:00"
 }
