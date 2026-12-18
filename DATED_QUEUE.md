@@ -47,3 +47,40 @@ gate. Paper trading only; no model has proven anything.
 10. **5xx backoff-retry.** A transient server error now skips the coin
     for the cycle (before, it killed the cycle). Retrying with backoff
     is a possible slice, not assumed.
+
+## 2026-12-18 — execution, persistence, strategy paths
+
+11. **Absurd arrival price.** The 10% band binds the reference price,
+    not the post-latency arrival (mid 100, arrival 1,000,230 filled).
+    Banding arrival changes valid volatile execution — dated, beside
+    item 6. The cohort models drift rather than measuring it.
+12. **Paper cash floor.** The intent-first paper book accepts a buy far
+    above cash (the cohort is protected by pre-trade limits). Imposing
+    a floor could refuse a live-produced plan and break the equivalence
+    oracle; decide with the next sample. Likewise: a real maker rebate
+    (negative fee) is now refused until registered; a thesis slice
+    above 100% still derives a large cap (envelope and reserve hold);
+    sub-minimum dust after a partial close needs a dust rule; the shadow
+    executor returns its stored mutable object.
+13. **Persistence policy.** A push where the two sides changed
+    *different* files of the same wallet still merges (same-file now
+    fails red by name) — tension with the tested different-files
+    policy. A cycle marker far in the future refuses cycles until time
+    catches up (safe, loud, misleading message). Actions are not
+    SHA-pinned and the write-token workflow installs unpinned dev
+    dependencies — pinning needs verified SHAs, never blind. The
+    checkpoint journal is quadratic over its life (no live caller;
+    2,275 appends ~260 s under load) and hostile same-instant line
+    diffing is quadratic (n=2,000, 1.9 s CPU; live is ~22 lines).
+    Blocking flock without timeout, non-atomic .bak1, cohort manifest
+    names without a `../` check (local read).
+14. **Score design, next sample.** A constant series scores 67.5
+    (maximum volatility/stability plus neutrals; the control is held
+    by its minimum gain), a finite absurd price scores too, and a
+    finite absurd funding rate (500%/8h) is accepted — plausibility
+    ceilings are parameters. Anti-scam unknowns still approve at
+    medium risk (documented, DEX does not feed the live agent);
+    fail-closed there is a dated decision. `config.custo_trade` maps
+    an unknown kind to the cheaper futures fee and a negative value to
+    a negative fee (fixed callers today). Six-decimal long quantities
+    are running-sample accounting.
