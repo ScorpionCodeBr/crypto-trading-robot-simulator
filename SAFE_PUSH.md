@@ -190,3 +190,23 @@ Evidence text if it is not obtained:
 > hosted cycle has yet been rejected, so fetch/merge/retry has no live
 > evidence. The executable live-proof plan and its ~40 s window are in
 > SAFE_PUSH.md.
+
+## Live proof outcome (2026-12-18, integrator)
+
+Executed exactly as planned. Race commit `033042a` (genuine manual/docs
+commit, neither `state/` nor workflows, full suite 616 green before,
+fast-forwardable on `a0794a8`). Run `50331646124` was created
+15:53:37 UTC, checkout succeeded 15:53:51 UTC, the race push landed
+15:53:55 UTC (never force). The cycle's tests (5 s), agent cycle and
+save step (15:54:34-15:54:37 UTC) all succeeded, and remote `main`
+became `e7a5e8a`, a merge with two parents: cycle state commit
+`d55a42e` and race commit `033042a`. The hour's row
+(2026-12-18T15:54:24Z) is in `state/evolucao.csv`, the previous main
+`a0794a8` is an ancestor, and CI on `033042a` was green
+(run 50331711998). That merge commit can only be produced by the
+script's rejected-push retry path, so the hosted fetch/merge/retry
+behaved as read. Two success-criteria observations remain named, not
+claimed, at the time of writing: the run's full log (the host releases
+it only when the run ends, after its 60-minute self-dispatch sleep)
+and the following cycle running green on the merged tree. S20 as a
+whole stays open on its alert half (see R12, reopened).
