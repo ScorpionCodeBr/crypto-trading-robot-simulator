@@ -162,13 +162,31 @@ def _ultimo_carteira_viva(pasta: Path) -> datetime | None:
     return max(conhecidos) if conhecidos else None
 
 
-def _ultimo_tese_coorte(pasta: Path) -> datetime | None:
+def _ultimo_tese_coorte(pasta: Path, tese: str) -> datetime | None:
     """Last complete cycle key on the thesis tape, read-only.
 
     A torn final line (crash mid-append) is not a cycle; the cohort's
     own reader cuts and redoes it when it runs -- this check only
     looks, and never mutates another sample's tape.
+
+    Whose clock it is (named queue 2026-12-18): the reference line --
+    the last one carrying a readable key, exactly the line this
+    reader always took -- is asked the cycle's own identity question
+    (``coorte_livro.problema_identidade_tese``, the one the cohort
+    cycle and its report ask, never a second rule).  A line naming
+    another thesis, no thesis, or a thesis that is not text is doubt,
+    and doubt records the observation, like a wallet behind, missing
+    or unreadable above: the cycle stops that thesis by name, so
+    reading the stranger's clock suppressed a row on the word of a
+    wallet that is not running, and falling through to an earlier
+    own line would pretend the stopped wallet is known and in step.
+    No valid state can move -- a writer's line is its own wallet's,
+    and the only tapes whose reference changes are tapes the cycle
+    already refuses.  Declared limit: only the reference line is
+    judged, this is a bounded tail and not a tape audit; an earlier
+    stranger under an own last line is the cycle's refusal to make.
     """
+    from simulador.coorte_livro import problema_identidade_tese
     for linha in reversed(_cauda(pasta / "ciclos.jsonl",
                                  _CAUDA_LINHA_BYTES)):
         try:
@@ -178,7 +196,8 @@ def _ultimo_tese_coorte(pasta: Path) -> datetime | None:
         if isinstance(dados, dict):
             momento = _momento(dados.get("chave"))
             if momento is not None:
-                return momento
+                return (None if problema_identidade_tese(dados, tese)
+                        else momento)
     return None
 
 
@@ -206,7 +225,7 @@ def _referencias(state_dir: Path) -> list[datetime | None]:
         # queue item 13); it reads as doubt, and doubt records the
         # observation -- the safe direction this module already
         # takes for a wallet behind, missing or unreadable.
-        referencias += [_ultimo_tese_coorte(state_dir / "coorte_robo" / n)
+        referencias += [_ultimo_tese_coorte(state_dir / "coorte_robo" / n, n)
                         if nome_de_pasta_seguro(n) else None
                         for n in nomes]
     return referencias
@@ -236,8 +255,40 @@ def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
             return None
         piso = timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
         if all(atual - r < piso for r in referencias):
+            ultimo = max(referencias)
+            if ultimo > atual:
+                # A future record is not the same cycle twice (named
+                # queue 2026-12-18, the tape half of the cycle's own
+                # honest words). Two instants, because this guard
+                # refuses only while EVERY wallet refuses: the wallet
+                # holding the future record frees 55 minutes after
+                # it, but the tape writes again as soon as the first
+                # wallet stops refusing -- measured, a control ten
+                # minutes old beside a cohort tape ten days ahead
+                # records again 45 minutes later, not in ten days.
+                # Words only: the predicate above is the base's, and
+                # an ordinary duplicate keeps its message below.
+                return (
+                    f"observation suppressed, not simply a duplicate: "
+                    f"every existing wallet would refuse this cycle "
+                    f"{agora}, and the latest recorded cycle "
+                    f"{ultimo.isoformat()} is {ultimo - atual} in the "
+                    "future -- a wrong clock, or a corrupted or "
+                    "edited record (the references are each live "
+                    "wallet's latest witness -- pending journal, "
+                    "state marker, evolution -- and each cohort "
+                    "thesis's last tape line, so check them); a "
+                    "wallet holding that record refuses every cycle "
+                    f"before {(ultimo + piso).isoformat()}, but this "
+                    f"tape records again from "
+                    f"{(min(referencias) + piso).isoformat()} if the "
+                    "records do not change, when the first wallet "
+                    "stops refusing and its legitimate cycle needs "
+                    "the row (an exact instant already on this tape "
+                    "is still recorded only once); nothing was "
+                    "corrected automatically")
             return (f"ciclo recusado pelas carteiras (ultimo "
-                    f"{max(referencias).isoformat()}, este {agora}, "
+                    f"{ultimo.isoformat()}, este {agora}, "
                     f"abaixo do minimo de {INTERVALO_MINIMO_MINUTOS} "
                     "minutos): a fita nao observa o mesmo ciclo duas vezes")
     except Exception:  # noqa: BLE001 -- doubt records, never suppresses
