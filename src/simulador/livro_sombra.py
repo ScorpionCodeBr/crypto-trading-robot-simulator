@@ -73,11 +73,18 @@ _NOTA = ("sombra: livro visto na coleta (sem relogio da bolsa neste "
 
 
 def _numero(bruto) -> float | None:
+    if isinstance(bruto, bool):     # bidPrice=true was a US$ 1 bid
+        return None
     try:
         valor = float(bruto)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return valor if math.isfinite(valor) else None
+
+
+# One request asks for at most the cycle's coins; this bounds the
+# work done on an absurd answer and refuses it whole, by name.
+MAX_LINHAS_LIVRO = 10_000
 
 
 def _buscar(simbolos: list[str], http_get=None) -> tuple[dict, str]:
@@ -91,20 +98,41 @@ def _buscar(simbolos: list[str], http_get=None) -> tuple[dict, str]:
     if http_get is None:
         import requests
         http_get = requests.get
-    resp = http_get(_URL, params={"symbols": json.dumps(simbolos,
-                                                         separators=(",", ":"))},
-                    timeout=_TIMEOUT_S)
-    decisao = _decidir_rede(resp.status_code, resp.headers, 0)
-    if decisao.acao != "seguir":
-        return {}, (f"{decisao.motivo}; sombra nao tenta de novo "
-                    "neste ciclo")
-    resp.raise_for_status()
-    dados = resp.json()
+    try:
+        resp = http_get(_URL, params={"symbols": json.dumps(
+            simbolos, separators=(",", ":"))}, timeout=_TIMEOUT_S)
+        decisao = _decidir_rede(resp.status_code,
+                                getattr(resp, "headers", {}), 0)
+        if decisao.acao != "seguir":
+            return {}, (f"{decisao.motivo}; sombra nao tenta de novo "
+                        "neste ciclo")
+        resp.raise_for_status()
+        dados = resp.json()
+    except Exception as e:  # noqa: BLE001 -- the gap is a row, per above
+        # Measured 2026-12-18: a 500/timeout escaped instead of being
+        # recorded, so the cycle had no book row at all -- an absence
+        # coverage cannot count, exactly what this module forbids.
+        return {}, (f"livro indisponivel ({type(e).__name__}: {e}); "
+                    "lacuna registrada, nada inventado")
     if isinstance(dados, dict):        # single-symbol shape, tolerated
         dados = [dados]
     if not isinstance(dados, list):
         return {}, "resposta do livro nao e uma lista; nada inventado"
-    return {str(d.get("symbol")): d for d in dados if isinstance(d, dict)}, ""
+    if len(dados) > MAX_LINHAS_LIVRO:
+        return {}, (f"livro com {len(dados)} linhas para "
+                    f"{len(simbolos)} simbolos, above the declared "
+                    f"ceiling ({MAX_LINHAS_LIVRO}); recusado inteiro")
+    livro: dict = {}
+    for d in dados:
+        if not isinstance(d, dict):
+            continue
+        simbolo = str(d.get("symbol"))
+        # A duplicated symbol is ambiguous, never "the last row
+        # wins" (measured 2026-12-18: a second BTC row at 10,000
+        # replaced the real book, and the cohort reads ok rows as
+        # its mid). None marks it refused; other coins still answer.
+        livro[simbolo] = None if simbolo in livro else d
+    return livro, ""
 
 
 def registrar_livro_sombra(series, caminho: Path, agora: str,
@@ -138,6 +166,12 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
                     preco_execucao_ciclo=(serie.preco_execucao
                                           if serie.preco_execucao else ""))
         bruto = livro.get(simbolo)
+        if not erro and simbolo in livro and bruto is None:
+            base.update(estado="recusado",
+                        motivo=("simbolo duplicado na resposta do livro; "
+                                "ambiguo, recusado, nunca a ultima linha"))
+            linhas.append(base)
+            continue
         if erro or bruto is None:
             base.update(estado="ausente",
                         motivo=erro or "moeda ausente da resposta do livro")
@@ -148,7 +182,10 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
         ask_qtd = _numero(bruto.get("askQty"))
         if (bid is None or ask is None or bid <= 0 or ask < bid
                 or bid_qtd is None or ask_qtd is None
-                or bid_qtd < 0 or ask_qtd < 0):
+                or bid_qtd <= 0 or ask_qtd <= 0):
+            # Zero quantity at the touch is a phantom book (US$ 0 of
+            # depth pricing a spread), not a market: measured
+            # 2026-12-18 estado=ok, which the cohort then trades at.
             base.update(estado="recusado",
                         motivo=("livro que nao pode ser mercado "
                                 f"(bid={bruto.get('bidPrice')!r}, "
@@ -201,11 +238,22 @@ def resumo_livro(caminho: Path) -> dict:
                 "nota": "nenhum livro coletado ainda"}
     with caminho.open(newline="", encoding="utf-8") as f:
         linhas = [r for r in csv.DictReader(f) if r.get("quando")]
+    # One pass, not one rescan per coin (the tape grows hourly for
+    # years), and a spread that is not a finite non-negative number
+    # is a gap: measured 2026-12-18, "NaN" made the median NaN and
+    # text crashed the summary outright.
+    por_moeda: dict[str, list] = {}
+    for r in linhas:
+        por_moeda.setdefault(r.get("moeda", ""), []).append(r)
     moedas: dict[str, dict] = {}
-    for moeda in sorted({r["moeda"] for r in linhas}):
-        proprias = [r for r in linhas if r["moeda"] == moeda]
-        spreads = [float(r["spread_pct"]) for r in proprias
-                   if r["estado"] == "ok" and r.get("spread_pct")]
+    for moeda in sorted(por_moeda):
+        proprias = por_moeda[moeda]
+        spreads = []
+        for r in proprias:
+            valor = _numero(r.get("spread_pct")) \
+                if r.get("estado") == "ok" else None
+            if valor is not None and valor >= 0:
+                spreads.append(valor)
         moedas[moeda] = {
             "ciclos": len(proprias), "ok": len(spreads),
             "lacunas": len(proprias) - len(spreads),

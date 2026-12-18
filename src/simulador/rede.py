@@ -114,8 +114,12 @@ def decidir(status: int, headers: dict | None = None, tentativa: int = 0,
     if status != 429:
         return DecisaoRede("seguir")
     pedida = ler_retry_after(headers, agora)
-    espera = max(pedida or 0.0,
-                 backoff_s(tentativa, jitter) if pedida is None else 0.0)
+    # Retry-After is a floor, and so is our own backoff: measured
+    # 2026-12-18, a 429 carrying "0", a negative value or a date in
+    # the past waited 0s -- three immediate requests into a per-IP
+    # limit that had just closed. Waiting longer than asked is
+    # always allowed; retrying instantly never is.
+    espera = max(pedida or 0.0, backoff_s(tentativa, jitter))
     if pedida is not None and pedida > orcamento_s:
         return DecisaoRede(
             "parar_fonte",

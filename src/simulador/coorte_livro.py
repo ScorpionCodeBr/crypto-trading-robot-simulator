@@ -85,6 +85,14 @@ class ErroReconciliacao(RuntimeError):
     """A cycle whose fills do not add up to its wallet. Not written."""
 
 
+def _finito(valor) -> bool:
+    try:
+        return not isinstance(valor, bool) \
+            and isinstance(valor, (int, float)) and math.isfinite(valor)
+    except OverflowError:          # a 400-digit JSON integer
+        return False
+
+
 def _centavos(valor: float) -> float:
     return round(float(valor) + 0.0, 2)
 
@@ -282,6 +290,25 @@ def reconciliar_ciclo(*, caixa_antes: float, posicoes_antes: dict,
     for moeda in moedas:
         antes = (posicoes_antes.get(moeda) or {}).get("qtd", 0.0)
         depois = (carteira.posicoes.get(moeda) or {}).get("qtd", 0.0)
+        # Every comparison with NaN is False, so until 2026-12-18 a
+        # NaN quantity (and a NaN preco_medio, which stops read)
+        # PASSED this gate. Valid wallets are untouched: real
+        # quantities and average prices are finite numbers.
+        medio = (carteira.posicoes.get(moeda) or {}).get("preco_medio")
+        for _nome, _valor in (("qtd antes", antes), ("qtd", depois),
+                              ("preco_medio", medio)):
+            if _valor is None and _nome == "preco_medio":
+                continue
+            try:
+                _ok = not isinstance(_valor, bool) \
+                    and isinstance(_valor, (int, float)) \
+                    and math.isfinite(_valor)
+            except OverflowError:
+                _ok = False
+            if not _ok or (_nome == "preco_medio" and _valor <= 0):
+                raise ErroReconciliacao(
+                    f"{moeda}: {_nome} {_valor!r} is not a finite "
+                    "number a wallet can hold")
         if depois < 0 or (moeda in carteira.posicoes and depois <= 0):
             raise ErroReconciliacao(
                 f"{moeda}: position {depois:g} is not a long position")
@@ -434,8 +461,15 @@ def replay(linhas: list, capital_inicial: float) -> dict:
             f"caixa replayada {caixa:.2f} != registrada "
             f"{ultima['caixa_usd']:.2f}")
     for moeda in sorted(set(quantidades) | set(registradas)):
-        if abs(quantidades.get(moeda, 0.0)
-               - registradas.get(moeda, 0.0)) > 1e-6:
+        # abs(NaN) > 1e-6 is False: a NaN wallet replayed ok=True
+        # until 2026-12-18. Non-finite is a divergence by name.
+        if not all(_finito(v) for v in (quantidades.get(moeda, 0.0),
+                                        registradas.get(moeda, 0.0))):
+            divergencias.append(
+                f"{moeda}: quantidade nao finita no replay ou no "
+                "registro; nenhuma carteira e certificada assim")
+        elif abs(quantidades.get(moeda, 0.0)
+                 - registradas.get(moeda, 0.0)) > 1e-6:
             divergencias.append(
                 f"{moeda}: replay {quantidades.get(moeda, 0.0):g} != "
                 f"registrado {registradas.get(moeda, 0.0):g}")
