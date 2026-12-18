@@ -275,9 +275,29 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(
         description="Livro em sombra: spread medido x suposto (so leitura)")
     ap.add_argument("--state", default="state")
+    from simulador import __version__
+    ap.add_argument("--version", action="version",
+                    version=f"crypto-trading-robot-simulator {__version__}")
     args = ap.parse_args(argv)
-    print(json.dumps(resumo_livro(Path(args.state) / "livro_sombra.csv"),
-                     indent=2, ensure_ascii=False))
+    if not Path(args.state).is_dir():
+        # The reader CLI the 0.7.5 wrong-path round missed (hidden
+        # clients of 0.7.7): a mistyped --state read as "nenhum
+        # livro coletado ainda" at exit 0, identical to a real
+        # uncollected book.  An existing empty folder still says so.
+        raise SystemExit(
+            f"Recusado: a pasta de estado {args.state!r} não existe "
+            "ou não é uma pasta (caminho errado, ou rodou fora da "
+            "raiz do repositório?); nenhum número foi inventado.")
+    try:
+        resumo = resumo_livro(Path(args.state) / "livro_sombra.csv")
+    except (ValueError, OSError, csv.Error) as e:
+        # A tape that is not UTF-8 CSV was a raw traceback.
+        raise SystemExit(
+            f"Livro em sombra recusado: a fita em {args.state} não "
+            f"pôde ser lida como CSV UTF-8 ({type(e).__name__}: {e}); "
+            "corrija a evidência, não o resumo.") from None
+    print(json.dumps(resumo, indent=2, ensure_ascii=False,
+                     allow_nan=False))
 
 
 if __name__ == "__main__":

@@ -70,6 +70,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -522,9 +523,34 @@ def main(argv=None) -> None:
             f"Recusado: a pasta de estado {args.state!r} não "
             "existe (caminho errado, ou rodou fora da raiz do "
             "repositório?); nenhum número foi inventado.")
-    resultado = coletar_julgamento(Path(args.state))
-    print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str)
-          if args.json else formatar(resultado))
+    try:
+        resultado = coletar_julgamento(Path(args.state))
+        saida = (json.dumps(resultado, indent=2, ensure_ascii=False,
+                            default=str, allow_nan=False)
+                 if args.json else formatar(resultado))
+    except (ValueError, OSError, csv.Error) as e:
+        # A tape the two rulers disagree about, or a history that is
+        # not UTF-8 CSV, escaped as a raw traceback (hidden clients
+        # of 0.7.7); the panel already refused the same class by
+        # name.  The collector still raises for its library callers.
+        raise SystemExit(f"Julgamento recusado: {e}") from None
+    print(saida)
+    indisponiveis = [t["tese"] for t in resultado["teses"].values()
+                     if t["veredito"] == "indisponivel"]
+    if indisponiveis:
+        # The reconciliation checker's rule (0.7.6), here: a thesis
+        # whose evidence is corrupt or inconsistent was named in the
+        # text and the command still exited 0, so a script -- or a
+        # hurried reader checking only the code -- read a clean
+        # judgement.  Unborn and too-early stay 0: they are the
+        # sample working, not evidence failing.  The full report
+        # above stands either way, and --json stdout stays pure.
+        print(f"⚠️ Julgamento indisponível em "
+              f"{', '.join(indisponiveis)}: exit 1 (evidência "
+              "corrompida ou inconsistente nomeada acima não sai 0; "
+              "nada foi corrigido nem alterado).",
+              file=sys.stderr if args.json else sys.stdout)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
