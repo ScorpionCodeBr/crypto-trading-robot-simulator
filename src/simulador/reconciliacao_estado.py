@@ -49,6 +49,7 @@ import json
 import math
 from pathlib import Path
 
+from simulador import __version__
 from simulador.config import Config
 from simulador.estado_atomico import loads_finito
 from simulador.teses_torneio import TRADE_MINIMO_USD
@@ -286,7 +287,18 @@ def main(argv=None) -> None:
         description="Histórico x estado, divergências nomeadas (só leitura)")
     ap.add_argument("--state", default="state")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--version", action="version",
+                    version=f"crypto-trading-robot-simulator {__version__}")
     args = ap.parse_args(argv)
+    if not Path(args.state).is_dir():
+        # A mistyped path is not an unborn sample: the panel
+        # already refuses it by name, and a calm "still not
+        # born" / empty verdict at exit 0 sent a hidden client
+        # (2026-12-18) looking for a birth that had happened.
+        raise SystemExit(
+            f"Recusado: a pasta de estado {args.state!r} não "
+            "existe (caminho errado, ou rodou fora da raiz do "
+            "repositório?); nenhum número foi inventado.")
     resultado = reconciliar_estado(Path(args.state))
     if args.json:
         print(json.dumps(resultado, indent=2, ensure_ascii=False))

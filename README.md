@@ -141,6 +141,11 @@ With real prices (no key, no login):
 python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
 ```
 
+`--days` counts the daily closes fetched, and the first 31 are the
+scoring warm-up, so `--days 90` runs a 59-day period (the output
+says `period: 59 days`); ask for `--days 121` for 90 days of
+trading, as the recorded snapshot above does.
+
 Run every command from the repository root, because `state/` and
 `results/` are relative to it. No `PYTHONPATH=src` prefix is needed
 after the editable install above -- it puts the package on Python's

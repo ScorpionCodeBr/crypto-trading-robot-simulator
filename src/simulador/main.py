@@ -81,7 +81,11 @@ def _dias_positivos(texto: str) -> int:
     demo backtest did not finish in 60 s; that is the caller's
     declared choice, not a silent truncation). The live cycle's
     own --days is deliberately untouched."""
-    dias = int(texto)
+    try:
+        dias = int(texto)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"must be a whole number of days, got {texto!r}") from None
     if dias < 1:
         raise argparse.ArgumentTypeError(
             f"must be at least 1, got {dias}")
@@ -334,7 +338,10 @@ def _cmd_dex(args) -> None:
         print(f"\n{par.par} — {par.chain} / {par.dex}")
         print(f"  Price: US$ {par.preco_usd} | Liquidity: US$ {par.liquidez_usd:,.0f} "
               f"| 24h volume: US$ {par.volume_24h:,.0f}")
-        print(f"  Market cap: US$ {par.market_cap:,.0f} | Pair age: {par.idade_par_dias} days")
+        idade = ("unknown (the source sent no creation time)"
+                 if par.idade_par_dias is None
+                 else f"{par.idade_par_dias} days")
+        print(f"  Market cap: US$ {par.market_cap:,.0f} | Pair age: {idade}")
         print("  Anti-scam: "
               + ("passed the filter" if risco["aprovado"]
                  else "did NOT pass the filter")
@@ -362,6 +369,11 @@ def _cmd_relatorio_financeiro(args) -> None:
             estado=_ler_estado(evolucao.parent / "estado.json"))
     except ValueError as e:   # named refusal, never a traceback
         raise SystemExit(f"Financial report refused: {e}") from None
+    except OSError as e:      # e.g. --saida pointing at a directory
+        raise SystemExit(
+            f"Financial report refused: could not write {args.saida} "
+            f"({e.strerror or e}); --saida is the HTML file to create, "
+            "not a folder. Nothing was changed.") from None
     print(f"Financial report generated: {caminho}")
     for caminho_csv, rotulo in ((historico, "history"),
                                 (evolucao, "evolution")):
@@ -823,7 +835,26 @@ def _cmd_ciclo(args) -> None:
 
 
 def _cmd_autoavaliacao(args) -> None:
-    caminho = gerar_autoavaliacao(args.historico, args.evolucao, args.saida)
+    # The manual command, unlike the live cycle (which must degrade
+    # to a named problem and never end), refuses a missing input
+    # before writing: a mistyped --historico used to exit 0 in
+    # silence while overwriting state/autoavaliacao.md with an
+    # empty-history assessment (hidden clients, 2026-12-18).
+    for caminho_csv, rotulo in ((args.historico, "history"),
+                                (args.evolucao, "evolution")):
+        if not Path(caminho_csv).exists():
+            raise SystemExit(
+                f"Refused: no {rotulo} file at {caminho_csv} (wrong "
+                "path, or run outside the repository root?); the "
+                f"existing {args.saida} was left untouched.")
+    try:
+        caminho = gerar_autoavaliacao(args.historico, args.evolucao,
+                                      args.saida)
+    except OSError as e:      # e.g. --saida pointing at a directory
+        raise SystemExit(
+            f"Refused: could not write {args.saida} "
+            f"({e.strerror or e}); --saida is the file to create, "
+            "not a folder.") from None
     print(f"Self-assessment generated: {caminho}")
 
 
@@ -832,8 +863,14 @@ def _cmd_relatorio(args) -> None:
     scores = [pontuar(s) for s in series]
     resultado = rodar_backtest(series, Config())
     wf = rodar_walk_forward(series, Config()) if args.walk_forward else None
-    caminho = gerar_relatorio(scores, resultado, wf, caminho=args.saida,
-                              demo=args.demo)
+    try:
+        caminho = gerar_relatorio(scores, resultado, wf,
+                                  caminho=args.saida, demo=args.demo)
+    except OSError as e:      # e.g. --saida pointing at a directory
+        raise SystemExit(
+            f"Report refused: could not write {args.saida} "
+            f"({e.strerror or e}); --saida is the HTML file to create, "
+            "not a folder. Nothing was changed.") from None
     print(f"Report generated: {caminho}")
     _mostrar_backtest(resultado)
 
