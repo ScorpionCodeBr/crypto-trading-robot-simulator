@@ -38,6 +38,14 @@ Honest limits, in the output itself:
 
     PYTHONPATH=src python -m simulador.reconciliacao_estado [--state state]
 
+Exit 0 only when every model reconciles; any named divergence exits
+1 (2026-12-18: it printed DIVERGE and exited 0, so a script saw
+success -- and no workflow, cycle or script in this repository calls
+it, checked before the change).  The live record therefore exits 1
+while its known early unrecorded events stand: a known divergence is
+still a divergence, named above, never auto-fixed.  ``--json`` keeps
+stdout pure JSON and names the exit on stderr.
+
 Paper trading only.
 """
 from __future__ import annotations
@@ -47,6 +55,7 @@ import csv
 import hashlib
 import json
 import math
+import sys
 from pathlib import Path
 
 from simulador import __version__
@@ -300,8 +309,17 @@ def main(argv=None) -> None:
             "existe (caminho errado, ou rodou fora da raiz do "
             "repositório?); nenhum número foi inventado.")
     resultado = reconciliar_estado(Path(args.state))
+    divergentes = [m["modelo"] for m in resultado["modelos"].values()
+                   if not m["ok"]]
+    aviso = (f"⚠️ Reconciliação divergente em "
+             f"{', '.join(divergentes)}: exit 1 (um verificador que "
+             "diverge não sai 0; divergência conhecida continua "
+             "divergência nomeada, nada foi corrigido nem alterado).")
     if args.json:
         print(json.dumps(resultado, indent=2, ensure_ascii=False))
+        if divergentes:
+            print(aviso, file=sys.stderr)
+            raise SystemExit(1)
         return
     for m in resultado["modelos"].values():
         marca = "ok" if m["ok"] else "DIVERGE"
@@ -324,6 +342,9 @@ def main(argv=None) -> None:
             print("    shorts não reproduzidos: "
                   + ", ".join(m["shorts_nao_reproduzidos"]))
     print("Dinheiro fictício apenas; nada foi alterado.")
+    if divergentes:
+        print(aviso)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

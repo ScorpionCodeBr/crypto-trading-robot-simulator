@@ -871,6 +871,35 @@ def _linha_saude(saude: dict) -> str:
             "todas as carteiras no mesmo ciclo e replay conferindo")
 
 
+# The order an order actually walks (coorte_robo, then coorte_livro),
+# so the same tape always reads the same way whatever order the
+# refusals were recorded in.
+_ETAPAS_RECUSA = (("plano", "plano"), ("coorte", "coorte"),
+                  ("projecao", "projeção"),
+                  ("limites", "limites pré-trade"),
+                  ("venue", "local simulado"))
+
+
+def _recusas_por_etapa(por_etapa: dict) -> str:
+    """Refusals by stage in words; empty when there are none.
+
+    The text report used to print the raw Python dict
+    (``{'limites': 2}``) the first time a refusal existed -- latent
+    while the live cohort had zero (2026-12-18).  --json keeps the
+    structured counts unchanged, zero refusals print exactly what
+    they always printed, and a stage this code does not know is
+    named as recorded, never dropped.
+    """
+    if not por_etapa:
+        return ""
+    conhecidas = dict(_ETAPAS_RECUSA)
+    partes = [f"{rotulo} {por_etapa[chave]}"
+              for chave, rotulo in _ETAPAS_RECUSA if chave in por_etapa]
+    partes += [f"{chave} {por_etapa[chave]}"
+               for chave in sorted(por_etapa) if chave not in conhecidas]
+    return "(por etapa: " + ", ".join(partes) + ")"
+
+
 def texto(r: dict) -> str:
     if not r["nascida"]:
         return ("COORTE DO ROBÔ SIMULADO\n"
@@ -929,7 +958,7 @@ def texto(r: dict) -> str:
             + (f" | acerto {t['win_rate_pct']}% dos fechados"
                if t["win_rate_pct"] is not None else "")
             + f" | recusas "
-            f"{t['recusas']} {t['recusas_por_etapa'] or ''}"
+            f"{t['recusas']} {_recusas_por_etapa(t['recusas_por_etapa'])}"
             + (f" (mais comum: {t['recusa_mais_comum']})"
                if t["recusa_mais_comum"] else "")
             + f" | posições abertas {len(t['posicoes_abertas'])}"
