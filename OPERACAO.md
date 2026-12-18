@@ -293,14 +293,15 @@ the committed live record not provably healthy (late, dead, future
 clock, no data, malformed or unreadable -- judged before the API is
 even asked); a real alert issue open (that issue belongs to the
 checker chain and is never touched here); a rehearsal issue already
-open (a failed closure, or the same title opened by someone else --
-a human looks first; a run never closes an issue it did not create);
+open (a failed closure of the bot's own rehearsal -- a human looks
+first; a run never closes an issue it did not create; a same-title
+issue from anyone else is ignored, see the authorship fix below);
 more open issues than the bounded, paginated listing can see
 (unverified refuses, never guesses). The rehearsal title
 (`[REHEARSAL] Dead-man's switch alert rehearsal - not a real
 silence`), its banner-first body and its own marker cannot collide
-with the real dedup, which matches one exact title and reads its own
-severity marker; tests prove both directions against the real
+with the real dedup, which matches one exact title from the
+workflow bot and reads its own severity marker; tests prove both directions against the real
 checker -- an open rehearsal neither mutes a real late/dead silence
 nor is closed or escalated on a healthy check, a real escalation
 touches only the real issue, and the rehearsal never writes to the
@@ -345,4 +346,36 @@ or S20 by itself: the chain's hourly cadence across several
 self-dispatched runs and a schedule collapsing mid-sleep are their
 own live observations, still owed above. Until the owner dispatches
 it, this section is built and tested code, not an observed alert.
+Paper trading only.
+
+**Authorship, mangled answers and pagination (2026-12-18, offline
+adversarial fix; no workflow dispatched, no issue created, no new
+live observation -- R12 and S20 stay open exactly as above).**
+Three proven defects in this chain, each reproduced against fakes
+before the fix. (1) Dedup matched a public title alone, so any
+passer-by could silence the dead-man's switch by opening the exact
+title with the marker, the checker would comment on and close that
+foreign issue on recovery, and a foreign rehearsal title blocked
+the rehearsal forever. Both lookups now require the workflow bot
+(`github-actions[bot]`) as author; a same-title issue from anyone
+else, or with no author the API names, is ignored entirely --
+never dedup, never a blocker, never written to. (2) A non-JSON,
+HTML, truncated (`IncompleteRead`) or non-UTF-8 API answer escaped
+raw past "guard unverified, dispatch anyway", killing the chain
+with no successor; read, decode and parse (and wrong-shape JSON at
+the guard and the listing) are `ErroApi` now, so that path is
+actually reached. (3) The checker read one page of 100 open issues,
+so an alert buried behind 100 newer ones was neither deduped on
+nor closed. One bounded listing is shared with the rehearsal: ten
+pages plus a probe, newest first requested explicitly; a short
+page proves the whole list (exactly 1,000 included, no longer
+misread as "more than 1,000"), and only eleven full pages (at least
+1,100 open) are unverified. There the callers differ on purpose:
+the rehearsal refuses, while the checker -- whose silence is the
+failure -- alerts anyway, naming the unverified dedup in the issue
+itself (a duplicate is noise; the new alert is the newest, so the
+next check dedups on it), and on a healthy check writes nothing
+and warns that re-arming past the bound is unverified. Cadence,
+concurrency groups, titles, markers and the rehearsal's design are
+unchanged; this is code and offline tests, not an observed alert.
 Paper trading only.

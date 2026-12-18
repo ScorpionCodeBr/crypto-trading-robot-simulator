@@ -12,9 +12,12 @@ public, unlabeled false alarm; dispatching a rehearsal into
 contaminate the cadence observation R12 still needs. So the rehearsal
 is its own manual workflow (``.github/workflows/ensaio-alerta.yml``,
 ``workflow_dispatch`` only: no schedule, no self-dispatch, its own
-concurrency group, short timeout) running this module, and the real
-alert code is not edited at all -- its behavior is unchanged by
-construction, and its existing tests are the equivalence proof.
+concurrency group, short timeout) running this module. As built,
+the real alert code was not edited at all; a later adversarial fix
+(2026-12-18) moved the bounded open-issue listing and the
+bot-authorship rule into ``alerta_cadeia`` for both callers to
+share, because title-only dedup let any passer-by silence the real
+switch or block this rehearsal forever -- see guard 1.
 
 The safety design, in order:
 
@@ -26,10 +29,14 @@ The safety design, in order:
    alert issue also refuses: that issue belongs to the checker chain,
    this module never closes, edits or comments on it, and a rehearsal
    beside it could only confuse whoever is reading. An already-open
-   rehearsal issue refuses too (a previous run whose closure failed,
-   or an issue somebody else opened under the same title -- either
-   way a human looks first; this module never closes an issue it did
-   not create in this run).
+   rehearsal issue refuses too (a previous run whose closure
+   failed; a human looks first, and this module never closes an
+   issue it did not create in this run). Both lookups require the
+   workflow bot as author (``alerta_cadeia.issue_do_bot``): a title
+   is public text, so a same-title issue from anyone else neither
+   blocks the rehearsal forever nor is ever commented on or closed
+   by it -- it is ignored, exactly as the checker ignores a forged
+   real alert.
 2. **Synthetic silence, labeled, outside ``state/``.** The stale CSV
    is generated on the runner in a directory the caller must name
    explicitly, refused if it sits inside the live record's directory.
@@ -40,7 +47,8 @@ The safety design, in order:
    instead of posting nonsense.
 3. **An issue that cannot collide with the real alert.** The real
    dedup (``alerta_cadeia.issue_de_alerta``) matches one exact title,
-   open, pull requests ignored, and reads severity from its own
+   open, workflow-bot author, pull requests ignored, and reads
+   severity from its own
    marker. The rehearsal title is different (and starts with
    ``[REHEARSAL]``), the body opens with an explicit rehearsal
    banner, and the marker is its own -- the real marker string never
@@ -93,7 +101,14 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from simulador.alerta_cadeia import ApiHost, ErroApi, issue_de_alerta
+from simulador.alerta_cadeia import (
+    ISSUES_SEM_VERIFICACAO,
+    ApiHost,
+    ErroApi,
+    issue_de_alerta,
+    issue_do_bot,
+    issues_abertas,
+)
 from simulador.alerta_ciclo import verificar
 from simulador.monitoramento import MORTO_HORAS
 
@@ -104,11 +119,10 @@ ROTULO_SINTETICO = "REHEARSAL-SYNTHETIC-NOT-A-REAL-RECORD"
 # "dead" by construction if the threshold is ever retuned.
 IDADE_SINTETICA_HORAS = MORTO_HORAS + 2.0
 _CODIGO_RECUSA = 2
-# Open-issue listing is paginated and bounded: the guards below are
-# only honest if the whole open list was actually seen. Past the
-# bound the rehearsal refuses as unverified instead of guessing.
-_POR_PAGINA = 100
-_MAX_PAGINAS = 10
+# The open-issue listing is alerta_cadeia.issues_abertas, shared
+# with the checker: the guards below are only honest if the whole
+# open list was actually seen, so an incomplete list refuses here
+# (where the checker, whose silence is the failure, alerts anyway).
 _CABECALHO = ("quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,"
               "trades_total,taxas_acumuladas_usd,funding_acumulado_usd,"
               "rotulo_ensaio\n")
@@ -119,20 +133,14 @@ class _Recusa(Exception):
 
 
 def issue_de_ensaio(issues: list[dict]) -> dict | None:
-    """The open rehearsal issue, by exact rehearsal title.
+    """The open rehearsal issue: exact title AND workflow-bot author.
 
-    Same shape as the real dedup (exact title, open, pull requests
-    never count) and a different title, which is the whole
-    non-collision argument: neither lookup can return the other's
-    issue.
+    The real dedup's own lookup with a different title, which is the
+    whole non-collision argument: neither can return the other's
+    issue, and neither returns a same-title issue somebody else
+    opened -- that one blocks nothing and is touched by nothing.
     """
-    for issue in issues:
-        if "pull_request" in issue:
-            continue
-        if issue.get("title") == TITULO_ENSAIO \
-                and issue.get("state", "open") == "open":
-            return issue
-    return None
+    return issue_do_bot(issues, TITULO_ENSAIO)
 
 
 def gerar_csv_sintetico(diretorio: Path, caminho_vivo: Path,
@@ -197,21 +205,6 @@ def corpo_do_ensaio(saude_sintetica: dict, saude_viva: dict,
         f"{saude_sintetica['status']}-sintetico -->\n")
 
 
-def _issues_abertas(cliente) -> list[dict]:
-    abertas: list[dict] = []
-    for pagina in range(1, _MAX_PAGINAS + 1):
-        lote = cliente.pedir(
-            "GET", f"/issues?state=open&per_page={_POR_PAGINA}"
-                   f"&page={pagina}") or []
-        abertas.extend(lote)
-        if len(lote) < _POR_PAGINA:
-            return abertas
-    raise _Recusa(
-        f"more than {_MAX_PAGINAS * _POR_PAGINA} open issues: the "
-        f"guards cannot see the whole list, so the rehearsal refuses "
-        f"as unverified instead of guessing")
-
-
 def _fechar_ensaio(cliente, numero: int, saude_viva: dict) -> None:
     """Comment the result, then close -- closure attempted regardless.
 
@@ -264,7 +257,12 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
                 f"([{saude_viva['status']}] {saude_viva['leitura']}): "
                 f"refusing -- a rehearsal never runs beside a real "
                 f"silence, and no issue was written")
-        abertas = _issues_abertas(cliente)
+        abertas, lista_inteira = issues_abertas(cliente)
+        if not lista_inteira:
+            raise _Recusa(
+                f"at least {ISSUES_SEM_VERIFICACAO} open issues: the "
+                f"guards cannot see the whole list, so the rehearsal "
+                f"refuses as unverified instead of guessing")
         real = issue_de_alerta(abertas)
         if real is not None:
             raise _Recusa(
@@ -276,8 +274,8 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
         if anterior is not None:
             raise _Recusa(
                 f"rehearsal issue #{anterior.get('number')} is already "
-                f"open (a closure that failed, or the same title "
-                f"opened by someone else): refusing -- a human looks "
+                f"open (a closure that failed; only a workflow-bot "
+                f"issue counts here): refusing -- a human looks "
                 f"and closes it first; this run never closes an issue "
                 f"it did not create, and no issue was written")
         sintetico = gerar_csv_sintetico(diretorio_sintetico,
@@ -295,7 +293,7 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
     criada = cliente.pedir("POST", "/issues", {
         "title": TITULO_ENSAIO,
         "body": corpo_do_ensaio(saude_sintetica, saude_viva, dono)})
-    numero = (criada or {}).get("number")
+    numero = criada.get("number") if isinstance(criada, dict) else None
     if not numero:
         raise ErroApi("issue POST answered without a number: a "
                       "rehearsal issue may exist unclosed -- a human "
