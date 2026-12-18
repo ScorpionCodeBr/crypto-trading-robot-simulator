@@ -151,9 +151,20 @@ SIMULADOR_V1 = (
        "live defect fix, at most 1 cent per affected trade: stop and "
        "short-close fees are rounded exactly as recorded (P0.5), "
        "and the governor no longer rounds drawdown before judging "
-       "(NaN pauses). Limits: journal not wired to the cycle; no "
-       "cycle idempotency guard yet and funding still charges a "
-       "fixed hour per cycle -- both named queue items, 2026-12-18"),
+       "(NaN pauses). 2026-12-18: cycle idempotency guard and crash "
+       "journal wired in (ciclo_idempotente.py: a cycle under 55 "
+       "minutes after the same wallet's last recorded cycle is "
+       "refused loudly, touching nothing; each cycle journaled "
+       "atomically before any file is touched, so a crash "
+       "mid-persistence finishes exactly once; normal cycle proven "
+       "equivalent -- two cycles, all 20 wallets, on copies of the "
+       "live state, no file difference beyond the cycle marker and "
+       "timestamp). Limits: funding still charges a fixed hour per "
+       "cycle (real elapsed hours are a next-sample item, never a "
+       "mid-sample change); shadow tapes can still duplicate an "
+       "observation on a retried cycle; the 55-minute floor assumes "
+       "the measured hourly cadence (61.1+ min live) -- a faster "
+       "legitimate cadence would need the floor revisited first"),
     _f("S18", "Risk diagnostics and shadow limits",
        "Correlation/beta/volatility/stress over the snapshots; daily "
        "loss limit and kill switch in shadow (records what it would "
