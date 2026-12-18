@@ -297,7 +297,7 @@ def test_cli_financeiro_terminal_conta_a_mesma_historia(tmp_path):
 def test_cli_erros_de_digitacao_nomeados_sem_traceback(tmp_path):
     for args, trecho in (
             (("backtest", "--ate", "lixo"), "YYYY-MM-DD"),
-            (("backtest", "--demo", "--coins", "bitcoin", "--days", "30",
+            (("backtest", "--demo", "--coins", "bitcoin", "--days", "90",
               "--variante", "naoexiste"), "unknown variant"),
             (("dex",), "--busca")):
         r = _cli(*args, cwd=tmp_path)

@@ -404,9 +404,12 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
         taxas_historico += taxa
     taxas_historico = _finito(taxas_historico,
                               "soma das taxas do histórico", nome)
+    # Optional column: legacy evolution files have no caixa_usd, so
+    # absent/blank means "not recorded", never a refusal or a zero.
     caixa_evolucao = (_finito_csv(ultima.get("caixa_usd"),
                                   "caixa registrada na evolução", nome)
-                      if evolucao else None)
+                      if evolucao and ultima.get("caixa_usd") not in (None, "")
+                      else None)
     lacunas = [(b - a).total_seconds() / 3600
                for a, b in zip(tempos, tempos[1:])]
     avisos = []
