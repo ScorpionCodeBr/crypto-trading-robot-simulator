@@ -29,6 +29,11 @@ concurrency:
 jobs:
   agente:
     runs-on: ubuntu-latest
+    # Normal run measured 2026-12-18: ~62 min (about 1 min of work +
+    # the 60 min self-dispatch sleep). Without a bound a hung step
+    # holds the concurrency group for the host default of 6 h, blocking
+    # even the scheduled backup queued behind it. 120 min is ~2x normal.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +56,16 @@ jobs:
           git config user.name "simulador-agente"
           git config user.email "simulador-agente@users.noreply.github.com"
           bash scripts/push_estado.sh main
+      # A red save step (real state conflict, SAFE_PUSH.md) must not
+      # vaporise the hour: the cycle's state/ stays downloadable from
+      # the run for 30 days. Nothing is auto-applied from it.
+      - name: Keep failed cycle state as artifact
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: estado-ciclo-falho
+          path: state/
+          retention-days: 30
       - name: Save report
         run: PYTHONPATH=src python -m simulador.main relatorio --walk-forward || true
       - name: Financial report from history
