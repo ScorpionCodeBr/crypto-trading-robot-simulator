@@ -140,7 +140,15 @@ class QualidadeCiclo:
 
 
 def _valido(x) -> bool:
-    return isinstance(x, (int, float)) and math.isfinite(x) and x > 0
+    # True was a valid US$ 1.00 close here and a 400-digit integer
+    # crashed math.isfinite (2026-12-18): the breaker itself must
+    # never be the crash, nor wave a boolean through as a market.
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return False
+    try:
+        return math.isfinite(x) and x > 0
+    except OverflowError:
+        return False
 
 
 def avaliar_moeda(serie, limiares: LimiaresQualidade = LimiaresQualidade(),
@@ -261,6 +269,15 @@ def avaliar_ciclo(series, modo: str = "sombra",
     carimbos = timestamps or {}
     por_moeda = {}
     for serie in series:
+        if serie.moeda in por_moeda:
+            # A second series for one coin used to overwrite the
+            # first: corrupt-then-good read as simply good, and the
+            # systemic-failure denominator shrank (2026-12-18).
+            # Ambiguous is refused, whichever copy was healthy.
+            q = por_moeda[serie.moeda]
+            q._piorar(RECUSADA, "serie duplicada da mesma moeda no "
+                                "ciclo: dado ambiguo, recusado")
+            continue
         atual_em, fechamento_em = carimbos.get(serie.moeda, (None, None))
         por_moeda[serie.moeda] = avaliar_moeda(
             serie, limiares, agora=agora,

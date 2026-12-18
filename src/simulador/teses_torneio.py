@@ -60,12 +60,11 @@ measuring them.
 """
 from __future__ import annotations
 
-import math
 import statistics
 
 from .config import Config
 from .data import SeriePrecos
-from .portfolio import Carteira
+from .portfolio import Carteira, numero_finito, preco_valido
 
 # Common frozen guards (all tournament theses).
 QUEDA_INTRADIARIA_MAXIMA_COMPRA = 0.07  # no buy >7% below last close
@@ -219,28 +218,36 @@ SLEEVES_TORNEIO = list(VARIANTES_TORNEIO)
 # --- Pure indicators (closed closes only; unit-tested) ----------------
 
 def media(fechamentos: list[float], dias: int) -> float | None:
-    if len(fechamentos) < dias:
+    if dias <= 0 or len(fechamentos) < dias:
         return None
-    return statistics.mean(fechamentos[-dias:])
+    janela = fechamentos[-dias:]
+    return statistics.mean(janela) if all(map(preco_valido, janela)) else None
 
 
 def retorno(fechamentos: list[float], dias: int) -> float | None:
     """Return over `dias` closed days: last close vs the close `dias`
     days before it. None when the history is too short."""
-    if len(fechamentos) <= dias:
+    if dias <= 0 or len(fechamentos) <= dias:
         return None
     antigo = fechamentos[-dias - 1]
-    return (fechamentos[-1] - antigo) / antigo if antigo else None
+    if not (preco_valido(antigo) and preco_valido(fechamentos[-1])):
+        return None
+    r = (fechamentos[-1] - antigo) / antigo
+    return r if numero_finito(r) else None
 
 
 def volatilidade_diaria(fechamentos: list[float], dias: int) -> float | None:
     """Population stdev of the last `dias` daily returns. None when
     too short or exactly zero (a flat series has no usable vol and
     1/vol would explode — fail closed instead)."""
-    if len(fechamentos) <= dias:
+    if dias <= 0 or len(fechamentos) <= dias:
         return None
+    if not all(map(preco_valido, fechamentos[-dias - 1:])):
+        return None   # a zero close crashed this division
     retornos = [(fechamentos[i] - fechamentos[i - 1]) / fechamentos[i - 1]
                 for i in range(len(fechamentos) - dias, len(fechamentos))]
+    if not all(map(numero_finito, retornos)):
+        return None
     vol = statistics.pstdev(retornos)
     return vol if vol > 0 else None
 
@@ -251,7 +258,9 @@ def rsi(fechamentos: list[float], dias: int = 14) -> float | None:
     Wilder's smoothing needs a long warm-up the 40-close live window
     does not have; the simple average is the honest, reproducible
     version at this window size, and is declared as such."""
-    if len(fechamentos) <= dias:
+    if dias <= 0 or len(fechamentos) <= dias:
+        return None
+    if not all(map(preco_valido, fechamentos[-dias - 1:])):
         return None
     mudancas = [fechamentos[i] - fechamentos[i - 1]
                 for i in range(len(fechamentos) - dias, len(fechamentos))]
@@ -262,9 +271,10 @@ def rsi(fechamentos: list[float], dias: int = 14) -> float | None:
     return 100.0 - 100.0 / (1.0 + ganhos / perdas)
 
 
-def _preco_valido(valor) -> bool:
-    return (isinstance(valor, (int, float)) and math.isfinite(valor)
-            and valor > 0)
+# One validator for every decision path (portfolio.preco_valido):
+# the local copy waved True through as US$ 1.00 and crashed on a
+# 400-digit integer (2026-12-18).
+_preco_valido = preco_valido
 
 
 def _fechamentos_validos(serie: SeriePrecos) -> list[float] | None:
@@ -305,7 +315,16 @@ class _Contexto:
         # moeda -> (closed closes, execution price); invalid coins absent
         self.dados: dict[str, tuple[list[float], float]] = {}
         self.invalidas: list[str] = []
+        _vistas: set[str] = set()
         for serie in series:
+            if serie.moeda in _vistas:
+                # Duplicate = ambiguous (the second copy used to
+                # overwrite the first); the coin rests this cycle.
+                self.dados.pop(serie.moeda, None)
+                if serie.moeda not in self.invalidas:
+                    self.invalidas.append(serie.moeda)
+                continue
+            _vistas.add(serie.moeda)
             fechamentos = _fechamentos_validos(serie)
             preco = serie.preco_execucao
             if fechamentos is None or not _preco_valido(preco):
@@ -355,10 +374,15 @@ class _Contexto:
         valor = min(valor, disponivel, self.carteira.caixa_usd)
         if valor < TRADE_MINIMO_USD:
             return False
+        pos = self.carteira.posicoes.get(moeda)
+        if pos is not None and (not numero_finito(pos.get("qtd"))
+                                or not _preco_valido(pos.get("preco_medio"))):
+            return False   # never overwrite a corrupt position
         custo = self.config.custo_trade(valor)
         qtd_nova = (valor - custo) / preco
+        if round(qtd_nova, 6) <= 0:
+            return False   # never spend cash for 0.0 coins
         self.carteira.caixa_usd -= valor
-        pos = self.carteira.posicoes.get(moeda)
         if pos and pos["qtd"] > 0:
             qtd_total = pos["qtd"] + qtd_nova
             pos["preco_medio"] = round(
@@ -380,7 +404,10 @@ class _Contexto:
         rebalance trim). Fee on the actual amount sold, cash credited
         net — the same accounting as agente.py (gate P0.5)."""
         pos = self.carteira.posicoes.get(moeda)
-        if not pos or pos["qtd"] <= 0 or moeda not in self.dados:
+        if (not pos or not numero_finito(pos.get("qtd"))
+                or pos["qtd"] <= 0 or moeda not in self.dados
+                or (valor_bruto is not None
+                    and not numero_finito(valor_bruto))):
             return False
         preco = self.dados[moeda][1]
         total = pos["qtd"] * preco
@@ -423,8 +450,10 @@ class _Contexto:
         the live price, before any signal. Starts the cooldown."""
         for moeda in list(self.carteira.posicoes):
             pos = self.carteira.posicoes[moeda]
-            if pos["qtd"] <= 0 or moeda not in self.dados:
-                continue
+            if (not numero_finito(pos.get("qtd")) or pos["qtd"] <= 0
+                    or not _preco_valido(pos.get("preco_medio"))
+                    or moeda not in self.dados):
+                continue   # a zero average price crashed this stop
             preco = self.dados[moeda][1]
             variacao = (preco - pos["preco_medio"]) / pos["preco_medio"]
             if variacao <= -stop_pct:
@@ -568,9 +597,15 @@ def _volatilidade_alvo(ctx: _Contexto, p: dict) -> None:
 
 
 def _pesos_com_teto(brutos: dict[str, float], teto: float) -> dict[str, float]:
-    """Normalises weights to sum 1 with no weight above `teto`
-    (water-filling: capped coins keep the cap, the rest re-split)."""
-    pesos, restantes, livre = {}, dict(brutos), 1.0
+    """Normalises weights with no weight above `teto` (water-filling:
+    capped coins keep the cap, the rest re-split). The sum is 1 only
+    when the caps allow it: with fewer coins than 1/teto the sum is
+    deliberately below 1 -- the per-coin cap wins over being fully
+    invested (3 coins at a 13.3% cap invest 40% of the target)."""
+    if not numero_finito(teto) or teto <= 0:
+        return {}
+    pesos, restantes, livre = {}, {m: w for m, w in brutos.items()
+                                    if numero_finito(w) and w > 0}, 1.0
     while restantes:
         soma = sum(restantes.values())
         estouraram = [m for m, w in restantes.items()
@@ -691,8 +726,12 @@ def _dca_queda(ctx: _Contexto, p: dict) -> None:
                                 meta={"tranches": 1,
                                       "preco_ultima_tranche": preco})
         else:
-            feitas = int(pos.get("tranches", 1))
-            ultima = float(pos.get("preco_ultima_tranche", pos["preco_medio"]))
+            _feitas = pos.get("tranches", 1)
+            _ultima = pos.get("preco_ultima_tranche", pos.get("preco_medio"))
+            if (isinstance(_feitas, bool) or not isinstance(_feitas, int)
+                    or _feitas < 0 or not _preco_valido(_ultima)):
+                continue   # corrupt ladder state rests, never guesses
+            feitas, ultima = _feitas, float(_ultima)
             if (feitas < p["tranches_maximas"]
                     and preco <= ultima * (1 - p["degrau_pct"])
                     and ctx.pode_comprar(moeda) is None):
@@ -715,8 +754,15 @@ def _trailing(ctx: _Contexto, p: dict) -> None:
             # Peak of CLOSED closes since entry, persisted inside the
             # position; the live price can trigger the stop but can
             # never raise the peak intra-day.
-            pico = max(float(pos.get("maior_fechamento", pos["preco_medio"])),
-                       f[-1])
+            _pico_bruto = pos.get("maior_fechamento", pos.get("preco_medio"))
+            if not _preco_valido(_pico_bruto):
+                # A NaN peak disabled the trailing stop forever and
+                # an infinite one sold at once (2026-12-18); fall
+                # back to the average entry, or rest the coin.
+                _pico_bruto = pos.get("preco_medio")
+                if not _preco_valido(_pico_bruto):
+                    continue
+            pico = max(float(_pico_bruto), f[-1])
             pos["maior_fechamento"] = pico
             if preco <= pico * (1 - p["trailing_pct"]):
                 if ctx.vender(moeda, f"trailing stop: {p['trailing_pct']:.0%} "

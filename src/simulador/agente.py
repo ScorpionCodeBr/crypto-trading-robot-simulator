@@ -41,7 +41,7 @@ from pathlib import Path
 from .config import DEFAULT_CONFIG, Config
 from .data import SeriePrecos
 from .estado_atomico import carregar_com_recuperacao, escrever_json_atomico
-from .portfolio import Carteira
+from .portfolio import Carteira, numero_finito, preco_valido
 from .portao import shorts_novos_permitidos
 from .scoring import pontuar
 
@@ -271,12 +271,20 @@ def aplicar_funding(carteira: Carteira, precos: dict, rates: dict,
     Returns one decision per short (acao="funding") for the history.
     """
     decisoes: list[dict] = []
+    if not numero_finito(horas) or horas < 0:
+        # Measured 2026-12-18: NaN hours turned the cash NaN and
+        # negative hours ran funding backwards. No clock, no charge.
+        return decisoes
     for moeda, pos in carteira.posicoes.items():
-        if pos.get("qtd", 0) >= 0:
+        if not numero_finito(pos.get("qtd")) or pos["qtd"] >= 0:
             continue
         rate = rates.get(moeda)
         preco = precos.get(moeda)
-        if rate is None or preco is None:
+        if not numero_finito(rate) or not preco_valido(preco):
+            # A NaN/inf/boolean rate (True = 100% per 8h) or a NaN
+            # price wrote NaN/invented money straight into the cash.
+            # An unmeasured rate charges nothing this cycle, exactly
+            # like a missing one -- it never invents a number.
             continue
         valor_posicao = abs(pos["qtd"]) * preco
         funding = round(valor_posicao * rate * (horas / 8.0), 4)
@@ -477,6 +485,17 @@ def _comprar_regua(carteira: Carteira, moeda: str, preco: float,
     existing position (DCA). Same Binance fee model as the theses."""
     custo = custo_total_trade(valor, config=carteira.config)
     qtd_nova = (valor - custo) / preco
+    if round(qtd_nova, 6) <= 0:
+        # US$ 400 of a US$ 1.47bn coin rounded to 0.0 coins and the
+        # cash was gone (2026-12-18). The 6-decimal quantity is the
+        # running sample's accounting and does not change here; a
+        # slice below its precision simply does not trade.
+        return {"quando": agora, "moeda": moeda, "acao": "parado",
+                "preco": preco, "score": 0.0,
+                "motivo": "slice below the 6-decimal quantity "
+                          "precision at this price; no cash spent "
+                          "for 0.0 coins",
+                "taxas_usd": 0.0, "valor_usd": 0.0}
     carteira.caixa_usd -= valor
     pos = carteira.posicoes.get(moeda)
     if pos and pos["qtd"] > 0:
@@ -491,9 +510,38 @@ def _comprar_regua(carteira: Carteira, moeda: str, preco: float,
             "taxas_usd": custo, "valor_usd": round(valor, 2)}
 
 
+def _precos_execucao_validos(series: list[SeriePrecos]) -> dict:
+    """Execution prices that can be a market, coin -> price.
+
+    Measured 2026-12-18: the collectors refuse corrupt prices and
+    the wallet's own methods refuse them, but this module's inline
+    buys/sells and the rulers asked nothing -- a NaN live price
+    bought a NaN position (and sold an open long for NaN, deleting
+    it), a negative price bought a NEGATIVE quantity, a short in
+    everything but name while shorts are suspended, 0.0 sold a
+    position for US$ 0 or crashed the cycle, and infinity bought
+    0.0 coins. A corrupt price is now simply absent: the coin is
+    skipped loudly, any position kept, stops never fire on it.
+    """
+    return {s.moeda: s.preco_execucao for s in series
+            if preco_valido(s.preco_execucao)}
+
+
+def _series_sem_duplicadas(series: list[SeriePrecos]):
+    """(series to trade, duplicated coins). Two series for one coin
+    are ambiguous, not twice the evidence: measured 2026-12-18 the
+    first series' score traded at the SECOND series' price and the
+    coin bought and sold inside one cycle. The coin rests instead."""
+    contagem: dict[str, int] = {}
+    for s in series:
+        contagem[s.moeda] = contagem.get(s.moeda, 0) + 1
+    duplicadas = [m for m, n in contagem.items() if n > 1]
+    return ([s for s in series if contagem[s.moeda] == 1], duplicadas)
+
+
 def _ciclo_regua(series: list[SeriePrecos], carteira: Carteira, config: Config,
                  agora: str, ciclo: int, modo: str) -> list[dict]:
-    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
+    precos = _precos_execucao_validos(series)
     caixa_minimo = config.capital_inicial * config.reserva_minima_stablecoin_pct
     decisoes: list[dict] = []
     # DCA buys on the sleeve's cycles 1, 169, 337... (weekly).
@@ -502,6 +550,14 @@ def _ciclo_regua(series: list[SeriePrecos], carteira: Carteira, config: Config,
         moeda = serie.moeda
         preco = precos.get(moeda)
         if preco is None:
+            if serie.preco_execucao is not None:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": 0.0, "score": 0.0,
+                                 "motivo": "invalid execution price "
+                                           f"({serie.preco_execucao!r:.40}); skipped "
+                                           "this cycle, any position kept "
+                                           "(fail closed)",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
         if modo == "buy_and_hold":
             if moeda in carteira.posicoes:
@@ -569,19 +625,28 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     """
     params = VARIANTES.get(variante, VARIANTES["controle"])
     agora = agora or datetime.now(timezone.utc).isoformat()
+    series, _duplicadas = _series_sem_duplicadas(series)
+    _decisoes_duplicadas = [
+        {"quando": agora, "moeda": m, "acao": "parado", "preco": 0.0,
+         "score": 0.0,
+         "motivo": "duplicate series for this coin in one cycle; "
+                   "ambiguous data rests, any position kept (fail closed)",
+         "taxas_usd": 0.0, "valor_usd": 0.0} for m in _duplicadas]
     # Rulers (buy_and_hold / dca) ignore the score and never sell:
     # they are the benchmarks, not strategies.
     if params.get("modo") in ("buy_and_hold", "dca"):
         return _carimbar_fonte(
-            _ciclo_regua(series, carteira, config, agora, ciclo, params["modo"]),
+            _decisoes_duplicadas + _ciclo_regua(
+                series, carteira, config, agora, ciclo, params["modo"]),
             series)
     # Tournament theses (2026-12-17): same accounting, fees, reserve,
     # governor and closed-candle discipline, different hypothesis.
     if params.get("motor") == "torneio":
         from .teses_torneio import rodar_ciclo_torneio
         return _carimbar_fonte(
-            rodar_ciclo_torneio(series, carteira, config, agora, variante,
-                                ciclo=ciclo, governador=governador),
+            _decisoes_duplicadas + rodar_ciclo_torneio(
+                series, carteira, config, agora, variante,
+                ciclo=ciclo, governador=governador),
             series)
     sc_compra = params["score_compra"]
     sc_venda = params["score_venda"]
@@ -601,16 +666,21 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
     # scores the buy rules use; None when nothing could be scored
     # (the gate then fails closed — no new buys).
     regime_mediano = None
+    _scores_regime: dict[str, dict] = {}
     if regime_min is not None or regime_saida is not None:
+        # Scored once and reused by the decision loop below (the
+        # regime theses used to score every coin twice per cycle;
+        # same function, same series, same numbers).
+        _scores_regime = {s.moeda: pontuar(s) for s in series}
         momentums = sorted(
-            sc["momentum_7d_pct"] for sc in (pontuar(s) for s in series)
+            sc["momentum_7d_pct"] for sc in _scores_regime.values()
             if sc["score"] != 0.0 and "momentum_7d_pct" in sc)
         if momentums:
             meio = len(momentums) // 2
             regime_mediano = (momentums[meio] if len(momentums) % 2
                               else (momentums[meio - 1] + momentums[meio]) / 2)
-    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
-    decisoes: list[dict] = []
+    precos = _precos_execucao_validos(series)
+    decisoes: list[dict] = list(_decisoes_duplicadas)
     # Stops first: a stop close is a real trade — record it in the
     # decisions so historico.csv, the trade count and the accumulated
     # fees all see it (before this fix it only moved the cash).
@@ -627,13 +697,37 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             decisoes.append(_d)
 
     for serie in series:
-        score = pontuar(serie)
+        score = _scores_regime.get(serie.moeda) or pontuar(serie)
         moeda = serie.moeda
         preco = precos.get(moeda)
         if preco is None or score["score"] == 0.0:
+            if preco is None and serie.preco_execucao is not None:
+                motivo_parado = (
+                    "invalid execution price "
+                    f"({serie.preco_execucao!r:.40}); skipped this "
+                    "cycle, any position kept (fail closed)")
+            elif str(score.get("motivo", "")).startswith("corrupt"):
+                motivo_parado = score["motivo"]
+            else:
+                motivo_parado = "too little data to score (<31 days)"
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                              "preco": preco or 0.0, "score": score["score"],
-                             "motivo": "too little data to score (<31 days)",
+                             "motivo": motivo_parado,
+                             "taxas_usd": 0.0, "valor_usd": 0.0})
+            continue
+        _pos_aberta = carteira.posicoes.get(moeda)
+        if _pos_aberta is not None and (
+                not numero_finito(_pos_aberta.get("qtd"))
+                or not preco_valido(_pos_aberta.get("preco_medio"))):
+            # State is read from JSON: a zero average price crashed
+            # the take-profit division and a NaN quantity sold for
+            # NaN (2026-12-18). The position is kept, never traded
+            # or deleted on numbers that cannot be a position.
+            decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                             "preco": preco, "score": score["score"],
+                             "motivo": "corrupt open position in the "
+                                       "state (quantity/average price); "
+                                       "kept, not traded (fail closed)",
                              "taxas_usd": 0.0, "valor_usd": 0.0})
             continue
         valor_trade = config.capital_inicial * max_por_moeda_pct
@@ -827,6 +921,15 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
             if valor <= custo:
                 continue
             qtd = (valor - custo) / preco
+            if round(qtd, 6) <= 0:
+                decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
+                                 "preco": preco, "score": score["score"],
+                                 "motivo": "slice below the 6-decimal "
+                                           "quantity precision at this "
+                                           "price; no cash spent for "
+                                           "0.0 coins",
+                                 "taxas_usd": 0.0, "valor_usd": 0.0})
+                continue
             carteira.caixa_usd -= valor
             carteira.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco}
             motivo_compra = (f"score {score['score']} >= {sc_compra}, expected gain {ganho_esp:.1%} covers fees of US$ {custo}"
