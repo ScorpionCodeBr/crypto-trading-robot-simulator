@@ -532,11 +532,19 @@ def _rsi(ctx: _Contexto, p: dict) -> None:
             continue
         pos = ctx.carteira.posicoes.get(moeda)
         if pos:
-            idade = ctx.ciclo - pos.get("ciclo_entrada", ctx.ciclo)
+            # Corrupt entry meta rests the TIME stop only (2026-12-18
+            # seams, the guard the ladder and trailing already had):
+            # text crashed the cycle, True was cycle 1 and a negative
+            # start sold at once. The price-based RSI exit still runs.
+            _entrada = pos.get("ciclo_entrada", ctx.ciclo)
+            idade = (ctx.ciclo - _entrada
+                     if not isinstance(_entrada, bool)
+                     and isinstance(_entrada, int) and _entrada >= 0
+                     else None)
             if valor_rsi >= p["rsi_venda_minimo"]:
                 ctx.vender(moeda, f"RSI exit: RSI {valor_rsi:.1f} back at/above "
                                   f"{p['rsi_venda_minimo']:.0f}")
-            elif idade >= p["stop_tempo_ciclos"]:
+            elif idade is not None and idade >= p["stop_tempo_ciclos"]:
                 ctx.vender(moeda, f"time stop: {idade} cycles without the "
                                   f"bounce the thesis predicted")
         elif (valor_rsi <= p["rsi_compra_maximo"]

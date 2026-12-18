@@ -14,6 +14,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -568,10 +569,27 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     for _linha in _todas:
         if _linha.get("acao") in ("short", "funding"):
             historico_tem_short = True
+        _bruta = _linha.get("taxas_usd")
+        if _bruta in (None, ""):
+            continue
+        # A corrupt fee refuses this wallet by name, before the
+        # journal (2026-12-18 seams): NaN/infinity crashed the
+        # journal unnamed every cycle, text was silently read as
+        # zero and a negative fee wrote negative accumulated fees
+        # into the evolution the panel then refused. Nothing has
+        # been written yet, so the evidence stands as it was.
         try:
-            taxas_acumuladas += float(_linha.get("taxas_usd") or 0)
-        except ValueError:
-            pass
+            _taxa = float(_bruta) if not isinstance(_bruta, bool) else math.nan
+        except (TypeError, ValueError, OverflowError):
+            _taxa = math.nan
+        if not math.isfinite(_taxa) or _taxa < 0:
+            raise RuntimeError(
+                f"[{variante}] history fee at "
+                f"{_linha.get('quando') or 'a row with no timestamp'} "
+                f"is not a finite, non-negative number ({_bruta!r}); "
+                "refusing this wallet's cycle instead of writing "
+                "invented accumulated fees")
+        taxas_acumuladas += _taxa
     precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     # Journal first, files second, journal deleted last: a crash
     # anywhere in persistence is finished exactly once next cycle,
@@ -700,7 +718,13 @@ def _cmd_ciclo(args) -> None:
                           funding_rates, funding_fontes)
     _ledger = _Path("state/funding_liquidado.csv")
     print(f"Settled funding: {coletar_liquidado(_ledger, datetime.now(_tz.utc))}")
-    funding_liquidado = ler_liquidado(_ledger)
+    try:
+        funding_liquidado = ler_liquidado(_ledger)
+    except Exception as _e:  # noqa: BLE001 -- a torn ledger is not the sample
+        print(f"ALERT: settled-funding ledger unreadable "
+              f"({type(_e).__name__}: {_e}); no correction this cycle, "
+              "every wallet still runs")
+        funding_liquidado = []
     # Shadow breakers (2026-12-17 integration, sombra_ciclo.py): judge
     # the data, record what would have been refused, block NOTHING --
     # activating inside a pre-registered sample is a dated decision.
@@ -724,16 +748,36 @@ def _cmd_ciclo(args) -> None:
     except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample
         print(f"ALERT: shadow book failed ({type(_e).__name__}: {_e}); "
               "cycle continues, nothing was decided from it")
+    # One wallet, not the whole hour (2026-12-18 seams): the cohort
+    # isolates a thesis and every shadow fails open, but a corrupt
+    # live wallet raised straight through here -- every later sleeve,
+    # the cohort and the self-assessment lost the cycle, and the
+    # workflow's save step then skipped the hour whole, every hour
+    # until a human fixed one file. Each wallet now loses only
+    # itself, loudly; the failures are re-raised at the end, after
+    # everything else persisted, so the run stays red and nothing is
+    # hidden (the save step commits the valid wallets of a red cycle).
+    _falhas: list[str] = []
+
+    def _uma_carteira(nome, estado, historico, evolucao):
+        try:
+            _rodar_uma_tese(series, config, estado, historico, evolucao,
+                            nome, funding_rates, agora, funding_fontes,
+                            funding_liquidado)
+        except Exception as _e:  # noqa: BLE001 -- named below, re-raised
+            _falhas.append(f"{nome} ({type(_e).__name__}: {_e})")
+            print(f"ALERT: [{nome}] wallet failed this cycle "
+                  f"({type(_e).__name__}: {_e}); only this wallet loses "
+                  "the cycle, every other wallet still runs")
+
     # Controle thesis: the usual files (state/estado.json etc.).
-    _rodar_uma_tese(series, config, _Path(args.estado), _Path(args.historico),
-                    _Path("state/evolucao.csv"), "controle", funding_rates, agora,
-                    funding_fontes, funding_liquidado)
+    _uma_carteira("controle", _Path(args.estado), _Path(args.historico),
+                  _Path("state/evolucao.csv"))
     # Sleeves: parallel theses, each in its own files.
     for nome in SLEEVES:
         base = _Path("state/sleeves") / nome
-        _rodar_uma_tese(series, config, base / "estado.json", base / "historico.csv",
-                        base / "evolucao.csv", nome, funding_rates, agora,
-                        funding_fontes, funding_liquidado)
+        _uma_carteira(nome, base / "estado.json", base / "historico.csv",
+                      base / "evolucao.csv")
     # Self-assessment: the agent writes a report to itself,
     # with the thesis's wins and mistakes so far. It goes to state/, which the
     # workflow commits back to the repository.
@@ -768,6 +812,14 @@ def _cmd_ciclo(args) -> None:
               f"{_e}); live cycle already persisted, nothing was touched")
     auto = gerar_autoavaliacao(_Path(args.historico), _Path("state/evolucao.csv"))
     print(f"Self-assessment updated: {auto}")
+    if _falhas:
+        raise SystemExit(
+            f"ALERT: {len(_falhas)} wallet(s) failed this cycle: "
+            + "; ".join(_falhas)
+            + ". Every other wallet, the shadow tapes, the cohort and "
+              "the self-assessment persisted; this run stays red until "
+              "the named wallet is fixed, and no state was invented "
+              "for it.")
 
 
 def _cmd_autoavaliacao(args) -> None:

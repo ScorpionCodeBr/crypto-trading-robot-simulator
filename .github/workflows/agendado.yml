@@ -50,8 +50,16 @@ jobs:
       - name: Tests
         run: PYTHONPATH=src python -m pytest tests/ -q
       - name: Agent cycle (real prices, paper trading)
+        id: ciclo
         run: PYTHONPATH=src python -m simulador.main ciclo
+      # A red cycle still saves its valid wallets (2026-12-18 seams):
+      # one corrupt wallet now loses only itself and re-raises at the
+      # end, but with no condition here the save skipped the whole
+      # hour anyway -- every hour, until a human fixed one file. A
+      # skipped cycle (red tests above) saves nothing, and a cancelled
+      # run never commits a half-observed hour.
       - name: Save state and history to the repository
+        if: ${{ !cancelled() && steps.ciclo.outcome != 'skipped' }}
         run: |
           git config user.name "simulador-agente"
           git config user.email "simulador-agente@users.noreply.github.com"
