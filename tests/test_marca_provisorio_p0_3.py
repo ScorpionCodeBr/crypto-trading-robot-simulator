@@ -86,7 +86,7 @@ def test_autoavaliacao_sem_short_nao_marca(tmp_path):
 def test_resumo_financeiro_com_short_tem_flag_e_marca():
     historico = [{"acao": "short", "taxas_usd": "0.8"},
                  {"acao": "compra", "taxas_usd": "0.6"}]
-    evolucao = [{"quando": "t1", "valor_total_usd": "9999.2",
+    evolucao = [{"quando": "2026-12-06T00:00:00+00:00", "valor_total_usd": "9999.2",
                  "retorno_pct": "-0.01"}]
     r = resumir_financeiro(historico, evolucao)
     assert r["shorts"] == 1

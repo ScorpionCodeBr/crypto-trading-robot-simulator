@@ -47,8 +47,8 @@ from collections import Counter
 from pathlib import Path
 
 from .autoavaliacao import (
-    ACOES_DECISAO, _ler_estado, _linha_ciclos, _resumo_caixa,
-    _shorts_abertos)
+    ACOES_DECISAO, _ler_estado, _linha_ciclos, _problema_ultima_linha,
+    _resumo_caixa, _shorts_abertos)
 from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 
@@ -159,6 +159,17 @@ def resumir_financeiro(historico: list[dict], evolucao: list[dict],
                 "the financial report refuses the evolution: negative "
                 f"accumulated fees at {linha['quando'] or 'a row with no timestamp'}")
         linhas.append(linha)
+    # The last row is the final state only while the file increases
+    # to a unique, readable final instant: out of order, this report
+    # printed an older US$ 12,000 (+20%) over a newer US$ 8,000.
+    # Manual command, so corrupt order is refused by name like
+    # corrupt money (the self-assessment, inside the live cycle,
+    # degrades the same check to "not verified").
+    problema_ordem = _problema_ultima_linha(evolucao) if evolucao else ""
+    if problema_ordem:
+        raise ValueError(
+            f"the financial report refuses the evolution: "
+            f"{problema_ordem}; correct the record, not the report")
     ultima = linhas[-1] if linhas else None
     if ultima is not None and ultima["valor_total_usd"] is None:
         raise ValueError(
@@ -205,6 +216,28 @@ def resumir_financeiro(historico: list[dict], evolucao: list[dict],
         return ((valor - capital_inicial) / capital_inicial * 100
                 if valor is not None else -math.inf)
 
+    # The table prints the recorded return, the summary computes it
+    # from the value: if the record's own percentage disagrees with
+    # its own money (beyond 2-decimal rounding; the live record sits
+    # within 0.005 pp), both sides are named, neither adjusted.
+    divergentes = [
+        linha for linha in linhas
+        if linha["retorno_pct"] is not None
+        and linha["valor_total_usd"] is not None
+        and abs(linha["retorno_pct"]
+                - (linha["valor_total_usd"] - capital_inicial)
+                / capital_inicial * 100) > 0.02]
+    linha_retorno_registrado = ""
+    if divergentes:
+        d = divergentes[0]
+        linha_retorno_registrado = (
+            f"Recorded return does not reconcile: {len(divergentes)} "
+            f"evolution row(s) carry a percentage their own total "
+            f"value does not produce (first at {d['quando']}: recorded "
+            f"{d['retorno_pct']:.2f}% over US$ "
+            f"{d['valor_total_usd']:,.2f}); the summary above is "
+            "computed from the money, the table shows the record as "
+            "written, and neither was adjusted.")
     com_valor = [linha for linha in linhas
                  if linha["retorno_pct"] is not None
                  or linha["valor_total_usd"] is not None]
@@ -228,6 +261,7 @@ def resumir_financeiro(historico: list[dict], evolucao: list[dict],
         "parado": contagem.get("parado", 0),
         "taxas_totais_usd": _redondo(taxas),
         "linha_taxas": linha_taxas,
+        "linha_retorno_registrado": linha_retorno_registrado,
         "capital_inicial": capital_inicial,
         "valor_final_usd": valor_final,
         "ganho_perda_usd": _redondo(valor_final - capital_inicial),
@@ -287,6 +321,8 @@ def gerar_relatorio_financeiro(
                   if r["pnl_short_provisorio"] else "")
     notas_html = "".join(f'<div class="aviso">{esc(n)}</div>' for n in notas)
     livro_html = f"<p>{esc(r['linha_livro'])}</p>" if r["linha_livro"] else ""
+    retorno_html = (f'<div class="aviso">{esc(r["linha_retorno_registrado"])}</div>'
+                    if r["linha_retorno_registrado"] else "")
     linhas = "".join(
         f"<tr><td>{esc(e['quando'])}</td><td>{dinheiro(e['caixa_usd'])}</td>"
         f"<td>{dinheiro(e['valor_total_usd'])}</td>"
@@ -318,6 +354,7 @@ Gain/loss: US$ {r['ganho_perda_usd']:,.2f} ({r['retorno_pct']:.2f}%)</p>
 <p>Total fees paid (fictitious): US$ {r['taxas_totais_usd']:,.2f}.
 {esc(r['linha_taxas'])}</p>
 <p>{esc(r['linha_caixa'])}</p>
+{retorno_html}
 <h2>Evolution by cycle</h2>
 <p>Cash in this table is gross cash as recorded each cycle; while a
 short is open it includes sale proceeds owed back (see the cash line

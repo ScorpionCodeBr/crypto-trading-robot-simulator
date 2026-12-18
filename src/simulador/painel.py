@@ -91,18 +91,49 @@ from simulador.portao import MARCA_PNL_SHORT_PROVISORIO
 _ACOES_SEM_PRECO_ATUAL = ("funding", "funding_correcao")
 
 
-def _ler_csv(caminho: Path) -> list[dict]:
+def _ler_csv(caminho: Path, modelo: str, rotulo: str) -> list[dict]:
+    """Rows of one record file, or a refusal naming model and file.
+
+    An unreadable file used to escape as a raw UnicodeDecodeError or
+    csv.Error traceback, and a data row with no timestamp was dropped
+    in silence -- a cycle vanishing from the panel with no word."""
     if not caminho.exists():
         return []
-    with caminho.open(newline="", encoding="utf-8") as f:
-        return [r for r in csv.DictReader(f) if r.get("quando")]
+    try:
+        with caminho.open(newline="", encoding="utf-8") as f:
+            linhas = list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        raise ValueError(
+            f"evidência ilegível em {modelo}: {rotulo} ({caminho}) não "
+            f"pôde ser lido como CSV UTF-8 ({type(e).__name__}); o "
+            "painel recusa inventar números a partir dele") from None
+    sem_instante = [r for r in linhas if not r.get("quando")
+                    and any(str(v).strip() for v in r.values() if v)]
+    if sem_instante:
+        raise ValueError(
+            f"evidência absurda/divergente em {modelo}: {rotulo} tem "
+            f"{len(sem_instante)} linha(s) com dados e sem instante; "
+            "descartá-las em silêncio apagaria ciclos do painel")
+    return [r for r in linhas if r.get("quando")]
 
 
 def _quando(texto: str) -> datetime:
-    quando = datetime.fromisoformat(texto)
+    texto = texto.strip()
+    quando = datetime.fromisoformat(
+        texto[:-1] + "+00:00" if texto.endswith("Z") else texto)
     # The committed record is UTC; a naive stamp is read as UTC so
     # price instants can always be compared with cycle instants.
     return quando if quando.tzinfo else quando.replace(tzinfo=timezone.utc)
+
+
+def _quando_nomeado(texto, modelo: str, onde: str) -> datetime:
+    try:
+        return _quando(texto)
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError(
+            f"evidência absurda/divergente em {modelo}: instante "
+            f"ilegível em {onde} ({texto!r}); sem instante legível não "
+            "há ordem, idade nem último ciclo verificáveis") from None
 
 
 def _finito(valor, campo: str, modelo: str) -> float:
@@ -148,21 +179,30 @@ def _redondo(valor: float, casas: int = 2) -> float:
 def _ultimos_precos(historico: list[dict]) -> dict:
     """{coin: (price, recorded instant text)} from one history.
 
-    Zero/negative rows are the tournament's empty "parado" shape and
-    carry no price. A non-finite price IS kept, so validation can
-    refuse it by name when a position would use it, instead of
-    silently falling back to an older price.
+    A blank/zero price is the tournament's empty "parado" shape and
+    carries no price. Anything else IS kept -- text, negative,
+    non-finite -- so validation can refuse it by name when a position
+    would use it: a text price in the newest row used to be skipped
+    in silence, and the closing fee quietly aged back to the entry
+    price. The newest INSTANT wins, not the last row in the file, so
+    an out-of-order history cannot rewind the price either.
     """
     precos = {}
     for r in historico:
         if r.get("acao") in _ACOES_SEM_PRECO_ATUAL or not r.get("moeda"):
             continue
-        try:
-            preco = float(r.get("preco") or 0)
-        except ValueError:
+        bruto = r.get("preco")
+        if bruto is None or (isinstance(bruto, str) and not bruto.strip()):
             continue
-        if preco > 0 or not math.isfinite(preco):
-            precos[r["moeda"]] = (preco, r["quando"])
+        try:
+            preco = float(bruto)
+        except (TypeError, ValueError):
+            preco = math.nan      # kept, refused by name if used
+        if preco == 0:
+            continue
+        instante = r["_instante"]
+        if r["moeda"] not in precos or instante >= precos[r["moeda"]][2]:
+            precos[r["moeda"]] = (preco, r["quando"], instante)
     return precos
 
 
@@ -198,26 +238,70 @@ def _instante_humano(quando) -> str:
     return instante.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
 
 
-def _drawdown_max_pct(valores: list[float]) -> float:
+def _drawdown_max_pct(valores: list[float]) -> float | None:
+    """None when the value never stood above zero: a percentage
+    fall from a negative peak is not a number, and 0.0% over a
+    wallet that fell from -100 to -200 was a quiet lie."""
     pico, pior = None, 0.0
     for v in valores:
         pico = v if pico is None else max(pico, v)
-        if pico:
+        if pico > 0:
             pior = max(pior, 100.0 * (pico - v) / pico)
-    return round(pior, 2)
+    return round(pior, 2) if pico is not None and pico > 0 else None
 
 
 def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
                    fita=None) -> dict:
-    estado = json.loads((pasta / "estado.json").read_text(encoding="utf-8"))
-    evolucao = _ler_csv(pasta / "evolucao.csv")
-    historico = _ler_csv(pasta / "historico.csv")
+    caminho_estado = pasta / "estado.json"
+    try:
+        estado = json.loads(caminho_estado.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError(
+            f"sem evidência em {nome}: {caminho_estado} não existe "
+            "(pasta de estado errada?); nenhum número é inventado "
+            "para um modelo sem carteira") from None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ValueError(
+            f"evidência ilegível em {nome}: {caminho_estado} não pôde "
+            f"ser lido como JSON ({type(e).__name__}: {e}); corrija a "
+            "evidência, não o painel") from None
+    if not isinstance(estado, dict):
+        raise ValueError(f"estado absurdo/divergente em {nome}: "
+                         "estado.json não é um registro de carteira")
+    evolucao = _ler_csv(pasta / "evolucao.csv", nome, "a evolução")
+    historico = _ler_csv(pasta / "historico.csv", nome, "o histórico")
+    # One parse per distinct instant: a cycle writes one row per
+    # coin under the same stamp, so validating every row costs the
+    # cycles, not the rows (measured on a synthetic 5-year hourly
+    # model, 876k history rows, in the round that wrote this).
+    _instantes: dict = {}
+
+    def _instante(texto, onde):
+        if texto not in _instantes:
+            _instantes[texto] = _quando_nomeado(texto, nome, onde)
+        return _instantes[texto]
+
+    for r in historico:
+        r["_instante"] = _instante(r["quando"], "o histórico")
+    tempos = [_instante(r["quando"], "a evolução") for r in evolucao]
+    if any(b <= a for a, b in zip(tempos, tempos[1:])):
+        # Appended per cycle, the evolution only means "last row =
+        # final state" while it strictly increases. Out of order, the
+        # panel printed an older US$ 12,000 over a newer US$ 8,000,
+        # a -1.0h "largest gap" and a drawdown of a reordered past;
+        # duplicated, two final states at one instant. Corrupt
+        # evidence fails loudly, like every absurd number here.
+        raise ValueError(
+            f"evidência absurda/divergente em {nome}: a evolução não "
+            "cresce estritamente no tempo (ciclo fora de ordem ou "
+            "instante duplicado); valor final, drawdown e lacuna "
+            "seriam lidos de um passado reordenado")
     posicoes = estado.get("posicoes", {})
     if not isinstance(posicoes, dict):
         raise ValueError(f"estado absurdo/divergente em {nome}: "
                          "posições não são um mapa de moedas")
     ultima = evolucao[-1] if evolucao else {}
-    fim = _quando(ultima["quando"]) if ultima else None
+    fim = tempos[-1] if tempos else None
     proprios = _ultimos_precos(historico)
     da_fita = _precos_da_fita(fita, fim, posicoes)
     caixa = _finito(estado.get("caixa_usd"), "caixa", nome)
@@ -233,9 +317,15 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
         return ("short" if posicoes[moeda].get("tipo") == "short"
                 or quantidades[moeda] < 0 else "long")
 
+    # A zero-quantity entry is not a position: it used to count as
+    # one (a "short", if so labelled), demand a closing price and
+    # turn the whole panel's closing fee into "n/d". Named below,
+    # excluded from every count and fee.
+    fantasmas = sorted(m for m, q in quantidades.items() if q == 0)
+    abertas = [m for m in posicoes if quantidades[m] != 0]
     taxa_fechamento, sem_preco = 0.0, []
     precos_usados, velhos, posteriores, divergencias = {}, [], [], []
-    for moeda in posicoes:
+    for moeda in abertas:
         # Newest recorded price wins; on a tie the common tape wins
         # (one price for every model at that cycle) and a same-instant
         # disagreement with the model's own row is named, not hidden.
@@ -244,8 +334,8 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
             preco, instante = da_fita[moeda]
             candidatos.append((instante, 1, preco, "fita_comum"))
         if moeda in proprios:
-            preco, texto = proprios[moeda]
-            candidatos.append((_quando(texto), 0, preco,
+            preco, _texto, instante_proprio = proprios[moeda]
+            candidatos.append((instante_proprio, 0, preco,
                                "historico_do_modelo"))
         if not candidatos:
             sem_preco.append(moeda)
@@ -288,13 +378,39 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
                            "valor total registrado na evolução", nome)
                for r in evolucao]
     valor = valores[-1] if valores else caixa
-    taxas_pagas = _finito_csv(ultima.get("taxas_acumuladas_usd") or 0.0,
-                              "taxas acumuladas registradas", nome)
-    tempos = [_quando(r["quando"]) for r in evolucao]
+    # A blank accumulated-fees cell is not zero fees, and a negative
+    # total is not a fee this simulator can pay (both printed as
+    # money before); only a model with no evolution row at all has
+    # no recorded figure, and the history check below still applies.
+    taxas_pagas = (_finito_csv(ultima.get("taxas_acumuladas_usd"),
+                               "taxas acumuladas registradas", nome)
+                   if evolucao else 0.0)
+    if taxas_pagas < 0:
+        raise ValueError(
+            f"estado absurdo/divergente em {nome}: taxas acumuladas "
+            "negativas na evolução; corrija a evidência, não o painel")
+    taxas_historico = 0.0
+    for r in historico:
+        bruto = r.get("taxas_usd")
+        if bruto in (None, "", "0", "0.0"):   # most rows pay no fee
+            continue
+        if isinstance(bruto, str) and not bruto.strip():
+            continue
+        taxa = _finito_csv(bruto, "taxa de uma linha do histórico", nome)
+        if taxa < 0:
+            raise ValueError(
+                f"estado absurdo/divergente em {nome}: taxa negativa "
+                f"no histórico em {r['quando']}")
+        taxas_historico += taxa
+    taxas_historico = _finito(taxas_historico,
+                              "soma das taxas do histórico", nome)
+    caixa_evolucao = (_finito_csv(ultima.get("caixa_usd"),
+                                  "caixa registrada na evolução", nome)
+                      if evolucao else None)
     lacunas = [(b - a).total_seconds() / 3600
                for a, b in zip(tempos, tempos[1:])]
     avisos = []
-    if posicoes and not estado.get("trades") and not taxas_pagas:
+    if abertas and not estado.get("trades") and not taxas_pagas:
         avisos.append(
             "resíduo contábil pré-P0.5 rotulado: posições abertas sem "
             "trade/taxa registrados (a taxa foi descontada da "
@@ -307,7 +423,7 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
     # ("compra" long, "short" short) is named, never rewritten.
     aberturas = {(r.get("moeda"), r.get("acao")) for r in historico}
     sem_abertura = sorted(
-        moeda for moeda in posicoes
+        moeda for moeda in abertas
         if (moeda, "short" if _tipo(moeda) == "short"
             else "compra") not in aberturas)
     if sem_abertura and not avisos:
@@ -330,6 +446,29 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
     if divergencias:
         avisos.append("divergência de preço nomeada: "
                       + "; ".join(divergencias))
+    if fantasmas:
+        avisos.append("posição de quantidade zero registrada ("
+                      + ", ".join(fantasmas)
+                      + "): não conta como posição nem exige preço de "
+                      "fechamento; a carteira deveria tê-la removido")
+    # Value and fees come from the evolution, cash and positions from
+    # the wallet: if the two cash figures disagree the files are not
+    # from the same moment (a panel run mid-persistence, or a torn
+    # record), and the row mixes two moments. Named, never adjusted
+    # -- the self-assessment already refuses to mix them silently.
+    if caixa_evolucao is not None and abs(caixa_evolucao - caixa) > 0.01:
+        avisos.append(
+            f"caixa da carteira (US$ {caixa:,.2f}) difere da caixa do "
+            f"último ciclo da evolução (US$ {caixa_evolucao:,.2f}): os "
+            "arquivos não são do mesmo instante (ciclo gravando agora "
+            "ou registro rasgado), então valor e caixa desta linha "
+            "misturam dois momentos")
+    if abs(taxas_historico - taxas_pagas) > 0.01:
+        avisos.append(
+            f"taxas não reconciliam: as linhas do histórico somam "
+            f"US$ {taxas_historico:,.2f} e a evolução registra "
+            f"US$ {taxas_pagas:,.2f} acumuladas; os dois números são "
+            "mostrados, nenhum foi ajustado para casar com o outro")
     retorno = _finito(100.0 * (valor / config.capital_inicial - 1),
                       "retorno derivado do valor registrado", nome)
     return {
@@ -337,8 +476,8 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
         "valor_total_usd": _redondo(valor),
         "retorno_pct": _redondo(retorno),
         "caixa_usd": _redondo(caixa),
-        "posicoes": len(posicoes),
-        "shorts_abertos": sum(1 for moeda in posicoes
+        "posicoes": len(abertas),
+        "shorts_abertos": sum(1 for moeda in abertas
                               if _tipo(moeda) == "short"),
         "trades": _inteiro(estado.get("trades", 0), "trades", nome),
         "ciclos": _inteiro(estado.get("ciclos", 0), "ciclos", nome),
@@ -473,6 +612,7 @@ def _coletar_coorte(state_dir: Path, agora) -> dict:
             "ultimo_ciclo": ultimo,
             "idade_ultimo_ciclo_horas": idade_h,
             "ciclo_atrasado": bool(idade_h is not None and idade_h > 2.5),
+            "ciclo_no_futuro": bool(idade_h is not None and idade_h < 0),
             "carteiras": r["carteiras"], "com_ciclos": r["com_ciclos"],
             "capital_total_usd": _finito(r["capital_total_usd"],
                                          "capital total", "coorte"),
@@ -530,7 +670,11 @@ def coletar_painel(state_dir: Path = Path("state"), agora=None) -> dict:
                             lambda: coletar_evidencia_funding(state_dir)),
     }
     ultimos = [m["ultimo_ciclo"] for m in modelos if m["ultimo_ciclo"]]
-    ultimo = max(ultimos) if ultimos else None
+    # By instant, not by text: "15:00+03:00" sorts after "13:00+00:00"
+    # as a string and is an hour earlier in fact.
+    ultimo = max(ultimos, key=_quando) if ultimos else None
+    lacunas = [m["maior_lacuna_horas"] for m in modelos
+               if m["maior_lacuna_horas"] is not None]
     idade_h = (round((agora - _quando(ultimo)).total_seconds() / 3600, 2)
                if ultimo else None)
     fechamento = [m["taxa_fechamento_usd"] for m in modelos]
@@ -560,8 +704,11 @@ def coletar_painel(state_dir: Path = Path("state"), agora=None) -> dict:
             "ultimo_ciclo": ultimo,
             "idade_ultimo_ciclo_horas": idade_h,
             "ciclo_atrasado": bool(idade_h is not None and idade_h > 2.5),
-            "maior_lacuna_horas": max(
-                (m["maior_lacuna_horas"] or 0 for m in modelos), default=None),
+            # A future last cycle is a broken clock or record, not a
+            # fresh one: it used to read "há -26640.0h" and healthy.
+            "ciclo_no_futuro": bool(idade_h is not None and idade_h < 0),
+            # No model with two cycles = no gap measured, never "0h".
+            "maior_lacuna_horas": max(lacunas) if lacunas else None,
         },
         "marca_pnl_short": (MARCA_PNL_SHORT_PROVISORIO if any(
             m["shorts_abertos"] or m["funding_acumulado_usd"]
@@ -656,6 +803,8 @@ def _linhas_coorte(p: dict) -> list:
         f"{_instante_humano(c['ultimo_ciclo'])}"
         + ("  ⚠️ CICLO DA COORTE ATRASADO (>2,5h)"
            if c["ciclo_atrasado"] else "")
+        + ("  ⚠️ CICLO DA COORTE NO FUTURO (relógio ou registro quebrado)"
+           if c.get("ciclo_no_futuro") else "")
         + f" | recusas registradas {c['recusas_total']}")
     l.append("Todas juntas, na ordem do pré-registro (não é ranking, "
              "não sugere promoção). " + c["conta_comparacao_multipla"])
@@ -719,7 +868,7 @@ def formatar(p: dict) -> str:
                  f"{m['retorno_pct']:>8.2f}{m['caixa_usd']:>11,.2f}"
                  f"{m['posicoes']:>5}{m['trades']:>7}"
                  f"{m['taxas_pagas_usd']:>9.2f}{fechar:>9}"
-                 f"{m['drawdown_max_pct']:>7.2f}"
+                 f"{('n/d' if m['drawdown_max_pct'] is None else format(m['drawdown_max_pct'], '.2f')):>7}"
                  f"{m['funding_acumulado_usd']:>10.4f}"
                  + (f"  ({m['shorts_abertos']} short)"
                     if m["shorts_abertos"] else ""))
@@ -782,7 +931,10 @@ def formatar(p: dict) -> str:
               else f"maior lacuna histórica {s['maior_lacuna_horas']}h")
     l += ["", f"Saúde: último ciclo {_instante_humano(s['ultimo_ciclo'])} "
               f"({idade}), {lacuna}"
-              + ("  ⚠️ CICLO ATRASADO (>2,5h)" if s["ciclo_atrasado"] else "")]
+              + ("  ⚠️ CICLO ATRASADO (>2,5h)" if s["ciclo_atrasado"] else "")
+              + ("  ⚠️ ÚLTIMO CICLO NO FUTURO (relógio ou registro "
+                 "quebrado; não é ciclo fresco)"
+                 if s.get("ciclo_no_futuro") else "")]
     if p["marca_pnl_short"]:
         l.append(f"⚠️ P&L de short parcialmente medido: "
                  f"{p['marca_pnl_short']}")

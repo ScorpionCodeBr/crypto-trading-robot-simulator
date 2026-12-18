@@ -25,7 +25,13 @@ def test_sem_historico_nao_quebra(tmp_path: Path):
     saida = gerar_autoavaliacao(tmp_path / "nao_existe.csv", tmp_path / "nao_existe2.csv",
                                 tmp_path / "autoavaliacao.md")
     assert saida.exists()
-    assert "stayed idle" in saida.read_text(encoding="utf-8").lower()
+    texto = saida.read_text(encoding="utf-8")
+    # 2026-12-18: missing files used to read as a quiet wallet
+    # ("stayed idle, return 0.0%, reserve preserved"). They are a
+    # named evidence problem now; no number is invented.
+    assert "no history file was found" in texto
+    assert "stayed idle with no strong signal" not in texto
+    assert "Return NOT verified" in texto
 
 
 def test_retorno_negativo_vira_erro_registrado(tmp_path: Path):
