@@ -4507,3 +4507,27 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-18T08:45:14.342923+00:00,stellar,parado,0.1168,53.3,no strong signal to trade,0.0,0.0,binance
 2026-12-18T08:45:14.342923+00:00,hedera-hashgraph,parado,0.0466,48.1,no strong signal to trade,0.0,0.0,binance
 2026-12-18T08:45:14.342923+00:00,cosmos,parado,0.93,40.2,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,ethereum,funding,1430.55,0.0,"short funding paid: rate -0.0045% per 8h, US$ -0.0045 over 1.0h; source: okx (proxy for the Binance rate, gate P0.3 measurement; new shorts still suspended)",0.0,-0.0045,binance
+2026-12-18T09:46:32.541924+00:00,solana,funding,55.24,0.0,"short funding received: rate 0.0084% per 8h, US$ +0.0076 over 1.0h; source: okx (proxy for the Binance rate, gate P0.3 measurement; new shorts still suspended)",0.0,0.0076,binance
+2026-12-18T09:46:32.541924+00:00,binancecoin,funding,432.9,0.0,"short funding received: rate 0.0100% per 8h, US$ +0.0095 over 1.0h; source: okx (proxy for the Binance rate, gate P0.3 measurement; new shorts still suspended)",0.0,0.0095,binance
+2026-12-18T09:46:32.541924+00:00,bitcoin,funding,44556.37,0.0,"short funding received: rate 0.0020% per 8h, US$ +0.0018 over 1.0h; source: okx (proxy for the Binance rate, gate P0.3 measurement; new shorts still suspended)",0.0,0.0018,binance
+2026-12-18T09:46:32.541924+00:00,bitcoin,parado,44556.37,38.5,"short open, waiting for a drop",0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,ethereum,parado,1430.55,46.5,"short open, waiting for a drop",0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,solana,parado,55.24,41.8,"short open, waiting for a drop",0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,cardano,parado,0.1262,50.1,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,chainlink,parado,7.526,48.8,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,binancecoin,parado,432.9,43.7,"short open, waiting for a drop",0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,ripple,parado,0.7567,40.1,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,dogecoin,parado,0.0459,41.9,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,avalanche-2,parado,5.87,55.3,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,polkadot,parado,0.568,52.7,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,tron,parado,0.2808,63.1,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,litecoin,parado,40.47,68.4,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,near,parado,2.248,26.6,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,sui,parado,0.5599,39.7,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,uniswap,parado,3.987,45.5,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,aptos,parado,0.3401,44.5,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,arbitrum,parado,0.104,55.4,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,stellar,parado,0.1163,53.3,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,hedera-hashgraph,parado,0.0464,48.1,no strong signal to trade,0.0,0.0,binance
+2026-12-18T09:46:32.541924+00:00,cosmos,parado,0.92,40.2,no strong signal to trade,0.0,0.0,binance
