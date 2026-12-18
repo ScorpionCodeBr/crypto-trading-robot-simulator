@@ -54,6 +54,27 @@ Honesty rules, all test-checked:
   short is open or funding was recorded.
 - A collector that cannot read its inputs reports "indisponível" with
   the reason instead of inventing a clock.
+- The simulated robot cohort (ROBOT_COHORT.md) gets its own read-only
+  section, computed by ``relatorio_coorte.relatorio`` itself -- the
+  panel never keeps a second money calculation that could drift from
+  the full report. Before the cohort is born the section says so and
+  invents no number. After birth: cohort total first, every wallet
+  together in pre-registration order (never sorted by return, so the
+  section cannot read as a ranking or a promotion), each verdict in
+  the report's own words ("cedo demais" below the pre-registered
+  floors, never "proved"), the 46% multiple-comparison account, and
+  health (wallets without cycles, lagging wallets, divergent replay,
+  late cycle, refusals). The warned non-counterfactual comparison
+  with the live wallets stays in the full report only -- compacting
+  it here would drop the warning that makes it honest. A corrupt or
+  partial cohort never takes the live panel down: the section names
+  the problem (model and field when the evidence allows, inf/nan
+  refused by name like every other panel number) and the live sample
+  prints whole. Speed, honestly: a verdict and a replay need each
+  wallet's whole hourly tape, so this on-demand section reads those
+  tapes through the report (the cycle itself still reads bounded
+  tails only); measured times are recorded in the goal progress, and
+  a tape is one small line per wallet per hour.
 
 Paper trading only. Nothing here is a forecast or a promise of profit.
 """
@@ -399,6 +420,83 @@ def _mesma_janela(p1: dict):
                 "nascimento de cada uma")}
 
 
+
+def _coletar_coorte(state_dir: Path, agora) -> dict:
+    """The cohort section, fail-safe: never a crash, never a guess.
+
+    Money, verdicts and health come from ``relatorio_coorte.relatorio``
+    unchanged; this layer only compacts, refuses non-finite numbers by
+    model and field (a tape holding ``Infinity`` must not print as
+    money, and ``--json`` with ``allow_nan=False`` must not explode),
+    and turns any corruption into a named section problem while the
+    live panel stays whole.
+    """
+    try:
+        from simulador.relatorio_coorte import relatorio
+        r = relatorio(state_dir)
+        if not r["nascida"]:
+            return {"nascida": False, "nota": r["nota"]}
+        teses = []
+        for nome, t in r["teses"].items():   # pre-registration order
+            linha = {
+                "tese": nome,
+                "regua": t["veredito"].startswith("régua"),
+                "valor_liquido_usd": _finito(
+                    t["valor_liquido_usd"], "valor líquido", nome),
+                "retorno_liquido_pct": _finito(
+                    t["retorno_liquido_pct"], "retorno líquido", nome),
+                "taxas_pagas_usd": _finito(
+                    t["taxas_pagas_usd"], "taxas pagas", nome),
+                "taxa_fechamento_usd": _finito(
+                    t["taxa_fechamento_usd"], "taxa de fechamento", nome),
+                "trades": _inteiro(t["trades"], "trades", nome),
+                "fechados": _inteiro(t["fechados"], "fechados", nome),
+                "recusas": _inteiro(t["recusas"], "recusas", nome),
+                "veredito": str(t["veredito"]),
+            }
+            for regua in ("buy_and_hold", "dca"):
+                valor = t.get(f"vs_{regua}_pp")
+                linha[f"vs_{regua}_pp"] = (None if valor is None else
+                                           _finito(valor, f"vs {regua}",
+                                                   nome))
+            teses.append(linha)
+        ultimo = r["ultimo_ciclo"]
+        idade_h = (round((agora - _quando(ultimo)).total_seconds() / 3600, 2)
+                   if ultimo else None)
+        return {
+            "nascida": True,
+            "nascimento": r["nascimento"],
+            "idade_dias": _finito(r["idade_dias"], "idade da coorte",
+                                  "coorte"),
+            "ultimo_ciclo": ultimo,
+            "idade_ultimo_ciclo_horas": idade_h,
+            "ciclo_atrasado": bool(idade_h is not None and idade_h > 2.5),
+            "carteiras": r["carteiras"], "com_ciclos": r["com_ciclos"],
+            "capital_total_usd": _finito(r["capital_total_usd"],
+                                         "capital total", "coorte"),
+            "valor_total_usd": _finito(r["valor_total_usd"],
+                                       "valor total", "coorte"),
+            "valor_total_liquido_usd": _finito(
+                r["valor_total_liquido_usd"], "valor total líquido",
+                "coorte"),
+            "taxas_pagas_usd": _finito(r["taxas_pagas_usd"],
+                                       "taxas pagas", "coorte"),
+            "taxa_fechamento_usd": _finito(r["taxa_fechamento_usd"],
+                                           "taxa de fechamento", "coorte"),
+            "recusas_total": sum(t["recusas"] for t in teses),
+            "conta_comparacao_multipla":
+                r["comparacao_multipla"]["conta"],
+            "saude": {k: list(v) for k, v in r["saude"].items()},
+            "teses": teses,
+        }
+    except Exception as e:  # corrupt cohort: named, live panel intact
+        return {"nascida": None,
+                "problema": (f"a evidência da coorte não pôde ser lida "
+                             f"com segurança ({type(e).__name__}: {e}); "
+                             "nenhum número da coorte é mostrado até a "
+                             "evidência ser corrigida — o painel do vivo "
+                             "acima não depende dela")}
+
 def coletar_painel(state_dir: Path = Path("state"), agora=None) -> dict:
     agora = agora or datetime.now(timezone.utc)
     pastas = [("controle", state_dir)]
@@ -454,6 +552,7 @@ def coletar_painel(state_dir: Path = Path("state"), agora=None) -> dict:
             "ultimo": fita[-1][0].isoformat() if fita else None,
             "erro": fita_erro},
         "mesma_janela": _mesma_janela(p1),
+        "coorte_robo": _coletar_coorte(state_dir, agora),
         "relogios": relogios,
         "saude": {
             "ultimo_ciclo": ultimo,
@@ -526,6 +625,67 @@ def _linhas_mesma_janela(p: dict) -> list:
     linhas.append(f"- {janela['sem_ranking_geral']}.")
     return linhas
 
+
+
+def _linhas_coorte(p: dict) -> list:
+    c = p.get("coorte_robo")
+    if c is None:            # a panel dict built before this section
+        return []
+    ponteiro = ("Relatório completo da coorte (fidelidade da execução, "
+                "drawdown, recusas por etapa e a comparação com a viva "
+                "com o aviso de que ela não é contrafactual limpo): "
+                "PYTHONPATH=src python -m simulador.relatorio_coorte")
+    l = ["", "Coorte do robô simulado (amostra nova e separada ao lado "
+             "da P1 — não é P1 nem P2, só leitura):"]
+    if c["nascida"] is None:
+        return l + [f"⚠️ {c['problema']}.", ponteiro]
+    if not c["nascida"]:
+        return l + [f"Ainda não nasceu: {c['nota']}", ponteiro]
+    l.append(
+        f"VALOR TOTAL DA COORTE (fictício): {_usd(c['valor_total_usd'])} "
+        f"de {_usd(c['capital_total_usd'])} em {c['carteiras']} carteiras "
+        f"({c['com_ciclos']} com ciclos) | líquido se fechasse tudo "
+        f"agora {_usd(c['valor_total_liquido_usd'])} | taxas pagas "
+        f"{_usd(c['taxas_pagas_usd'])} + fechamento estimado "
+        f"{_usd(c['taxa_fechamento_usd'])}")
+    l.append(
+        f"Nascimento {_instante_humano(c['nascimento'])} | idade "
+        f"{c['idade_dias']} dias | último ciclo "
+        f"{_instante_humano(c['ultimo_ciclo'])}"
+        + ("  ⚠️ CICLO DA COORTE ATRASADO (>2,5h)"
+           if c["ciclo_atrasado"] else "")
+        + f" | recusas registradas {c['recusas_total']}")
+    l.append("Todas juntas, na ordem do pré-registro (não é ranking, "
+             "não sugere promoção). " + c["conta_comparacao_multipla"])
+    for t in c["teses"]:
+        vs = ""
+        if not t["regua"] and t["vs_buy_and_hold_pp"] is not None:
+            vs = f" | vs buy-and-hold {t['vs_buy_and_hold_pp']:+.2f} pp"
+            if t["vs_dca_pp"] is not None:
+                vs += f" | vs DCA {t['vs_dca_pp']:+.2f} pp"
+        l.append(
+            f"- {t['tese']}{' (régua)' if t['regua'] else ''}: líquido "
+            f"{_usd(t['valor_liquido_usd'])} "
+            f"({_pct(t['retorno_liquido_pct'])}){vs} | taxas "
+            f"{_usd(t['taxas_pagas_usd'])} + fechar "
+            f"{_usd(t['taxa_fechamento_usd'])} | trades {t['trades']}, "
+            f"fechados {t['fechados']}, recusas {t['recusas']} — "
+            f"{t['veredito']}")
+    saude = c["saude"]
+    problemas = []
+    if saude.get("sem_ciclos"):
+        problemas.append("sem nenhum ciclo: "
+                         + ", ".join(saude["sem_ciclos"]))
+    if saude.get("atrasadas"):
+        problemas.append("atrás do último ciclo: "
+                         + ", ".join(saude["atrasadas"]))
+    if saude.get("replay_divergente"):
+        problemas.append("⚠️ replay divergente do registro: "
+                         + ", ".join(saude["replay_divergente"]))
+    l.append("Saúde da coorte: " + ("; ".join(problemas) if problemas else
+             "todas as carteiras no mesmo ciclo e replay conferindo") + ".")
+    l.append(ponteiro)
+    return l
 
 def formatar(p: dict) -> str:
     l = [f"VALOR TOTAL (fictício): {_usd(p['valor_total_usd'])} "
@@ -605,6 +765,8 @@ def formatar(p: dict) -> str:
              if "indisponivel" in p2 else
              f"- P2 testnet: {p2['evidencias']['dias_testnet']}/14 dias; "
              f"{p2.get('nota', '')}; {_aprovado(p2['avaliacao']['aprovado'])}")
+
+    l += _linhas_coorte(p)
 
     s = p["saude"]
     idade = ("idade desconhecida" if s["idade_ultimo_ciclo_horas"] is None
