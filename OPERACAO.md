@@ -460,3 +460,13 @@ what the control-only checker did, pinned by test on a copy of the
 live tree. Code and offline tests only: no workflow was dispatched,
 no issue created, and S20/R12 still wait on the same human-delivery
 observation as above. Paper trading only.
+
+## Rehearsal dispatched 2026-12-18 (owner decision, healthy window)
+
+Provably healthy first: the 22:04Z cycle committed (state
+733bcb3), CI green, no open issue, checker chain alive. Run
+50398823181 succeeded: rehearsal issue #1 opened 22:09:52Z and
+closed 22:09:53Z in the same run, bannered as not a real silence.
+That proves POST plus closure with the workflow's own token.
+Whether the mention notification reached a human is still
+unobserved: R12/S20 stay open until the owner confirms receipt.

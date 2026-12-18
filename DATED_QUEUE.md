@@ -16,15 +16,13 @@ gate. Paper trading only; no model has proven anything.
 3. **P1 closed trades are sell rows** (frozen definition). Quantity
    reconstruction, as the tournament judge now does, would change the
    registered definition mid-sample.
-4. **P2 evidence scoping — cheap to decide now, expensive later.**
-   Executions, kill-switch rows and daily losses from before a >48h
-   gap still count toward the restarted 14-day run, and one daily-loss
-   row can cover 14 days. Testnet has not started; scoping and coverage
-   should be registered before it ever runs. The same registration
-   should fix the Retry-After bound (a legitimate wait beyond the
-   default now stops and alerts instead of sleeping), the unknown
-   permission-field list, an injected "today" for dated decisions, and
-   quantity-shaped reduce-only closes (notional sizing can leave dust).
+4. ~~P2 evidence scoping~~ **Registered 2026-12-18 (PORTAO.md):**
+   evidence counts only inside the latest unbroken run, daily-loss
+   coverage is per 24h period, the Retry-After bound is 300 s,
+   permission fields are three disjoint lists, "today" is injected,
+   and reduce-only closes are quantity-shaped with named dust.
+   Offline only; P2 has not started.
+
 5. **Stale feed priced as current.** A last candle months old is still
    the current price (a halted-coin precedent lives in the code);
    refusing it changes the running sample if a coin halts. Next
@@ -40,10 +38,9 @@ gate. Paper trading only; no model has proven anything.
    fallback never sends future points, so fixing it is valid-input
    safe, but two pinned fixtures expect the old reading and must be
    corrected in the same dated change.
-9. **Cohort tape validation by name at load** (a corrupt wallet is
-   caught downstream by reconciliation today; a truncated final line
-   crashes the report path unnamed) — a tape-validation slice that
-   must prove the live load identical before it lands.
+9. ~~Cohort tape validation by name at load~~ **Built 2026-12-18**
+   with item 16 (see there); live load proven identical first.
+
 10. **5xx backoff-retry.** A transient server error now skips the coin
     for the cycle (before, it killed the cycle). Retrying with backoff
     is a possible slice, not assumed.
@@ -93,23 +90,32 @@ gate. Paper trading only; no model has proven anything.
     the `ok` observations still count the cycle as covered in the
     funding clock. Proven in a fixture. Adding the row changes the
     running P1 sequence — a dated decision, not a repair.
-16. **Item 9 is stronger than written.** Its premise that a corrupt
-    cohort wallet is caught downstream by reconciliation is false for
-    types: boolean cash on the cohort tape becomes 1.0 and reconciles
-    clean, and the tape tail reader parses NaN. The cohort was not
-    touched mid-sample; the dated tape validation should reuse the
-    single wallet question (`problema_carteira`) and the finite JSON
-    loader, proving the live load identical first.
-17. **The dead-man's switch only watches the control wallet.** With
-    per-wallet isolation a corrupt sleeve keeps the run red every
-    hour, but a red self-dispatched run notifies nobody and the
-    checker sees a fresh control — sleeve or cohort silence still has
-    no human alert. Its own slice (per-wallet checking, or an issue on
-    the named failure), never a silent change to the alert bound.
+16. ~~Item 9 is stronger than written~~ **Built 2026-12-18:** the
+   single wallet question (`problema_carteira`) plus the cycle
+   line's own fields and finite JSON at every tape load; boolean
+   cash and NaN stop that thesis by name, only a truncated final
+   append is cut and redone. Cohort report and all 14 live tape
+   loads plus replays byte-identical over a copy of the real state.
+
+17. **Wallet silence behind a fresh control — built 2026-12-18**
+   (`alerta_carteiras.py`, OPERACAO.md): every recorded sleeve and
+   cohort wallet judged in missed control cycles (one is the
+   duplicate guard's legitimate asymmetry, two prove it did not
+   run, six read as stopped), one aggregated issue, the control's
+   2.5h/6h bound untouched. Still open beside it: a committed
+   sleeve registry (a code-declared sleeve that never recorded, and
+   a directory deleted whole, are not detectable) and a retirement
+   registry (a retired or switched-off wallet reads as silence on
+   purpose). Live delivery to a human remains unobserved.
+
 18. **Cohort tape growth is linear and uncapped, and every reader
     inherits it.** Measured 2026-12-18 (SPEED.md): 90 hourly days x 14
     wallets reads in 2.53 s CPU / 235 MB, 365 days in 11.37 s / 884 MB,
     no quadratic term. The panel and the self-assessment re-read the
     whole tape each time. Rotation, an index, or aggregates belong
     with the item 9/16 tape slice and the rotation design, never an
-    invented cap that could silently drop sample rows.
+    invented cap that could silently drop sample rows. **Still open
+    after 2026-12-18:** items 9/16 landed validation (+5.6 ms CPU
+    per full 14-tape load today, linear); rotation is designed
+    (`rotacao_registro.py`) but not applied live, and no cap was
+    invented.

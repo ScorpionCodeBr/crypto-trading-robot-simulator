@@ -278,6 +278,12 @@ SIMULADOR_V1 = (
        "same-title issue silencing the switch (bot authorship now "
        "required), a mangled API answer killing the chain, and "
        "unpaginated issue listing. "
+       "Rehearsal dispatched 2026-12-18 22:09 UTC on the owner's "
+       "dated go-ahead, healthy window proven first (22:04Z cycle "
+       "committed, CI green, no open issue): run 50398823181 "
+       "succeeded, bannered issue #1 opened and closed in the same "
+       "run -- POST plus closure proved, human receipt of the "
+       "mention still unconfirmed, so this stays open. "
        "v1.0 is NOT declared while S20 is open"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
@@ -294,6 +300,12 @@ SIMULADOR_V1 = (
        "and fixed first: stale five-thesis manual, breakers/shadow "
        "risk built but never called, reconciliation divergence that "
        "halted nothing, missing beta/stress and history-vs-state. "
+       "Rehearsal dispatched 2026-12-18 22:09 UTC on the owner's "
+       "dated go-ahead, healthy window proven first (22:04Z cycle "
+       "committed, CI green, no open issue): run 50398823181 "
+       "succeeded, bannered issue #1 opened and closed in the same "
+       "run -- POST plus closure proved, human receipt of the "
+       "mention still unconfirmed, so this stays open. "
        "v1.0 is NOT declared while S20 is open"),
 )
 
@@ -444,6 +456,12 @@ ROBO_PRONTO_PARA_PORTAO = (
        "same-title issue silencing the switch (bot authorship now "
        "required), a mangled API answer killing the chain, and "
        "unpaginated issue listing. "
+       "Rehearsal dispatched 2026-12-18 22:09 UTC on the owner's "
+       "dated go-ahead, healthy window proven first (22:04Z cycle "
+       "committed, CI green, no open issue): run 50398823181 "
+       "succeeded, bannered issue #1 opened and closed in the same "
+       "run -- POST plus closure proved, human receipt of the "
+       "mention still unconfirmed, so this stays open. "
        "R12 stays open on human delivery alone"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "

@@ -316,7 +316,7 @@ The HTML report is also kept as an artifact for 30 days.
 
 ## Structure
 
-56 modules in `src/simulador/`, grouped by the job they do. A test
+57 modules in `src/simulador/`, grouped by the job they do. A test
 (`tests/test_readme_estrutura.py`) fails when a module is added or
 removed without this list following, so it cannot quietly go stale
 again -- it listed 11 modules on 2026-12-18 while the package held 51.
@@ -339,10 +339,14 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   (the checker chain that re-dispatches itself, observed live keeping
   cadence and collapsing a duplicate on 2026-12-18, plus an issue
   alert whose delivery to a human is still unobserved; its cadence is
-  not guaranteed by the runner), `ensaio_alerta.py` (the manual, separate rehearsal of
+  not guaranteed by the runner), `alerta_carteiras.py` (wallet
+  silence behind a fresh control, judged in missed control cycles,
+  one aggregated issue), `ensaio_alerta.py` (the manual, separate rehearsal of
   that issue channel: healthy live record or refusal, labeled
   synthetic silence, one bannered issue created and closed in the
-  same run; built and tested, dispatched only by the owner --
+  same run; dispatched 2026-12-18 on the owner's dated go-ahead (run
+  50398823181, issue #1 opened and closed; human receipt still
+  unconfirmed) --
   `OPERACAO.md`), `fitas_idempotentes.py` (the pre-thesis shadow tapes read
   the wallets' cycle identity, so a retried cycle observes nothing
   twice),

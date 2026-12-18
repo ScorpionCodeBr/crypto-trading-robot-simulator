@@ -246,7 +246,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-56 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+57 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -271,10 +271,15 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   cadência e colapsando uma duplicata em 2026-12-18, mais um alerta
   por issue cuja entrega a um humano continua não observada; a
   cadência não é garantida pelo runner),
+  `alerta_carteiras.py` (silêncio de carteira atrás de um controle
+  fresco, julgado em ciclos de controle perdidos, uma issue agregada),
   `ensaio_alerta.py` (o ensaio manual e separado desse canal de
   issue: registro vivo saudável ou recusa, silêncio sintético
   rotulado, uma issue com faixa explícita criada e fechada na mesma
-  rodada; construído e testado, disparado só pelo dono —
+  rodada; disparado em 2026-12-18 com a autorização datada do
+  dono (run 50398823181, issue nº 1 aberta e fechada; o
+  recebimento humano da notificação continua sem confirmação,
+  e R12/S20 seguem abertos até ela chegar) —
   `OPERACAO.md`),
   `fitas_idempotentes.py` (as fitas em sombra anteriores às teses leem
   a identidade de ciclo das carteiras, então um ciclo repetido não
