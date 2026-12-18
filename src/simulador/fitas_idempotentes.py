@@ -145,14 +145,18 @@ def _ultimo_carteira_viva(pasta: Path) -> datetime | None:
         estado, _origem = carregar_com_recuperacao(
             pasta / "estado.json",
             chaves_obrigatorias=("caixa_usd", "ciclos"))
-        marcador = _momento(estado.get("ultimo_ciclo_em"))
-        if marcador is None:             # legacy: the evolution is the clock
-            for linha in reversed(_cauda(pasta / "evolucao.csv",
-                                         _CAUDA_LINHA_BYTES)):
-                marcador = _momento(linha.split(",", 1)[0])
-                if marcador is not None:
-                    break
-        candidatos.append(marcador)
+        candidatos.append(_momento(estado.get("ultimo_ciclo_em")))
+        # The evolution tail always witnesses too (2026-12-18 hunt,
+        # same hole as ciclo_idempotente.ultimo_ciclo_em): a state
+        # recovered from backup carries the previous cycle's marker
+        # while the evolution holds the lost cycle, and marker-first
+        # let the tape observe that hour twice.
+        for linha in reversed(_cauda(pasta / "evolucao.csv",
+                                     _CAUDA_LINHA_BYTES)):
+            momento = _momento(linha.split(",", 1)[0])
+            if momento is not None:
+                candidatos.append(momento)
+                break
     conhecidos = [c for c in candidatos if c is not None]
     return max(conhecidos) if conhecidos else None
 
@@ -179,8 +183,14 @@ def _ultimo_tese_coorte(pasta: Path) -> datetime | None:
 
 def _referencias(state_dir: Path) -> list[datetime | None]:
     """Last cycle of every wallet that exists; None = will run."""
+    # A sleeve directory with neither state nor journal is not a
+    # wallet (2026-12-18 hunt: one empty leftover directory made a
+    # None reference forever, so the wallet rule never refused a
+    # retry again and only the exact instant still deduped).
     sleeves = sorted(p for p in (state_dir / "sleeves").iterdir()
-                     if p.is_dir()) if (state_dir / "sleeves").is_dir() else []
+                     if p.is_dir() and ((p / "estado.json").exists()
+                                        or (p / NOME_JOURNAL).exists())
+                     ) if (state_dir / "sleeves").is_dir() else []
     manifesto = state_dir / "coorte_robo" / "manifesto.json"
     if not ((state_dir / "estado.json").exists() or sleeves
             or manifesto.exists()):

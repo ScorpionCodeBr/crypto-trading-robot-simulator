@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import tempfile
 from contextlib import contextmanager
@@ -60,6 +61,27 @@ class EstadoIlegivel(RuntimeError):
 # RecursionError straight through recovery and killed the cycle
 # the backups existed to save (SPEED.md).
 MAX_ESTADO_BYTES = 16 * 1024 * 1024
+
+
+def loads_finito(texto):
+    """json.loads, but NaN/Infinity/1e999 are corruption, not numbers.
+
+    The stdlib accepts the literals NaN and Infinity and turns a
+    huge exponent into inf, while every writer here dumps with
+    allow_nan=False -- so a state file holding one was not written
+    by this code (2026-12-18 hunt: {"caixa_usd": NaN} passed the
+    required-keys check as "principal" and the good backup beside
+    it was never used).  Raising ValueError puts it in the same
+    unreadable bucket as a truncated file, and recovery falls
+    through to the backups.
+    """
+    def _flutuante(bruto):
+        valor = float(bruto)
+        if not math.isfinite(valor):
+            raise ValueError(f"non-finite number in JSON: {bruto}")
+        return valor
+    return json.loads(texto, parse_float=_flutuante,
+                      parse_constant=_flutuante)
 
 
 @contextmanager
@@ -99,7 +121,9 @@ def _rotacionar_backups(caminho: Path, backups: int) -> None:
     try:
         if caminho.stat().st_size > MAX_ESTADO_BYTES:
             return
-        json.loads(caminho.read_text(encoding="utf-8"))
+        if not isinstance(loads_finito(
+                caminho.read_text(encoding="utf-8")), dict):
+            return    # parses, but a state is an object
     except (ValueError, UnicodeDecodeError, OSError, RecursionError):
         return    # never rotate a corrupt file over a good backup
     for n in range(backups, 1, -1):
@@ -172,7 +196,7 @@ def carregar_com_recuperacao(caminho: Path,
                          f"do teto declarado ({MAX_ESTADO_BYTES})")
             continue
         try:
-            dados = json.loads(alvo.read_text(encoding="utf-8"))
+            dados = loads_finito(alvo.read_text(encoding="utf-8"))
         except (ValueError, UnicodeDecodeError, OSError,
                 RecursionError) as e:
             erros.append(f"{rotulo}: {type(e).__name__}")
@@ -217,10 +241,8 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
     journal.parent.mkdir(parents=True, exist_ok=True)
     with _trava(journal):
         anterior, seq = "0" * 64, 0
-        if journal.exists() and journal.read_text(
-                encoding="utf-8").strip():
-            brutas = [l for l in journal.read_text(
-                encoding="utf-8").splitlines() if l.strip()]
+        brutas = _linhas_journal(journal)
+        if brutas:
             try:
                 _estado, relatorio = replay_journal(journal)
             except EstadoIlegivel:
@@ -230,9 +252,9 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
                 # first append itself crashed. Start over, loudly
                 # enough that the dropped bytes are not a secret.
                 try:
-                    json.loads(brutas[0])
-                except ValueError:
-                    journal.write_text("", encoding="utf-8")
+                    loads_finito(brutas[0].decode("utf-8"))
+                except (ValueError, UnicodeDecodeError, RecursionError):
+                    journal.write_bytes(b"")
                     brutas, relatorio = [], {"checkpoints_verificados": 0,
                                              "problema": ""}
                 else:
@@ -245,13 +267,13 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
                         f"journal {journal} nao verificavel "
                         f"({relatorio['problema']}); recusando anexar "
                         "sobre uma cadeia quebrada/adulterada")
-                # Crash mid-append: keep the verified prefix only.
-                journal.write_text(
-                    "\n".join(brutas[:verificadas]) + "\n",
-                    encoding="utf-8")
+                # Crash mid-append: keep the verified prefix only,
+                # byte for byte (the torn tail may not even decode).
+                journal.write_bytes(
+                    b"\n".join(brutas[:verificadas]) + b"\n")
                 brutas = brutas[:verificadas]
             if brutas:
-                ultima = json.loads(brutas[-1])
+                ultima = loads_finito(brutas[-1].decode("utf-8"))
                 anterior, seq = ultima["hash"], ultima["seq"]
         corpo = {"seq": seq + 1, "quando": quando, "estado": estado}
         linha = {**corpo, "anterior": anterior,
@@ -266,6 +288,15 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
 
 
 
+def _linhas_journal(journal: Path) -> list[bytes]:
+    """Non-blank raw lines; [] when absent.  Bytes, never decoded
+    whole, so one torn line cannot kill the verified prefix."""
+    journal = Path(journal)
+    if not journal.exists():
+        return []
+    return [l for l in journal.read_bytes().split(b"\n") if l.strip()]
+
+
 def replay_journal(journal: Path) -> tuple[dict, dict]:
     """(state of the last verified checkpoint, report).
 
@@ -278,14 +309,19 @@ def replay_journal(journal: Path) -> tuple[dict, dict]:
     if not journal.exists():
         raise EstadoIlegivel(f"journal ausente: {journal}")
     anterior, estado, verificadas, problema = "0" * 64, None, 0, ""
-    brutas = [l for l in journal.read_text(encoding="utf-8").splitlines()
-              if l.strip()]
+    brutas = _linhas_journal(journal)
     for i, bruta in enumerate(brutas, start=1):
         try:
-            linha = json.loads(bruta)
+            # Decode per line: a crash mid-append can tear a
+            # multi-byte character (ensure_ascii=False), and
+            # decoding the whole file first raised UnicodeDecodeError
+            # straight through recovery -- journal dead forever in
+            # exactly the crash case this module exists for.
+            linha = loads_finito(bruta.decode("utf-8"))
             corpo = {"seq": linha["seq"], "quando": linha["quando"],
                      "estado": linha["estado"]}
-        except (ValueError, KeyError, TypeError) as e:
+        except (ValueError, UnicodeDecodeError, KeyError, TypeError,
+                RecursionError) as e:
             problema = f"linha {i} truncada/ilegivel ({type(e).__name__})"
             break
         if linha.get("seq") != i or linha.get("anterior") != anterior:

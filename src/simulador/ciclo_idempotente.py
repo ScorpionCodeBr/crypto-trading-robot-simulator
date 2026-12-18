@@ -69,12 +69,12 @@ money only.
 from __future__ import annotations
 
 import csv
-import json
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from simulador.estado_atomico import escrever_json_atomico
+from simulador.estado_atomico import (MAX_ESTADO_BYTES,
+                                     escrever_json_atomico, loads_finito)
 
 INTERVALO_MINIMO_MINUTOS = 55
 NOME_JOURNAL = "ciclo_pendente.json"
@@ -92,16 +92,25 @@ def _instante(texto: str | None) -> datetime | None:
 
 def ultimo_ciclo_em(estado: dict, linhas_evolucao: list,
                     historico: list) -> datetime | None:
-    """When this wallet last ran a cycle, marker first, then files."""
-    marcador = _instante(estado.get("ultimo_ciclo_em"))
-    if marcador is not None:
-        return marcador
+    """When this wallet last ran a cycle: the LATEST witness.
+
+    Marker-first had a hole (2026-12-18 hunt): a corrupt state
+    recovered from backup carries the PREVIOUS cycle's marker,
+    while evolucao/historico already hold the lost cycle -- a
+    retry 29 minutes after that lost cycle read 90 minutes from
+    the backup marker, was not a duplicate, and charged the hour
+    again.  In a normal cycle the marker equals the last
+    evolution row, so the maximum changes no valid byte.
+    """
+    candidatos = [_instante(estado.get("ultimo_ciclo_em"))]
     for linhas in (linhas_evolucao, historico):
         for linha in reversed(linhas):
             quando = _instante(linha.get("quando"))
             if quando is not None:
-                return quando
-    return None
+                candidatos.append(quando)
+                break
+    conhecidos = [c for c in candidatos if c is not None]
+    return max(conhecidos) if conhecidos else None
 
 
 def ciclo_duplicado(agora: str, ultimo: datetime | None) -> bool:
@@ -164,6 +173,27 @@ def _linhas_que_faltam(historico_path: Path, decisoes: list,
     return faltam
 
 
+def _fechar_linha_rasgada(caminho: Path) -> None:
+    """End a torn final line before appending beside it.
+
+    A crash inside one CSV append leaves a fragment with no
+    newline; appending straight after it GLUES the re-applied row
+    onto the fragment (2026-12-18 hunt: one unparseable record,
+    the recovered buy lost as a row), where the docstring above
+    promised the row beside the fragment.  One newline, only when
+    the file does not end in one; a settled file is untouched.
+    """
+    caminho = Path(caminho)
+    if not caminho.exists() or caminho.stat().st_size == 0:
+        return
+    with caminho.open("rb") as f:
+        f.seek(-1, 2)
+        if f.read(1) == b"\n":
+            return
+    with caminho.open("ab") as f:
+        f.write(b"\n")
+
+
 def aplicar_journal(journal: dict, estado_path: Path,
                     historico_path: Path, evolucao_path: Path,
                     config, historico_antes: list | None = None,
@@ -185,8 +215,11 @@ def aplicar_journal(journal: dict, estado_path: Path,
     carteira.funding_acumulado_usd = dados["funding_acumulado_usd"]
     carteira.cooldowns = dados["cooldowns"]
 
-    for decisao in _linhas_que_faltam(historico_path, journal["decisoes"],
-                                      historico_antes):
+    faltam = _linhas_que_faltam(historico_path, journal["decisoes"],
+                                historico_antes)
+    if faltam:
+        _fechar_linha_rasgada(historico_path)
+    for decisao in faltam:
         registrar_historico(historico_path, decisao)
     salvar_estado(estado_path, carteira, journal["ciclo"],
                   trades_total=journal["trades_total"],
@@ -203,6 +236,7 @@ def aplicar_journal(journal: dict, estado_path: Path,
                         "taxas_acumuladas_usd": float(
                             linha.get("taxas_acumuladas_usd") or 0),
                         "ja_registrada": True}
+    _fechar_linha_rasgada(evolucao_path)
     return registrar_evolucao(
         evolucao_path, journal["quando"], carteira, journal["precos"],
         journal["capital_inicial"], journal["taxas_acumuladas"],
@@ -215,8 +249,32 @@ def recuperar_ciclo_pendente(estado_path: Path, historico_path: Path,
     alvo = caminho_journal(estado_path)
     if not alvo.exists():
         return None
-    journal = json.loads(alvo.read_text(encoding="utf-8"))
-    if not isinstance(journal, dict) or "quando" not in journal:
+    if alvo.stat().st_size > MAX_ESTADO_BYTES:
+        raise RuntimeError(
+            f"{alvo} is {alvo.stat().st_size} bytes, above the declared "
+            f"cap ({MAX_ESTADO_BYTES}); a cycle journal is a few KB, "
+            "refusing to load it")
+    # Finite and whole BEFORE any file is touched (2026-12-18 hunt):
+    # a journal holding NaN parsed fine, appended its nan rows to
+    # historico.csv, and only then raised in the atomic state write
+    # -- history poisoned, state never written, every retry the
+    # same.  A missing key did the same partial dance.
+    try:
+        journal = loads_finito(alvo.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError, RecursionError) as erro:
+        raise RuntimeError(
+            f"{alvo} is not a readable cycle journal ({erro}); "
+            "refusing to guess what a half-persisted cycle did") from None
+    exigidas = ("quando", "ciclo", "decisoes", "carteira",
+                "trades_total", "taxas_acumuladas", "precos",
+                "capital_inicial")
+    if not isinstance(journal, dict) or any(
+            c not in journal for c in exigidas) or not isinstance(
+            journal.get("decisoes"), list) or not isinstance(
+            journal.get("carteira"), dict) or any(
+            c not in journal["carteira"] for c in
+            ("caixa_usd", "posicoes", "funding_acumulado_usd",
+             "cooldowns")):
         raise RuntimeError(
             f"{alvo} is not a cycle journal; refusing to guess what a "
             "half-persisted cycle did")
