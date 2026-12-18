@@ -414,6 +414,26 @@ def _loads_finito(bruta: str):
                       parse_float=flutuante)
 
 
+def problema_identidade_tese(linha: dict, tese: str) -> str | None:
+    """Why this parsed line is not this wallet's, or None.
+
+    The one identity question, asked wherever a cohort tape line is
+    read as a named wallet's: the cycle through
+    ``problema_linha_coorte`` below, and the cohort report reader
+    (``relatorio_coorte``, named queue 2026-12-18 -- until then a
+    swapped tape was displayed, numbers and all, until the next
+    cycle refused it). A line naming another thesis, no thesis, or
+    a thesis that is not text is not this wallet; there is no second
+    rule to drift. The wallet alert keeps its own inline comparison
+    only because the checker imports no strategy code and must
+    survive exactly the broken strategy it exists to report.
+    """
+    if linha.get("tese") != tese:
+        return (f"tese is {linha.get('tese')!r}, not this wallet "
+                f"({tese!r})")
+    return None
+
+
 def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     """Why this parsed line is not a committed cycle, or None.
 
@@ -432,12 +452,13 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     from simulador.agente import problema_carteira
     if not isinstance(linha, dict):
         return f"not a cycle object ({type(linha).__name__})"
-    if tese is not None and linha.get("tese") != tese:
+    if tese is not None:
         # Whose tape this is (2026-12-18 hidden clients): the shape
         # check alone loaded another thesis's tape from a wallet's
         # folder, and that wallet would have traded it as its own.
-        return (f"tese is {linha.get('tese')!r}, not this wallet "
-                f"({tese!r})")
+        identidade = problema_identidade_tese(linha, tese)
+        if identidade:
+            return identidade
     chave = linha.get("chave")
     if not isinstance(chave, str) or not chave:
         return f"chave is not a cycle timestamp ({chave!r})"
