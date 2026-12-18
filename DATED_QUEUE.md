@@ -84,3 +84,25 @@ gate. Paper trading only; no model has proven anything.
     an unknown kind to the cheaper futures fee and a negative value to
     a negative fee (fixed callers today). Six-decimal long quantities
     are running-sample accounting.
+
+## 2026-12-18 — integration seams
+
+15. **Open short with no price this cycle.** A coin absent from the
+    source while its funding rate is present is silently not charged,
+    with no "not calculated" row (the guard only checks the rate), and
+    the `ok` observations still count the cycle as covered in the
+    funding clock. Proven in a fixture. Adding the row changes the
+    running P1 sequence — a dated decision, not a repair.
+16. **Item 9 is stronger than written.** Its premise that a corrupt
+    cohort wallet is caught downstream by reconciliation is false for
+    types: boolean cash on the cohort tape becomes 1.0 and reconciles
+    clean, and the tape tail reader parses NaN. The cohort was not
+    touched mid-sample; the dated tape validation should reuse the
+    single wallet question (`problema_carteira`) and the finite JSON
+    loader, proving the live load identical first.
+17. **The dead-man's switch only watches the control wallet.** With
+    per-wallet isolation a corrupt sleeve keeps the run red every
+    hour, but a red self-dispatched run notifies nobody and the
+    checker sees a fresh control — sleeve or cohort silence still has
+    no human alert. Its own slice (per-wallet checking, or an issue on
+    the named failure), never a silent change to the alert bound.
