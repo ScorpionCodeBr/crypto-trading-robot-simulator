@@ -312,11 +312,20 @@ def registrar_observacoes(caminho: str | Path, quando: str,
     complete after the last short closes. A missing rate is
     recorded as unavailable, never skipped."""
     caminho = Path(caminho)
-    existentes = set()
-    if caminho.exists():
-        with caminho.open(encoding="utf-8", newline="") as f:
-            existentes = {(r["quando"], r["moeda"])
-                          for r in csv.DictReader(f)}
+    # A cycle every wallet refuses observes nothing twice
+    # (fitas_idempotentes.py): a retry mints a fresh instant, so the
+    # exact-row check below never saw it. Any wallet behind records
+    # its own instant -- evidence covers a cycle by that exact
+    # instant, so suppressing it would break the funding clock.
+    from simulador.fitas_idempotentes import (ciclo_ja_observado,
+                                              linhas_cauda_csv)
+    duplicado = ciclo_ja_observado(caminho, quando, instante_exato=False)
+    if duplicado:
+        print(f"Funding observations skipped: {duplicado}")
+        return
+    existentes = {(r["quando"], r["moeda"])
+                  for r in linhas_cauda_csv(caminho)
+                  if r.get("quando") and r.get("moeda")}
     caminho.parent.mkdir(parents=True, exist_ok=True)
     # A 0-byte file (created, then killed) is as new as no file:
     # without this the first data row became the header and every

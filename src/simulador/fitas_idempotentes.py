@@ -1,0 +1,228 @@
+"""Shadow tapes: a refused cycle observes nothing twice (S17 limit).
+
+The cycle guard (ciclo_idempotente.py, 2026-12-18) refuses the same
+hourly cycle arriving twice, per wallet -- but the tapes written
+BEFORE the theses in ``_cmd_ciclo`` could not see that refusal.
+Reproduced before this module existed, on a synthetic state whose
+wallets had all run at 15:54: a retry ten minutes later (a fresh
+``agora``, as every invocation mints) was refused by every wallet
+and still appended a second observation to all three pre-thesis
+tapes -- ``funding_observacoes.csv`` 4 -> 8 rows,
+``qualidade_sombra.csv`` 1 -> 2, ``livro_sombra.csv`` 1 -> 2. Their
+only dedup was the exact timestamp, which a retry never repeats, so
+coverage counted from the files (distinct instants, cycles covered)
+overstated the sample by one cycle per retry. The real state was
+counted read-only the same day and is clean: no orphan instant, no
+pair under 55 minutes and no exact duplicate in any of the three
+tapes, so nothing historical is rewritten -- ever.
+
+Inventory of everything a repeated, crashed-and-resumed or retried
+cycle can append to, and why only those three needed a fix:
+
+- ``historico.csv`` / ``evolucao.csv`` / ``estado.json``: the 55
+  minute guard plus the crash journal, idempotent by construction.
+- ``funding_liquidado.csv``: merged by (source, coin, settlement);
+  an existing settlement is never re-inserted or overwritten.
+- ``intencoes_sombra.csv`` (per wallet, pre-trade verdicts inside):
+  deterministic ``c<cycle>-<model>-<coin>`` ids, already-present ids
+  skipped, and it runs only after a wallet actually traded.
+- ``risco_sombra.json``: keyed by each wallet's last evolution
+  instant; a refused cycle moves no evolution, so it judges nothing
+  again (proved byte-identical in the reproduction above).
+- The cohort's ``ciclos.jsonl``: its own cycle key plus the same 55
+  minute identity rule, per thesis.
+- The hash-chained checkpoint journal (estado_atomico.py) has no
+  live caller; the self-assessment is rewritten whole.
+
+Identity of an observation. NOT the tape's own clock: a floor on
+the tape alone would break the samples it observes. If a cycle
+crashes after the tapes and before the wallets, the retry IS that
+hour's cycle, and it must record its own observation under its own
+instant -- funding evidence covers a cycle only by the exact
+instant in the evolution (evidencia_funding.py) and the cohort
+executes only on the book recorded for its exact instant
+(coorte_robo.livro_do_ciclo). Suppressing that row would break the
+funding clock and starve the cohort of its book. The observation is
+therefore a duplicate exactly when the cycle is: every wallet that
+exists in the state -- controle, each sleeve, each cohort thesis in
+the manifesto -- would refuse ``agora`` under the guard's own 55
+minute rule, a pending crash journal counting as the cycle it is
+about to finish. If any wallet is behind, missing or unreadable,
+the tape writes: that wallet's legitimate cycle needs the row, and
+doubt never suppresses an observation (fail-open, like every
+shadow; a broken tape or state file here never kills the cycle).
+
+No format change: the key is derived from what is already recorded
+(the ``ultimo_ciclo_em`` marker, the evolution tail for a legacy
+state, the journal, the cohort tape), so old readers and historical
+tapes are untouched. Every read is a bounded tail -- the dedup
+checks this replaces streamed or read the whole growing tape every
+cycle.
+
+Honest limits: a crash after the tapes and before any wallet leaves
+one orphan observation beside the retry's own, visible in the file
+and belonging to no wallet cycle; deleting it would rewrite a tape
+to make coverage prettier, and the retry's row is the one the
+samples key on. A wallet added to the code but not yet on disk is
+not a reference (its first cycle is a real cycle; on a refused
+retry the live path reads neither book nor quality, and funding
+evidence keys on controle). An exact instant older than the bounded
+tail is caught by the wallet rule in the live path, not by the tail.
+Fictitious money only.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from simulador.ciclo_idempotente import INTERVALO_MINIMO_MINUTOS, NOME_JOURNAL
+
+# ~60 cycles of the widest tape (the book, 20 rows a cycle): far more
+# than a retry can be old, never years of file.
+CAUDA_BYTES = 256 * 1024
+_CAUDA_LINHA_BYTES = 128 * 1024
+
+
+def _cauda(caminho: Path, max_bytes: int = CAUDA_BYTES) -> list[str]:
+    """Last lines of a growing file, bounded; [] when there is none."""
+    caminho = Path(caminho)
+    if not caminho.exists() or caminho.stat().st_size == 0:
+        return []
+    tamanho = caminho.stat().st_size
+    with caminho.open("rb") as f:
+        if tamanho > max_bytes:
+            f.seek(tamanho - max_bytes)
+            f.readline()                 # drop the half line
+        texto = f.read().decode("utf-8", errors="ignore")
+    return [l for l in texto.splitlines() if l.strip()]
+
+
+def linhas_cauda_csv(caminho: Path) -> list[dict]:
+    """CSV rows of the bounded tail, under the file's own header."""
+    caminho = Path(caminho)
+    if not caminho.exists() or caminho.stat().st_size == 0:
+        return []
+    with caminho.open("rb") as f:
+        cabecalho = f.readline().decode("utf-8", errors="ignore")
+    linhas = _cauda(caminho)
+    if linhas and linhas[0] == cabecalho.strip():
+        linhas = linhas[1:]
+    return list(csv.DictReader(io.StringIO(cabecalho + "\n".join(linhas))))
+
+
+def instante_na_cauda(caminho: Path, agora: str) -> bool:
+    return any(l.startswith(agora + ",") for l in _cauda(caminho))
+
+
+def _momento(texto) -> datetime | None:
+    if not texto:
+        return None
+    try:
+        quando = datetime.fromisoformat(str(texto).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return quando if quando.tzinfo else quando.replace(tzinfo=timezone.utc)
+
+
+def _ultimo_carteira_viva(pasta: Path) -> datetime | None:
+    """This wallet's last cycle, as its guard will see it.
+
+    The pending journal counts: recovery finishes that cycle before
+    the guard judges, so a retry under the floor after it is refused
+    even though the state file still shows the cycle before.
+    """
+    candidatos = []
+    journal = pasta / NOME_JOURNAL
+    if journal.exists():
+        dados = json.loads(journal.read_text(encoding="utf-8"))
+        candidatos.append(_momento(dados.get("quando"))
+                          if isinstance(dados, dict) else None)
+    if (pasta / "estado.json").exists():
+        from simulador.estado_atomico import carregar_com_recuperacao
+        estado, _origem = carregar_com_recuperacao(
+            pasta / "estado.json",
+            chaves_obrigatorias=("caixa_usd", "ciclos"))
+        marcador = _momento(estado.get("ultimo_ciclo_em"))
+        if marcador is None:             # legacy: the evolution is the clock
+            for linha in reversed(_cauda(pasta / "evolucao.csv",
+                                         _CAUDA_LINHA_BYTES)):
+                marcador = _momento(linha.split(",", 1)[0])
+                if marcador is not None:
+                    break
+        candidatos.append(marcador)
+    conhecidos = [c for c in candidatos if c is not None]
+    return max(conhecidos) if conhecidos else None
+
+
+def _ultimo_tese_coorte(pasta: Path) -> datetime | None:
+    """Last complete cycle key on the thesis tape, read-only.
+
+    A torn final line (crash mid-append) is not a cycle; the cohort's
+    own reader cuts and redoes it when it runs -- this check only
+    looks, and never mutates another sample's tape.
+    """
+    for linha in reversed(_cauda(pasta / "ciclos.jsonl",
+                                 _CAUDA_LINHA_BYTES)):
+        try:
+            dados = json.loads(linha)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(dados, dict):
+            momento = _momento(dados.get("chave"))
+            if momento is not None:
+                return momento
+    return None
+
+
+def _referencias(state_dir: Path) -> list[datetime | None]:
+    """Last cycle of every wallet that exists; None = will run."""
+    sleeves = sorted(p for p in (state_dir / "sleeves").iterdir()
+                     if p.is_dir()) if (state_dir / "sleeves").is_dir() else []
+    manifesto = state_dir / "coorte_robo" / "manifesto.json"
+    if not ((state_dir / "estado.json").exists() or sleeves
+            or manifesto.exists()):
+        return []                        # no state yet: nothing to refuse
+    referencias = [_ultimo_carteira_viva(state_dir)]
+    referencias += [_ultimo_carteira_viva(p) for p in sleeves]
+    if manifesto.exists():
+        dados = json.loads(manifesto.read_text(encoding="utf-8"))
+        nomes = list(dados.get("teses", [])) + list(dados.get("reguas", []))
+        referencias += [_ultimo_tese_coorte(state_dir / "coorte_robo" / n)
+                        for n in nomes]
+    return referencias
+
+
+def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
+                       instante_exato: bool = True) -> str | None:
+    """Why this observation is a duplicate, or None to record it.
+
+    Duplicate = the exact instant already on the tape's tail, or a
+    cycle every existing wallet would refuse. ``instante_exato``
+    off leaves the exact instant to a per-row dedup, for a tape
+    whose rows a crash mid-append can leave half written and a
+    same-instant call should complete, never skip whole. Any doubt
+    -- a wallet behind, missing or unreadable, an unparseable
+    instant -- records the observation: the shadow exists to
+    observe the sample, and a suppressed row can break a clock the
+    duplicate never could.
+    """
+    try:
+        if instante_exato and instante_na_cauda(caminho_fita, agora):
+            return "ciclo ja registrado nesta fita; nada duplicado"
+        atual = _momento(agora)
+        referencias = _referencias(Path(caminho_fita).parent)
+        if atual is None or not referencias or any(
+                r is None for r in referencias):
+            return None
+        piso = timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
+        if all(atual - r < piso for r in referencias):
+            return (f"ciclo recusado pelas carteiras (ultimo "
+                    f"{max(referencias).isoformat()}, este {agora}, "
+                    f"abaixo do minimo de {INTERVALO_MINIMO_MINUTOS} "
+                    "minutos): a fita nao observa o mesmo ciclo duas vezes")
+    except Exception:  # noqa: BLE001 -- doubt records, never suppresses
+        return None
+    return None

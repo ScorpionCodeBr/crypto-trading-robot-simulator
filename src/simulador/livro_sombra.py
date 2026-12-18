@@ -116,15 +116,16 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
         return {"gravadas": 0, "ok": 0, "lacunas": 0,
                 "motivo": ("sem serie da fonte do livro neste ciclo "
                            "(demo/fallback): nenhuma chamada feita")}
-    if caminho.exists() and any(
-            linha.startswith(agora + ",")
-            # Streamed, not read_text().splitlines() (2026-12-18,
-            # SPEED.md): the tape grows every cycle for years and
-            # the dedup check must not hold it all in memory twice.
-            # Same scan, same answer.
-            for linha in caminho.open(encoding="utf-8")):
+    # Identity is the wallets' guard, not the exact instant a retry
+    # never repeats (fitas_idempotentes.py) -- and it is judged
+    # before the network, so a refused cycle makes no request
+    # either. Any wallet behind still gets its book, under its own
+    # instant, which is the instant the cohort keys on.
+    from simulador.fitas_idempotentes import ciclo_ja_observado
+    duplicado = ciclo_ja_observado(caminho, agora)
+    if duplicado:
         return {"gravadas": 0, "ok": 0, "lacunas": 0,
-                "motivo": "ciclo ja registrado; nada duplicado"}
+                "motivo": duplicado}
 
     livro, erro = _buscar([SIMBOLOS_BINANCE[s.moeda] for s in elegiveis],
                           http_get=http_get)

@@ -59,10 +59,12 @@ Honest limits: a crash inside a single CSV row append can leave a
 torn last line, which the multiset check cannot recognise as the row
 it was; the journal then re-appends that row beside the fragment
 (visible, never silent, and the state is still the journal's). The
-guard is per wallet: shadow tapes written before the theses in
-``_cmd_ciclo`` can still gain a duplicate observation row on a
-refused cycle -- they observe, they hold no money. Fictitious money
-only.
+guard is per wallet; the shadow tapes written before the theses in
+``_cmd_ciclo`` used to gain a duplicate observation on a refused
+cycle, and now read this same identity from the wallets
+(fitas_idempotentes.py, whose honest limit is the orphan row a
+crash before any wallet leaves beside the retry's own). Fictitious
+money only.
 """
 from __future__ import annotations
 

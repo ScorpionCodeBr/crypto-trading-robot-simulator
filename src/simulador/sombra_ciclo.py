@@ -54,21 +54,20 @@ def registrar_qualidade_sombra(series, caminho: Path, agora: str) -> dict:
                           f"{len(qualidade.por_moeda) - limpas} teriam sido "
                           "recusadas/quarentenadas; sombra bloqueia nada"),
               "alertas": ""}
-    if caminho.exists() and any(
-            linha.startswith(agora + ",")
-            # Streamed, not read_text().splitlines() (2026-12-18,
-            # SPEED.md): the tape grows every cycle for years and
-            # the dedup check must not hold it all in memory twice.
-            # Same scan, same answer.
-            for linha in caminho.open(encoding="utf-8")):
-        # Same cycle again (2026-12-18): the book shadow already
-        # refused duplicates, this one doubled its rows, so
-        # coverage counted from the file would overstate cycles.
+    # Same cycle again (fitas_idempotentes.py): the exact instant
+    # was never the retry's shape -- every invocation mints a fresh
+    # agora, so a cycle every wallet refuses still doubled this
+    # tape. Identity is the wallets' own guard, read from a bounded
+    # tail; any wallet behind records the observation.
+    from simulador.fitas_idempotentes import ciclo_ja_observado
+    duplicado = ciclo_ja_observado(caminho, agora)
+    if duplicado:
         return {"limpas": limpas,
                 "recusadas_ou_quarentena": len(qualidade.por_moeda) - limpas,
                 "pausaria_ciclo": qualidade.pausar_ciclo,
                 "pausaria_entradas": qualidade.pausar_entradas,
-                "modo": "sombra", "duplicado_ignorado": True}
+                "modo": "sombra", "duplicado_ignorado": True,
+                "motivo": duplicado}
     caminho.parent.mkdir(parents=True, exist_ok=True)
     novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", newline="", encoding="utf-8") as f:

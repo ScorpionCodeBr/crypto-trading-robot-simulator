@@ -349,11 +349,13 @@ def registrar_intencoes_sombra(caminho: Path, *, modelo: str, ciclo: int,
     gravadas = 0
     if linhas:
         caminho.parent.mkdir(parents=True, exist_ok=True)
-        existentes = set()
-        if caminho.exists():
-            with caminho.open(newline="", encoding="utf-8") as f:
-                existentes = {r.get("id_cliente")
-                              for r in csv.DictReader(f)}
+        # Bounded tail, not the whole growing tape every cycle
+        # (fitas_idempotentes.py): re-recording a cycle happens on
+        # its retry, whose rows are the tail, and an instant older
+        # than that is refused by the wallet guard before this runs.
+        from simulador.fitas_idempotentes import linhas_cauda_csv
+        existentes = {r.get("id_cliente")
+                      for r in linhas_cauda_csv(caminho)}
         novas = [l for l in linhas if l["id_cliente"] not in existentes]
         if novas:
             novo = not caminho.exists()
