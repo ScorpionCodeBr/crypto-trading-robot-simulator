@@ -149,11 +149,15 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
     # before the network, so a refused cycle makes no request
     # either. Any wallet behind still gets its book, under its own
     # instant, which is the instant the cohort keys on.
-    from simulador.fitas_idempotentes import ciclo_ja_observado
-    duplicado = ciclo_ja_observado(caminho, agora)
-    if duplicado:
+    from simulador.fitas_idempotentes import recusa_observacao
+    recusa = recusa_observacao(caminho, agora)
+    if recusa:
+        # Same skip, same words, and the refusal as a field too --
+        # a future record is not a duplicate here either, and nobody
+        # should have to parse the motivo to tell them apart.
         return {"gravadas": 0, "ok": 0, "lacunas": 0,
-                "motivo": duplicado}
+                "observacao_recusada": True, "recusa": recusa["recusa"],
+                "motivo": recusa["motivo"]}
 
     livro, erro = _buscar([SIMBOLOS_BINANCE[s.moeda] for s in elegiveis],
                           http_get=http_get)

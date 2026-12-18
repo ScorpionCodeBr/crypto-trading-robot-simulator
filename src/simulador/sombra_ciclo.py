@@ -59,15 +59,23 @@ def registrar_qualidade_sombra(series, caminho: Path, agora: str) -> dict:
     # agora, so a cycle every wallet refuses still doubled this
     # tape. Identity is the wallets' own guard, read from a bounded
     # tail; any wallet behind records the observation.
-    from simulador.fitas_idempotentes import ciclo_ja_observado
-    duplicado = ciclo_ja_observado(caminho, agora)
-    if duplicado:
+    from simulador.fitas_idempotentes import recusa_observacao
+    recusa = recusa_observacao(caminho, agora)
+    if recusa:
+        # The field fits the case now (named queue 2026-12-18): a
+        # future record returned duplicado_ignorado True beside a
+        # motivo saying "not simply a duplicate".  This return is
+        # only printed in production and the skip already happened,
+        # so nothing that decides can break; a real duplicate keeps
+        # its field, observacao_recusada says "skipped" either way.
         return {"limpas": limpas,
                 "recusadas_ou_quarentena": len(qualidade.por_moeda) - limpas,
                 "pausaria_ciclo": qualidade.pausar_ciclo,
                 "pausaria_entradas": qualidade.pausar_entradas,
-                "modo": "sombra", "duplicado_ignorado": True,
-                "motivo": duplicado}
+                "modo": "sombra",
+                "duplicado_ignorado": recusa["recusa"] == "duplicado",
+                "observacao_recusada": True, "recusa": recusa["recusa"],
+                "motivo": recusa["motivo"]}
     caminho.parent.mkdir(parents=True, exist_ok=True)
     novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", newline="", encoding="utf-8") as f:

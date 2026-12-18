@@ -515,6 +515,49 @@ refusal carries the full reason. Bounding the repr in the shared
 question is a live-path wording slice of its own, queued with this
 reproduction rather than drive-by patched.
 
+### Re-measured 2026-12-18 23:53 UTC (0.7.13 state, capped state read)
+
+Same committed state as the 0.7.12 reading above -- last cycle
+2026-12-18T23:05:48Z, 20 models, cohort 14 wallets x 6 cycles, wallet
+alert 33 verified / 0 problems -- so nothing below is record growth.
+Shared VM, 4 CPUs, 1-minute load 4.4 falling to 3.0 (5-minute ~6),
+CPU medians (`time.process_time`, in-process, one warm-up), real state
+read-only, self-assessment to a temporary file.
+
+| Path | CPU median | Min | Reps |
+|---|---|---|---|
+| Panel collect + format | 885 ms | 781 ms | 5 |
+| Cohort report + text | 25 ms | 21 ms | 11 |
+| Self-assessment, with cohort | 55 ms | 52 ms | 11 |
+| State reconciliation, 20 models | 267 ms | 211 ms | 11 |
+| Tournament judgement + format | 45 ms | 43 ms | 5 |
+| Wallet alert (33 verified) | 3.8 ms | 3.5 ms | 21 |
+| Control check feeding it (whole `evolucao.csv`) | 1.4 ms | 1.1 ms | 11 |
+
+Against 0.7.12 (panel 955, cohort 22, self-assessment 57,
+reconciliation 249, tournament 47, alert 4.0) the small moves go both
+ways under a busier machine; no regression is claimed or excused
+without an A/B, and none was run, because this round changed none of
+these paths' work -- a refusal code beside the message the guards
+already picked, and the state read below.
+
+The one ceiling that stopped being a stat: `estado_atomico` statted
+before reading, in the `.bak1` rotation and in recovery alike, so a
+file growing between the two calls was read whole past the declared
+16 MiB -- and giant bytes that happened to be a valid object were
+rotated over the good backup or loaded as the state. The read itself
+is now capped at the ceiling plus one byte, a refusal and never a
+cut; a file already giant at the stat is still refused unread, with
+its size named, and every normal case keeps the base's verdict,
+wording and backup bytes (A/B over 17 file shapes x with/without a
+backup, plus the tape and cycle guards over 18 offsets on a frozen
+copy of this state). Synthetic, page cache: a 134,217,768-byte state
+answers the capped read in 2.0 ms CPU (median of 5) against 93.2 ms
+and 128 MiB in memory for the whole read the base did after a small
+stat. The bound is the ceiling whatever the file does; the journal's
+whole-file reads beside it are the project's own record, linear and
+already named above, not a third-party door.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |

@@ -189,8 +189,13 @@ def test_future_marker_says_future_not_duplicate_and_touches_nothing(
     antes = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
     r = _run(tmp_path, AGORA)
     saida = capsys.readouterr().out
-    # The refusal itself is the base's, key for key.
-    assert r == {"quando": AGORA, "duplicado_ignorado": True,
+    # The refusal itself is the base's.  The field was the named
+    # queue's own later slice (2026-12-18): a future record no longer
+    # returns duplicado_ignorado True under words saying the opposite
+    # -- ciclo_recusado is "skipped", recusa says why.  Every consumer
+    # was read first; none in production decides from the old field.
+    assert r == {"quando": AGORA, "duplicado_ignorado": False,
+                 "ciclo_recusado": True, "recusa": "registro_futuro",
                  "ultimo_ciclo_em": futuro, "variante": "dca"}
     assert {p.name: p.read_bytes()
             for p in tmp_path.iterdir()} == antes

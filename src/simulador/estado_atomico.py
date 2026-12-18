@@ -135,6 +135,24 @@ def _backup(caminho: Path, n: int) -> Path:
     return caminho.with_suffix(caminho.suffix + f".bak{n}")
 
 
+def _ler_ate_o_teto(caminho: Path) -> bytes | None:
+    """The file's bytes, or None past ``MAX_ESTADO_BYTES``.
+
+    The ceiling bounds the READ, not only the stat before it (named
+    queue 2026-12-18): both readers here statted, saw a few KB, and
+    then read whole -- so a file that grew between the two calls was
+    read uncapped, and giant bytes that happened to be a valid
+    object were rotated over the good ``.bak1`` or loaded as the
+    state.  One byte past the ceiling is a refusal, never a cut: a
+    truncated state parsed as if whole would be worse than either.
+    The stat stays in front of both callers, so a file already giant
+    is refused unread, with its size named, exactly as before.
+    """
+    with caminho.open("rb") as f:
+        dados = f.read(MAX_ESTADO_BYTES + 1)
+    return None if len(dados) > MAX_ESTADO_BYTES else dados
+
+
 def _escrever_bytes_atomico(alvo: Path, dados: bytes) -> None:
     """Bytes onto ``alvo`` the state's own way: temp, fsync, replace.
 
@@ -174,7 +192,9 @@ def _rotacionar_backups(caminho: Path, backups: int) -> None:
         # gap (no .bak1, a .bak2 beside the untouched state),
         # which recovery already walks past.  No file is ever
         # half of one state and half of another.
-        dados = caminho.read_bytes()
+        dados = _ler_ate_o_teto(caminho)
+        if dados is None:
+            return    # grew past the ceiling since the stat above
         if not isinstance(loads_finito(dados.decode("utf-8")), dict):
             return    # parses, but a state is an object
     except (ValueError, UnicodeDecodeError, OSError, RecursionError):
@@ -252,12 +272,26 @@ def carregar_com_recuperacao(caminho: Path,
             (f"bak{n}", _backup(caminho, n)) for n in range(1, backups + 1)]:
         if not alvo.exists():
             continue
-        if alvo.stat().st_size > MAX_ESTADO_BYTES:
-            erros.append(f"{rotulo}: {alvo.stat().st_size} bytes, acima "
+        tamanho = alvo.stat().st_size
+        if tamanho > MAX_ESTADO_BYTES:
+            erros.append(f"{rotulo}: {tamanho} bytes, acima "
                          f"do teto declarado ({MAX_ESTADO_BYTES})")
             continue
         try:
-            dados = loads_finito(alvo.read_text(encoding="utf-8"))
+            # Bytes, capped at the ceiling plus one: the stat above
+            # is a moment ago, and a file that grew since is
+            # unreadable here, so recovery falls through exactly as
+            # for a truncated one.  Decoding the bytes is the old
+            # read_text without newline translation, which no valid
+            # JSON can tell apart (a raw CR or LF inside a string is
+            # refused either way; between tokens both are space).
+            brutos = _ler_ate_o_teto(alvo)
+            if brutos is None:
+                erros.append(f"{rotulo}: cresceu acima do teto "
+                             f"declarado ({MAX_ESTADO_BYTES}) entre o "
+                             "stat e a leitura")
+                continue
+            dados = loads_finito(brutos.decode("utf-8"))
         except (ValueError, UnicodeDecodeError, OSError,
                 RecursionError) as e:
             erros.append(f"{rotulo}: {type(e).__name__}")
