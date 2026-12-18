@@ -168,7 +168,8 @@ def _linha(**muda):
              "tese": "dca", "eventos": [],
              "carteira_depois": {"caixa_usd": 10_000.0, "posicoes": {},
                                  "cooldowns": {}},
-             "valor_total_usd": 10_000.0}
+             "valor_total_usd": 10_000.0,
+             "taxas_acumuladas_usd": 0.0, "trades_total": 0}
     linha.update(muda)
     return linha
 

@@ -191,7 +191,8 @@ def test_corrupt_final_line_with_blank_lines_is_really_cut(tmp_path):
         return {"chave": chave, "ciclo": ciclo, "eventos": [],
                 "carteira_depois": {"caixa_usd": 10_000.0, "posicoes": {},
                                     "cooldowns": {}},
-                "valor_total_usd": 10_000.0}
+                "valor_total_usd": 10_000.0,
+                "taxas_acumuladas_usd": 0.0, "trades_total": 0}
     k1, k3 = "2026-12-19T00:00:00+00:00", "2026-12-19T02:00:00+00:00"
     caminho.write_text(json.dumps(valida(k1, 1)) + '\n{"chave": trunc\n\n')
     linhas, notas = coorte_livro.ler_cauda_ciclos(caminho)

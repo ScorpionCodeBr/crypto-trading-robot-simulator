@@ -153,6 +153,7 @@ def test_jsonl_da_coorte_e_cauda_quente(tmp_path):
         linhas.append({"chave": quando.isoformat(), "ciclo": i + 1,
                        "tese": "dca", "caixa_usd": 10000 - i,
                        "eventos": [], "valor_total_usd": 10000 - i,
+                       "taxas_acumuladas_usd": 0.0, "trades_total": 0,
                        "carteira_depois": {"caixa_usd": 10000 - i,
                                            "posicoes": {},
                                            "cooldowns": {}}})

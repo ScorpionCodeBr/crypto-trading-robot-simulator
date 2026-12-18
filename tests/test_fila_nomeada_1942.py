@@ -45,7 +45,7 @@ def _linha(tese, chave=A1, valor=10_000.0):
             "versao": "sintetica-fila-nomeada", "livro": "ok",
             "eventos": [], "valor_total_usd": valor,
             "caixa_usd": valor, "exposicao_long_usd": 0.0,
-            "taxas_acumuladas_usd": 0.0, "valoracao": {},
+            "taxas_acumuladas_usd": 0.0, "trades_total": 0, "valoracao": {},
             "carteira_depois": {"caixa_usd": valor, "posicoes": {},
                                 "cooldowns": {}}}
 

@@ -414,6 +414,31 @@ def _loads_finito(bruta: str):
                       parse_float=flutuante)
 
 
+# The ceiling the cohort report already puts on a wallet's error
+# (relatorio_coorte cuts at 200 characters); the identity reason fits
+# it whole, on every path, instead of being cut mid-name there and
+# running unbounded on the cycle path.
+_TETO_MOTIVO_IDENTIDADE = 200
+
+
+def _repr_no_teto(valor, teto: int) -> str:
+    """``repr(valor)`` within ``teto``, the cut named with its size.
+
+    A long string is cut before its repr, so a hostile thesis never
+    makes this build the hundred-thousand-character text it exists
+    to refuse; anything that fits comes back byte-identical.
+    """
+    if isinstance(valor, str) and len(valor) > teto:
+        texto, tamanho, cortada = repr(valor[:teto]), len(valor), True
+    else:
+        texto, cortada = repr(valor), False
+        tamanho = len(texto)
+    if not cortada and len(texto) <= teto:
+        return texto
+    marca = f"...[{tamanho} chars]"
+    return texto[:max(teto - len(marca), 0)] + marca
+
+
 def problema_identidade_tese(linha: dict, tese: str) -> str | None:
     """Why this parsed line is not this wallet's, or None.
 
@@ -427,11 +452,28 @@ def problema_identidade_tese(linha: dict, tese: str) -> str | None:
     rule to drift. The wallet alert keeps its own inline comparison
     only because the checker imports no strategy code and must
     survive exactly the broken strategy it exists to report.
+
+    Bounded (named queue 2026-12-18): a 100,000-character thesis
+    made a 100,040-character reason on the cycle path. The whole
+    reason now fits the report's own 200, this wallet named first in
+    the budget and the stranger cut with its size said -- never a
+    silent truncation, and every reason that already fit is
+    byte-identical.
     """
-    if linha.get("tese") != tese:
-        return (f"tese is {linha.get('tese')!r}, not this wallet "
-                f"({tese!r})")
-    return None
+    encontrada = linha.get("tese")
+    if encontrada == tese:
+        return None
+    antes, meio, depois = "tese is ", ", not this wallet (", ")"
+    estranha = _repr_no_teto(encontrada, _TETO_MOTIVO_IDENTIDADE)
+    propria = _repr_no_teto(tese, _TETO_MOTIVO_IDENTIDADE)
+    if len(antes + estranha + meio + propria + depois) \
+            <= _TETO_MOTIVO_IDENTIDADE:
+        return antes + estranha + meio + propria + depois
+    propria = _repr_no_teto(tese, 60)
+    orcamento = (_TETO_MOTIVO_IDENTIDADE
+                 - len(antes + meio + propria + depois))
+    return (antes + _repr_no_teto(encontrada, orcamento)
+            + meio + propria + depois)
 
 
 def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
@@ -446,6 +488,19 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     the cycle line's own fields. Deliberately not stricter than what
     the writer commits: strategy meta, valuation shape and refusal
     detail stay judged where they are read.
+
+    The two counters joined it 2026-12-18 (named queue), after an
+    audit of every field a consumer indexes without ``.get``: the
+    cycle reads ``chave``, ``ciclo``, ``valor_total_usd``,
+    ``carteira_depois`` and its ``caixa_usd`` -- all already asked --
+    plus ``taxas_acumuladas_usd`` and ``trades_total``, which were
+    not: missing, they died in ``KeyError`` per thesis, boolean fees
+    traded as US$ 1, and 1.5 trades carried forward in silence. The
+    report's own strict reader already requires the fields only it
+    indexes (``versao``, ``caixa_usd``, ``exposicao_long_usd``), the
+    wallet alert and the idempotent-tape guard read with ``.get``
+    only, and replay guards fill fields before indexing them, so a
+    report-only field still never stops a live thesis.
     """
     from datetime import datetime
 
@@ -471,6 +526,14 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
         return f"ciclo is not a positive integer ({ciclo!r})"
     if not _finito(linha.get("valor_total_usd")):
         return "valor_total_usd is not a finite number"
+    if not _finito(linha.get("taxas_acumuladas_usd")):
+        return "taxas_acumuladas_usd is not a finite number"
+    trades = linha.get("trades_total")
+    if isinstance(trades, bool) or not isinstance(trades, int) \
+            or trades < 0:
+        # No repr of the value: a hostile counter is named by its
+        # field, never copied whole into the refusal.
+        return "trades_total is not a non-negative integer"
     eventos = linha.get("eventos", [])
     if not isinstance(eventos, list) \
             or not all(isinstance(e, dict) for e in eventos):
@@ -478,6 +541,13 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     carteira = linha.get("carteira_depois")
     if not isinstance(carteira, dict):
         return "carteira_depois is not a wallet object"
+    if "posicoes" not in carteira:
+        # The audit's one nested find: the report indexes it without
+        # .get (KeyError) and the cycle defaulted it to {}, so a line
+        # without it traded on with every position silently gone and
+        # the cash kept. The writer always commits it; its shape
+        # stays problema_carteira's, cooldowns stay optional.
+        return "carteira_depois: posicoes is missing"
     problema = problema_carteira(carteira)
     return f"carteira_depois: {problema}" if problema else None
 
