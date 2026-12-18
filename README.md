@@ -121,6 +121,9 @@ python3 -m simulador.main relatorio --demo --walk-forward
 python3 -m simulador.painel
 python3 -m simulador.julgamento_torneio
 python3 -m simulador.reconciliacao_estado
+# (exit 1 while any named divergence stands -- today a known legacy
+# residue in take_profit, explained in its own output; nothing is
+# changed by reading it)
 # The simulated robot cohort (separate dated sample, 12 theses plus
 # the buy-and-hold/DCA rulers; report in Portuguese; it says so
 # plainly before it is born, and "too early" until a pre-registered

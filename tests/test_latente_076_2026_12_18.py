@@ -180,3 +180,19 @@ def test_demo_snapshot_abaixo_do_piso_recusa_por_nome(tmp_path):
     assert "Refused:" in r.stdout + r.stderr
     assert "31" in r.stdout + r.stderr
     assert "Traceback" not in r.stderr
+
+
+def test_painel_nao_esconde_criterios_diferentes(tmp_path):
+    from datetime import datetime, timezone
+
+    from simulador import painel
+    state = _nascida(tmp_path)
+    manifesto = state / "coorte_robo" / "manifesto.json"
+    dados = json.loads(manifesto.read_text(encoding="utf-8"))
+    dados["criterios"]["controle"]["dias_minimos"] += 1
+    manifesto.write_text(json.dumps(dados), encoding="utf-8")
+    secao = "\n".join(painel._linhas_coorte({"coorte_robo":
+        painel._coletar_coorte(state, datetime.now(timezone.utc))}))
+    assert "critérios diferentes do código: controle" in secao
+    assert "todas as carteiras no mesmo ciclo e replay conferindo" \
+        not in secao

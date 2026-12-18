@@ -838,6 +838,14 @@ def _linhas_coorte(p: dict) -> list:
     if saude.get("replay_divergente"):
         problemas.append("⚠️ replay divergente do registro: "
                          + ", ".join(saude["replay_divergente"]))
+    if saude.get("criterios_diferentes_do_codigo"):
+        # Same warning the cohort report and the self-assessment name;
+        # dropping it here let the panel call the health clean while
+        # the frozen manifest criteria and today's code disagreed.
+        problemas.append(
+            "⚠️ critérios diferentes do código: "
+            + ", ".join(saude["criterios_diferentes_do_codigo"])
+            + " (valem os critérios congelados do manifesto)")
     # Named per wallet by the report (unreadable tape, duplicated or
     # out-of-order line, truncated final line, internal gap): one bad
     # wallet is a health fact beside a standing cohort, never the
