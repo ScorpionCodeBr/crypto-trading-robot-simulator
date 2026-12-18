@@ -11,11 +11,22 @@ both numbers; nothing is auto-fixed and no file is touched.
 
 Honest limits, in the output itself:
 
-- Shorts and funding are NOT replayed into cash. The history records
-  their rows, but cash also moved through corrections whose rules
-  changed over the sample (gate P0.3); a cash replay that pretended to
-  be exact would fabricate divergences. Open shorts are listed as
-  not-replayed, never silently passed.
+- Cash and shorts ARE replayed since 2026-12-18 (buy -gross, short
+  +(gross-fee), long sell +net, short close -buy-back, funding and
+  its corrections at face value), with the residual printed next to
+  a declared tolerance (cash is saved rounded to cents every cycle
+  while funding carries 4 decimals, so up to half a cent per cycle
+  of rounding is real, not a divergence). Where the history itself
+  is missing an event -- a position with no recorded opening, a
+  second short opened over a reproduced one (the unrecorded stops
+  of the early sample), a sale of nothing -- the model is named
+  NOT reproducible with the reason, never force-fitted: measured
+  on the live state that day, 17 of 20 models reproduced to cents
+  and the other three were exactly those early unrecorded events.
+  A short close records `valor_usd` as |profit| in agente.py
+  (take-profit/score), so the buy-back is rebuilt from the
+  reproduced quantity x price + recorded fee; a short stop records
+  the buy-back itself and is taken at face value.
 - Quantities were rounded to 6 decimals when traded and row values to
   cents, so the comparison carries a declared tolerance (the larger
   of 1e-4 coins and US$ 1 of the last recorded price). Dust the engine
@@ -37,6 +48,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from simulador.config import Config
 from simulador.teses_torneio import TRADE_MINIMO_USD
 
 
@@ -60,29 +72,80 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
 
     quantidades: dict[str, float] = {}
     ultimos_precos: dict[str, float] = {}
+    aberturas: set[str] = set()
+    divergencias, rotulos, irreproduzivel = [], [], []
     trades = 0
     taxas = 0.0
+    caixa = Config().capital_inicial
+    poeira_destruida = 0.0
     for r in historico:
         taxas += float(r.get("taxas_usd") or 0.0)
         acao, moeda = r.get("acao"), r.get("moeda")
         preco = float(r.get("preco") or 0.0)
+        valor = float(r.get("valor_usd") or 0.0)
+        taxa = float(r.get("taxas_usd") or 0.0)
         if moeda and preco > 0 and acao not in ("funding", "funding_correcao"):
             ultimos_precos[moeda] = preco
         if acao in ("compra", "venda", "short"):
             trades += 1
-        if acao not in ("compra", "venda") or not moeda or preco <= 0:
+        if acao in ("funding", "funding_correcao"):
+            caixa += valor
             continue
-        valor = float(r.get("valor_usd") or 0.0)
-        taxa = float(r.get("taxas_usd") or 0.0)
+        if acao not in ("compra", "venda", "short") or not moeda or preco <= 0:
+            continue
+        qtd = quantidades.get(moeda, 0.0)
         if acao == "compra":
-            quantidades[moeda] = (quantidades.get(moeda, 0.0)
-                                  + (valor - taxa) / preco)
+            aberturas.add(moeda)
+            if qtd < 0:
+                irreproduzivel.append(
+                    f"compra de {moeda} sobre short reproduzido aberto "
+                    f"em {r.get('quando')} (fechamento nao registrado)")
+                qtd = 0.0
+            quantidades[moeda] = qtd + (valor - taxa) / preco
+            caixa -= valor
+        elif acao == "short":
+            aberturas.add(moeda)
+            if qtd != 0.0:
+                irreproduzivel.append(
+                    f"short de {moeda} aberto sobre posicao reproduzida "
+                    f"({qtd:.6f}) em {r.get('quando')}: o fechamento "
+                    "anterior nao esta no historico (stops antigos so "
+                    "moviam o caixa)")
+            quantidades[moeda] = -(valor - taxa) / preco
+            caixa += valor - taxa
+        elif qtd < 0:
+            # Short close. A stop records the buy-back; take-profit
+            # and score closes record |profit| as valor_usd, so the
+            # buy-back is rebuilt from quantity x price + fee.
+            motivo = r.get("motivo") or ""
+            caixa -= (valor if "short stop" in motivo
+                      else round(-qtd * preco + taxa, 2))
+            quantidades[moeda] = 0.0
+        elif qtd > 0:
+            restante = qtd - (valor + taxa) / preco
+            caixa += valor
+            if restante * preco < -0.10:
+                # Before 2026-12-18 any negative remainder was
+                # "dust" (`restante * preco <= minimo`), so a sale
+                # larger than the position passed in silence.
+                divergencias.append(
+                    f"venda de {moeda} excede a posicao reproduzida "
+                    f"em US$ {-restante * preco:.2f} "
+                    f"({r.get('quando')})")
+                quantidades[moeda] = 0.0
+            elif restante * preco <= TRADE_MINIMO_USD + 0.01:
+                if restante * preco > 0.10:
+                    poeira_destruida += restante * preco
+                quantidades[moeda] = 0.0
+            else:
+                quantidades[moeda] = restante
         else:
-            restante = quantidades.get(moeda, 0.0) - (valor + taxa) / preco
-            quantidades[moeda] = (0.0 if restante * preco
-                                  <= TRADE_MINIMO_USD + 0.01 else restante)
+            divergencias.append(
+                f"venda de {moeda} sem posicao reproduzida "
+                f"({r.get('quando')}, US$ {valor:.2f}): abertura "
+                "nao registrada ou venda fantasma")
+            irreproduzivel.append(f"venda de {moeda} sem abertura")
 
-    divergencias, rotulos = [], []
     shorts = sorted(m for m, p in posicoes.items()
                     if float(p.get("qtd", 0.0)) < 0)
     legado = bool(posicoes) and trades == 0
@@ -90,10 +153,18 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
         rotulos.append("resíduo legado pré-P0.5: posições sem nenhum "
                        "trade registrado (OPERACAO.md); história não "
                        "reescrita, quantidades não reproduzíveis")
+        irreproduzivel.append("residuo legado sem nenhum trade")
     else:
+        for moeda in sorted(posicoes):
+            if moeda not in aberturas:
+                divergencias.append(
+                    f"posicao em {moeda} sem nenhuma abertura "
+                    "registrada no historico (legado parcial: o "
+                    "modelo tem historico, esta posicao nao)")
+                irreproduzivel.append(f"{moeda} sem abertura registrada")
         for moeda in sorted(set(quantidades) | set(posicoes)):
-            if moeda in shorts:
-                continue
+            if moeda in posicoes and moeda not in aberturas:
+                continue    # already named above, not double-counted
             reproduzida = quantidades.get(moeda, 0.0)
             registrada = float(posicoes.get(moeda, {}).get("qtd", 0.0))
             preco = ultimos_precos.get(moeda, 0.0)
@@ -102,6 +173,18 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
                 divergencias.append(
                     f"quantidade diverge em {moeda}: histórico reproduz "
                     f"{reproduzida:.6f}, estado registra {registrada:.6f}")
+    shorts_nao = [m for m in shorts if m not in aberturas]
+    caixa_registrada = float(estado.get("caixa_usd") or 0.0)
+    residuo = round(caixa_registrada - caixa, 2)
+    # Cash is saved rounded to cents each cycle; funding carries 4
+    # decimals and some gross values were unrounded, so half a cent
+    # per recorded cycle is the honest worst-case rounding band.
+    tolerancia_caixa = round(0.02 + 0.005 * len(evolucao), 2)
+    if not irreproduzivel and abs(residuo) > tolerancia_caixa:
+        divergencias.append(
+            f"caixa diverge: historico reproduz US$ {caixa:.2f}, "
+            f"estado registra US$ {caixa_registrada:.2f} (residuo "
+            f"US$ {residuo:+.2f}, tolerancia US$ {tolerancia_caixa:.2f})")
     if int(estado.get("trades", 0)) != trades:
         divergencias.append(
             f"trades divergem: histórico tem {trades}, estado registra "
@@ -115,13 +198,20 @@ def reconciliar_modelo(nome: str, pasta: Path) -> dict:
     return {
         "modelo": nome, "ok": not divergencias,
         "divergencias": divergencias, "rotulos": rotulos,
-        "shorts_nao_reproduzidos": shorts,
+        "shorts_nao_reproduzidos": shorts_nao,
+        "caixa_reproduzida_usd": round(caixa, 2),
+        "caixa_residuo_usd": residuo,
+        "caixa_tolerancia_usd": tolerancia_caixa,
+        "caixa_reproduzivel": not irreproduzivel,
+        "nao_reproduzivel_porque": irreproduzivel,
+        "poeira_destruida_usd": round(poeira_destruida, 2),
         "trades_no_historico": trades,
         "taxas_no_historico_usd": round(taxas, 2),
         "sha256_estado": hashlib.sha256(bruto).hexdigest(),
-        "limites": ("caixa não reproduzida (funding/correções mudaram de "
-                    "regra na amostra); shorts listados, nunca aprovados "
-                    "em silêncio"),
+        "limites": ("caixa/shorts reproduzidos onde o historico tem "
+                    "os eventos; evento ausente = nao reproduzivel "
+                    "nomeado, nunca ajustado a forca; tolerancia de "
+                    "caixa e a faixa de arredondamento declarada"),
     }
 
 
@@ -156,6 +246,14 @@ def main(argv=None) -> None:
             print(f"    divergência: {d}")
         for r in m.get("rotulos", []):
             print(f"    rótulo: {r}")
+        if m.get("caixa_reproduzivel") is not None:
+            print(f"    caixa: reproduzida US$ "
+                  f"{m.get('caixa_reproduzida_usd')} residuo US$ "
+                  f"{m.get('caixa_residuo_usd'):+} "
+                  f"(tolerancia {m.get('caixa_tolerancia_usd')})"
+                  + ("" if m["caixa_reproduzivel"] else
+                     "; NAO reproduzivel: "
+                     + "; ".join(m["nao_reproduzivel_porque"])))
         if m.get("shorts_nao_reproduzidos"):
             print("    shorts não reproduzidos: "
                   + ", ".join(m["shorts_nao_reproduzidos"]))

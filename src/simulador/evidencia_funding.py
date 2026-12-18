@@ -124,13 +124,26 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
 
     # Per-cycle observations (2026-12-17 fix): all four shortable
     # coins ok, recorded whether or not a short is open.
-    from simulador.funding_liquidado import MOEDAS as _MOEDAS_FUNDING
+    from simulador.funding_liquidado import (MOEDAS as _MOEDAS_FUNDING,
+                                             TAXA_MAX_ABS)
     observacoes: dict[datetime, set] = {}
     _obs = base / "funding_observacoes.csv"
     if _obs.exists():
         with _obs.open(encoding="utf-8", newline="") as f:
             for linha in csv.DictReader(f):
-                if linha.get("status") == "ok":
+                # "ok" must be ok (2026-12-18): a row with an
+                # unparseable/implausible rate or no named source
+                # used to cover its cycle, so garbage could carry
+                # the 7-day clock. Real rows are untouched -- every
+                # live observation names its source and rate.
+                _taxa = None
+                try:
+                    _taxa = float(linha.get("taxa_8h"))
+                except (TypeError, ValueError):
+                    pass
+                if (linha.get("status") == "ok" and linha.get("fonte")
+                        and _taxa is not None
+                        and abs(_taxa) <= TAXA_MAX_ABS):
                     observacoes.setdefault(
                         _parse_quando(linha["quando"]), set()).add(
                             linha["moeda"])

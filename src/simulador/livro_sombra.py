@@ -171,7 +171,7 @@ def registrar_livro_sombra(series, caminho: Path, agora: str,
         linhas.append(base)
 
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    novo = not caminho.exists()
+    novo = not caminho.exists() or caminho.stat().st_size == 0
     with caminho.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=_CAMPOS)
         if novo:

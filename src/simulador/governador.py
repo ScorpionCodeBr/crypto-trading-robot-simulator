@@ -26,6 +26,7 @@ refuses to fabricate a drawdown it cannot measure.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from math import isfinite
 
 from .config import Config
 
@@ -52,9 +53,11 @@ def _drawdown_pct(pontos: list[tuple[datetime, float]], agora: datetime,
     if not valores:
         return None
     pico = max(max(valores), valor_atual)
-    if pico <= 0:
+    if pico <= 0 or not isfinite(pico) or not isfinite(valor_atual):
         return None
-    return round((valor_atual - pico) / pico * 100, 2)
+    # NOT rounded here (2026-12-18): -10.004% rounded to -10.0
+    # and the >10% pause never fired. Rounding is for the report.
+    return (valor_atual - pico) / pico * 100
 
 
 def _dias_abaixo_do_piso(pontos: list[tuple[datetime, float]],
@@ -66,7 +69,7 @@ def _dias_abaixo_do_piso(pontos: list[tuple[datetime, float]],
     the first snapshot at or above the floor. 0.0 when the current
     value is at or above the floor.
     """
-    if valor_atual >= piso:
+    if valor_atual >= piso or not isfinite(valor_atual):
         return 0.0
     inicio = agora
     for quando, valor in sorted(pontos, reverse=True):
@@ -95,7 +98,15 @@ def avaliar_governador(pontos: list[tuple[datetime, float]],
     pausar = (dd_24h is not None
               and dd_24h < -config.governador_drawdown_dia_pct * 100)
     alertas: list[str] = []
-    if pausar:
+    if not isfinite(valor_atual):
+        # A NaN/inf wallet value compared False against every
+        # limit and bought on (2026-12-18). Unknown value pauses
+        # new buys, loudly; sells and stops still run.
+        pausar = True
+        alertas.append("risk governor: total value is not finite "
+                       f"({valor_atual!r}) -- new buys paused this "
+                       "cycle; sells/stops still run")
+    if pausar and dd_24h is not None:
         alertas.append(
             f"risk governor: total value fell {dd_24h:.1f}% from its 24h "
             f"peak (limit -{config.governador_drawdown_dia_pct:.0%}) — "
@@ -113,8 +124,10 @@ def avaliar_governador(pontos: list[tuple[datetime, float]],
     return {
         "pausar_compras": pausar,
         "alertas": alertas,
-        "drawdown_24h_pct": dd_24h,
-        "drawdown_72h_pct": dd_72h,
+        "drawdown_24h_pct": (round(dd_24h, 2)
+                             if dd_24h is not None else None),
+        "drawdown_72h_pct": (round(dd_72h, 2)
+                             if dd_72h is not None else None),
         "dias_abaixo_do_piso": dias_abaixo,
     }
 
@@ -128,6 +141,6 @@ def pontos_da_evolucao(linhas: list[dict]) -> list[tuple[datetime, float]]:
             valor = float(linha.get("valor_total_usd"))
         except (TypeError, ValueError):
             continue
-        if quando is not None:
+        if quando is not None and isfinite(valor):
             pontos.append((quando, valor))
     return sorted(pontos)
