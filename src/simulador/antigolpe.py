@@ -9,6 +9,11 @@ Rejections (any one rejects):
 - 24h volume below the minimum (default: US$ 1,000)
 - pair too new (default: less than 1 day)
 - absurd 24h change (default: more than 500% up or down)
+- any supplied field that is not a finite number (NaN, infinity, a
+  boolean or text): every comparison with NaN is False, so before
+  2026-12-18 a pair with NaN liquidity, volume and age passed this
+  filter approved -- corrupt third-party data must reject by name,
+  never sail through the thresholds it cannot be compared with
 
 Warnings (do not reject on their own, but must be shown):
 - unknown liquidity, volume or age
@@ -17,6 +22,7 @@ Warnings (do not reject on their own, but must be shown):
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from .dex import ParDEX
@@ -56,6 +62,30 @@ def avaliar_risco(par, regras: RegrasAntiGolpe | None = None) -> dict:
 
     motivos: list[str] = []
     alertas: list[str] = []
+
+    # Finite-number gate first (see module docstring): a supplied
+    # field that is NaN/inf/bool/text rejects by name and is then
+    # treated as absent, so no later comparison can crash or pass.
+    _campos = {}
+    for _nome, _valor in (("liquidez_usd", liquidez),
+                          ("volume_24h", volume),
+                          ("idade_par_dias", idade),
+                          ("variacao_24h_pct", variacao),
+                          ("market_cap", market_cap), ("fdv", fdv),
+                          ("tx_24h", tx)):
+        if _valor is not None and (isinstance(_valor, bool)
+                                   or not isinstance(_valor, (int, float))
+                                   or not math.isfinite(_valor)):
+            motivos.append(
+                f"{_nome} is not a finite number ({_valor!r:.40}); "
+                "corrupt data cannot pass a filter it cannot be "
+                "compared with")
+            _valor = None
+        _campos[_nome] = _valor
+    (liquidez, volume, idade, variacao, market_cap, fdv, tx) = (
+        _campos["liquidez_usd"], _campos["volume_24h"],
+        _campos["idade_par_dias"], _campos["variacao_24h_pct"],
+        _campos["market_cap"], _campos["fdv"], _campos["tx_24h"])
 
     if liquidez is None:
         alertas.append("unknown liquidity — cannot assess the risk")

@@ -63,8 +63,11 @@ forever — it waits for the next strong signal or a dip to buy cheap.
   taker 0.1% + slippage 0.05%; short (futures): taker 0.05% +
   slippage 0.05%; zero gas. Rates live only in `config.py`; the fee
   recorded in the history is the fee deducted from cash (gate
-  P0.5). The funding rate on futures shorts is not yet measured,
-  which is why new shorts are suspended (gate P0.3). In the real market, an
+  P0.5). Funding on futures shorts is measured and applied every
+  cycle through an OKX proxy rate since 2026-12-16 (before that it
+  was charged as zero live and is re-measured from settled rates
+  where reconstructable), but that proxy is not yet verified, which
+  is why new shorts are suspended (gate P0.3). In the real market, an
   illiquid token costs much more to exit.
 - **CAGR is only valid for periods of 1 year or more.** Annualizing
   90 days of gains would give an absurd number (e.g. 661%); that is

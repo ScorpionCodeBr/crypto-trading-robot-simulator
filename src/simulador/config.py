@@ -45,7 +45,8 @@ class Config:
     # does NOT sit idle forever: when a coin is sold, the
     # money returns to USDC and can be used for the next purchase.
     reserva_minima_stablecoin_pct: float = 0.20  # 20%
-    # Short (bet on a drop), only for bitcoin and ethereum, no leverage.
+    # Short (bet on a drop), only for bitcoin, ethereum, binancecoin
+    # and solana, no leverage.
     # It is like selling borrowed coins: it gains if the price falls, loses if it rises.
     # That is why the size is smaller and the stop is tighter than the long's.
     short_moedas: tuple = ("bitcoin", "ethereum", "binancecoin", "solana")
