@@ -164,7 +164,8 @@ def test_escaping_manifest_names_are_refused(nome):
 def _fita(pasta, valor=10_000.0):
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "ciclos.jsonl").write_text(json.dumps({
-        "chave": A1, "versao": "sintetico", "livro": "ok", "eventos": [],
+        "chave": A1, "tese": pasta.name, "versao": "sintetico",
+        "livro": "ok", "eventos": [],
         "valor_total_usd": valor, "caixa_usd": valor,
         "exposicao_long_usd": 0.0, "taxas_acumuladas_usd": 0.0,
         "valoracao": {},

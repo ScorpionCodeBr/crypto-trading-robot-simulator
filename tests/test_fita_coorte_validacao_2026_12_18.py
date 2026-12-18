@@ -63,7 +63,7 @@ def test_boolean_quantity_and_text_price_named(tmp_path):
         with pytest.raises(coorte_livro.ErroReconciliacao, match="bitcoin"):
             coorte_livro.ler_cauda_ciclos(caminho)
         with pytest.raises(ValueError, match="bitcoin"):
-            _ler_fita(caminho)
+            _ler_fita(caminho, "controle")
 
 
 def test_bad_key_counter_and_events_named(tmp_path):

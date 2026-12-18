@@ -151,7 +151,7 @@ def test_not_born_and_born_without_fills_stay_as_they_were(tmp_path):
     for nome in ("buy_and_hold", "dca"):
         (pasta / nome).mkdir()
         (pasta / nome / "ciclos.jsonl").write_text(json.dumps({
-            "chave": A1, "versao": "sintetico", "livro": "ok",
+            "chave": A1, "tese": nome, "versao": "sintetico", "livro": "ok",
             "eventos": [], "valor_total_usd": 10_000.0,
             "caixa_usd": 10_000.0, "exposicao_long_usd": 0.0,
             "taxas_acumuladas_usd": 0.0, "valoracao": {},

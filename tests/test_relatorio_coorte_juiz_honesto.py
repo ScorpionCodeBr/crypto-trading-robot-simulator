@@ -87,6 +87,12 @@ def _montar(tmp_path, fitas, teses=None, manifesto_extra=None,
         (pasta / nome).mkdir(parents=True, exist_ok=True)
         with open(pasta / nome / "ciclos.jsonl", "w", encoding="utf-8") as f:
             for linha in linhas:
+                if isinstance(linha, dict):
+                    # The writer stamps every line with its wallet
+                    # (identity checked in the report since the
+                    # 2026-12-18 named queue); a line that names a
+                    # thesis explicitly keeps it, foreign or not.
+                    linha = {"tese": nome, **linha}
                 f.write(linha if isinstance(linha, str)
                         else json.dumps(linha))
                 f.write("\n")
@@ -221,7 +227,7 @@ def test_thesis_without_a_registered_criterion_gets_no_verdict(tmp_path):
     ('{"chave": "%s", "valor_total_usd": Infinity}' % FEV10, "não finito"),
     ('{"chave": "%s", "valor_total_usd": 1e999}' % FEV10, "não finito"),
     ("[1, 2, 3]", "não é um objeto"),
-    ('{"chave": "%s"}' % FEV10, "faltando"),
+    ('{"chave": "%s", "tese": "controle"}' % FEV10, "faltando"),
     ('{"chave": "%s", "x": %s}' % (FEV10, "[" * 20000 + "]" * 20000),
      "aninhada"),
 ])

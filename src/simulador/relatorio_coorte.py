@@ -74,7 +74,11 @@ one unreadable wallet is a named problem beside a standing report
 placeholder, not a measurement), a truncated final line is named
 and ignored read-only (the cycle path owns cutting it), and the CLI
 answers a corrupt manifest with a named error, never a raw
-traceback. Reading only, throughout: roster, parameters, execution
+traceback. Thesis identity is checked on every tape line through
+the cycle's own question (``coorte_livro.problema_identidade_tese``,
+named queue 2026-12-18): a swapped tape is that one wallet
+unreadable by name here too, not displayed until the next cycle
+refuses it. Reading only, throughout: roster, parameters, execution
 and the live P1 path are untouched.
 """
 from __future__ import annotations
@@ -138,10 +142,22 @@ _CAMPOS_LINHA = ("chave", "versao", "valor_total_usd", "caixa_usd",
 _GAP_NOMEADO_DIAS = 2.0     # hourly cycles; days of silence are a fact
 
 
-def _validar_linha(linha, numero: int) -> datetime:
+def _validar_linha(linha, numero: int, tese: str) -> datetime:
     if not isinstance(linha, dict):
         raise ValueError(f"linha {numero}: não é um objeto de ciclo "
                          f"({type(linha).__name__})")
+    # Whose tape this is, first, through the same question the cycle
+    # asks (coorte_livro.problema_identidade_tese; named queue
+    # 2026-12-18): the shape checks alone displayed another
+    # thesis's tape from this wallet's folder -- numbers, verdict
+    # path and place in the total -- until the next cycle refused
+    # it by name. Another thesis, no thesis, or a thesis that is
+    # not text is this one wallet unreadable by name, beside a
+    # standing report.
+    identidade = coorte_livro.problema_identidade_tese(linha, tese)
+    if identidade:
+        raise ValueError(f"linha {numero}: fita de outra carteira "
+                         f"({identidade})")
     faltando = [c for c in _CAMPOS_LINHA if c not in linha]
     if faltando:
         raise ValueError(f"linha {numero}: campos faltando "
@@ -176,8 +192,12 @@ def _validar_linha(linha, numero: int) -> datetime:
     return instante
 
 
-def _ler_fita(caminho: Path) -> tuple[list, list, list]:
+def _ler_fita(caminho: Path, tese: str) -> tuple[list, list, list]:
     """(lines, verdict blockers, warnings), read-only and strict.
+
+    ``tese`` is required, never optional: a tape is always read as
+    one named wallet's, and an unscoped call would quietly bring
+    back the swapped-tape display this reader refused.
 
     The report's own reader, on purpose: the cycle path's tail reader
     cuts a truncated final line from the file, and a report must
@@ -217,7 +237,7 @@ def _ler_fita(caminho: Path) -> tuple[list, list, list]:
                 break
             raise ValueError(f"linha {numero}: JSON corrompido antes "
                              "do fim da fita") from None
-        instantes.append(_validar_linha(linha, numero))
+        instantes.append(_validar_linha(linha, numero, tese))
         linhas.append(linha)
     bloqueios = []
     repetidas = [chave for chave, n in Counter(instantes).items() if n > 1]
@@ -720,7 +740,7 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
             continue
         try:
             linhas, bloqueios, avisos = _ler_fita(
-                pasta / nome / "ciclos.jsonl")
+                pasta / nome / "ciclos.jsonl", nome)
             resumo = _resumir(nome, linhas, capital, config,
                               nascimento, state)
         except (AttributeError, IndexError, KeyError, OverflowError,

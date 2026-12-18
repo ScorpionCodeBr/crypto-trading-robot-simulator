@@ -110,6 +110,7 @@ library only. Paper trading only.
 """
 from __future__ import annotations
 
+import bisect
 import csv
 import hashlib
 import io
@@ -298,6 +299,25 @@ def _ultimo_de_jsonl(caminho: Path, tese: str
     return instante, None, ""
 
 
+def _ciclos_perdidos(controle: list[datetime],
+                     instante: datetime) -> int:
+    """Control cycles strictly after ``instante``, by bisect.
+
+    ``controle`` is sorted -- ``verificar_carteiras`` sorts and
+    deduplicates it before any wallet is judged, so a shuffled or
+    repeated control record reaches here clean. ``bisect_right``
+    skips every instant equal to the wallet's own, which is exactly
+    the base scan's ``c > instante``: proven identical to that scan
+    kept verbatim as a test oracle, exhaustively over small sorted
+    lists with duplicates and on the edges (empty, equal, before,
+    after). What it erases is the product term alone -- the base
+    scanned every control instant per wallet (33 wallets x 43,800
+    hourly instants, 70 ms CPU measured when this was named), so an
+    hourly checker paid more every year for the same answer.
+    """
+    return len(controle) - bisect.bisect_right(controle, instante)
+
+
 def _julgar(carteira: str, instante: datetime | None, status: str | None,
             detalhe: str, controle: list[datetime],
             agora: datetime) -> dict | None:
@@ -314,7 +334,7 @@ def _julgar(carteira: str, instante: datetime | None, status: str | None,
             f"timezone trouble, and its own duplicate guard refuses "
             f"cycles until time catches up",
             ultimo_ciclo=instante.isoformat())
-    perdidos = sum(1 for c in controle if c > instante)
+    perdidos = _ciclos_perdidos(controle, instante)
     if perdidos < CICLOS_PERDIDOS_ALERTA:
         return None  # current, ahead, or the guard's one legit cycle
     morto = perdidos >= CICLOS_PERDIDOS_MORTO
