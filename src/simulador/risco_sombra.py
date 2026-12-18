@@ -189,8 +189,25 @@ def reproduzir_sombra(pontos: list[tuple[datetime, float]],
     """
     ordenados = sorted(pontos)
     estado = estado_sombra_inicial()
+    # Linear replay (2026-12-18, SPEED.md): handing avaliar_risco_sombra
+    # the whole prefix at every point rescanned the history twice per
+    # point -- quadratic in an hourly record. That function reads
+    # exactly two things from the prefix: the all-time maximum up to
+    # now, and the values inside the last 24h. So the peak point plus
+    # the 24h window is the same input in everything it can observe
+    # (a duplicated peak inside the window changes no max), and the
+    # same single engine still judges every point -- no forked rule.
+    # Equivalence against the whole-prefix replay is test-checked.
+    pico = None
+    inicio_janela = 0
     for i, (quando, valor) in enumerate(ordenados):
-        r = avaliar_risco_sombra(ordenados[:i + 1], valor, quando, estado, params)
+        if pico is None or valor > pico[1]:
+            pico = (quando, valor)
+        while ordenados[inicio_janela][0] < quando - timedelta(hours=24):
+            inicio_janela += 1
+        r = avaliar_risco_sombra(
+            [pico, *ordenados[inicio_janela:i + 1]],
+            valor, quando, estado, params)
         estado = r["estado"]
     return {"eventos": estado["eventos"], "modo_final": estado["modo"],
             "pontos": len(ordenados),

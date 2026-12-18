@@ -48,6 +48,7 @@ live state.
 from __future__ import annotations
 
 import itertools
+import math
 import random
 import statistics
 from dataclasses import dataclass, replace
@@ -64,6 +65,31 @@ ROTULO_AUXILIAR = (
 )
 
 _AQUECIMENTO_DIAS = 31  # the engine needs 31 closed days to score
+
+# Declared work ceilings (2026-12-18, SPEED.md). No ceiling is not
+# "fast", it is unbounded: each of these refused nothing and simply
+# ran for as long as the input said. Every ceiling REFUSES
+# explicitly -- nothing is silently truncated, subsampled or
+# approximated -- and each is far above this project's real use
+# (121-day snapshots, 3 rolling segments, tens of closed trades,
+# 4 folds), so a refusal means the input left the diagnostic's
+# honest range, not that a real run was cut short.
+#
+# - PBO enumerates every half-split: C(16,8)=12,870 splits x 20
+#   variants measured 21s on a shared VM, C(20,10)=184,756 did not
+#   finish in 60s, and two years of 30-day segments (n=24) is
+#   2.7M splits. The ceiling is on splits x variants, the actual
+#   work; above it the answer is a refusal naming the fix (fewer,
+#   longer segments), never a sampled number wearing the same name.
+# - Monte Carlo work is simulations x trades: the default 2,000 x
+#   2,000 closed trades still fits (years of this simulator), while
+#   2,000 x 5,000 did not finish in 60s shared.
+# - Purged folds rescan every trade per fold; 100,000 folds over
+#   1,000 trades did not finish in 30s and means nothing anyway --
+#   more folds than trades, or over 1,000 folds, is refused.
+MAX_TRABALHO_PBO = 400_000        # half-splits x variants
+MAX_TRABALHO_MONTE_CARLO = 4_000_000  # simulations x closed trades
+MAX_FOLDS = 1_000
 
 
 @dataclass(frozen=True)
@@ -168,6 +194,12 @@ def walk_forward_rolante(series: list[SeriePrecos], variante: str = "controle",
     dias = min(len(s.precos) for s in series)
     janela = params.janela_teste_dias
     passo = passo_dias or janela
+    if janela < 1 or passo < 1:
+        # A negative step walked the window backwards through the
+        # backtest until a slice crashed somewhere unrelated
+        # (measured 2026-12-18); refuse the parameter by name.
+        raise ValueError(f"janela_teste_dias and passo_dias must be "
+                         f">= 1, got janela={janela}, passo={passo}")
     segmentos = []
     inicio = _AQUECIMENTO_DIAS
     while inicio + janela <= dias:
@@ -227,6 +259,11 @@ def folds_purgados(trades: list[dict], num_folds: int = 4,
             raise ValueError(f"trade exits before it enters: {t}")
     if not trades:
         return []
+    if num_folds > min(MAX_FOLDS, len(trades)):
+        raise ValueError(
+            f"num_folds={num_folds} above the declared ceiling "
+            f"(min({MAX_FOLDS}, {len(trades)} trades)); folds thinner "
+            f"than one trade judge nothing and the rescan is unbounded")
     lo = min(t["dia_entrada"] for t in trades)
     hi = max(t["dia_saida"] for t in trades)
     largura = max(1, (hi - lo + 1) / num_folds)
@@ -399,7 +436,17 @@ def monte_carlo_trades(retornos_fechados: list[float],
     and regimes change. Read the bad percentiles as a FLOOR on how bad
     it can get, not a forecast.
     """
+    if simulacoes < 1:
+        raise ValueError(f"simulacoes must be >= 1, got {simulacoes}")
     n = len(retornos_fechados)
+    if simulacoes * n > MAX_TRABALHO_MONTE_CARLO:
+        return _rotular({
+            "trades_fechados": n, "simulacoes": 0, "resultado": None,
+            "leitura": (f"REFUSED: {simulacoes} simulations x {n} trades "
+                        f"above the declared work ceiling "
+                        f"({MAX_TRABALHO_MONTE_CARLO}); ask for fewer "
+                        f"simulations -- nothing was truncated or "
+                        f"subsampled in silence")})
     if n < params.min_trades_monte_carlo:
         return _rotular({
             "trades_fechados": n, "simulacoes": 0, "resultado": None,
@@ -468,6 +515,17 @@ def pbo_simplificado(retornos_por_variante: dict[str, list[float]],
                         f"{params.min_variantes_pbo}); a PBO here would be "
                         "a coin flip wearing a lab coat")})
     metade = n // 2
+    combinacoes = math.comb(n, metade)
+    if combinacoes * len(variantes) > MAX_TRABALHO_PBO:
+        return _rotular({
+            "pbo_pct": None, "segmentos": n, "variantes": len(variantes),
+            "combinacoes": combinacoes,
+            "leitura": (f"REFUSED: {combinacoes} half-splits x "
+                        f"{len(variantes)} variants above the declared "
+                        f"work ceiling ({MAX_TRABALHO_PBO}); enumeration "
+                        f"grows exponentially in segments, so use fewer, "
+                        f"longer segments -- a sampled split set would be "
+                        f"a different diagnostic and is not faked here")})
     decepcoes = total = 0
     for dentro in itertools.combinations(range(n), metade):
         fora = [i for i in range(n) if i not in dentro]

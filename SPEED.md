@@ -1,0 +1,216 @@
+# Speed, measured (2026-12-18)
+
+Response speed is quality, checked like correctness: the main paths
+are timed on real data, the places where third-party or supplied
+data enters are timed on hostile synthetic inputs, and a regression
+or a pathological cost is a defect. Speed is never bought by cutting
+tests, security or verification; every optimisation below carries an
+equivalence proof (same outputs, same refusals), and every ceiling
+refuses explicitly -- nothing is silently truncated, subsampled or
+approximated. No declared ceiling is not "fast", it is unbounded,
+and where a ceiling was deliberately NOT set, the reason is named.
+
+Method, honestly: a shared VM under other load (load average 3-11
+during the runs, CPU throttled), Python 3.12. Every number is
+therefore a ceiling, not a benchmark claim; medians and minima are
+given where repeated, and before/after pairs matter more than
+absolute values. Live state was only read; the cycle ran on a copy,
+offline, with recorded series and no exchange network (the live
+cycle's network stages -- price, funding and book fetches, with
+their rate-limit waits -- are not in the local number). Hostile
+inputs are synthetic and labelled as such. Paper trading only; the
+live P1 sample was not touched: no fix here changes a live decision,
+fee or wallet, and that is proved below, not asserted.
+
+## Normal paths, real data (before; unchanged unless named)
+
+State at measurement: 20 models, 2,382 evolution points in total,
+control history 5,079 rows, recorded snapshot 20 coins x 121 days.
+
+| Path | Median | Min | Reps |
+|---|---|---|---|
+| Panel, 20 models + gate clocks | 3,116 ms | 1,119 ms | 5 |
+| State reconciliation, 20 models | 472 ms | 408 ms | 5 |
+| Tournament judgement (tape + rulers recomputed) | 132 ms | 97 ms | 5 |
+| Financial report (control) | 22 ms | 22 ms | 5 |
+| Backtest, one thesis, 121 days | 1,125 ms | 892 ms | 5 |
+| Three-number comparison, 121 days | 2,387 ms | 998 ms | 5 |
+| Walk-forward train/test, 121 days | 1,606 ms | 1,006 ms | 5 |
+| Rolling segments, 121 days | 1,116 ms | 1,017 ms | 5 |
+| Monte Carlo, 2,000 sims x 40 trades (synthetic) | 397 ms | 318 ms | 3 |
+| Full local cycle, 20 models, no network, state copy | 2,276 ms | 2,154 ms | 3 |
+
+The panel after the fixes below: median 1,516 ms, min 1,069 ms on a
+quieter machine -- and byte-identical output (same SHA-256 of the
+whole panel dict, base code vs new code, same state, same instant).
+At today's sample size the quadratic defect below was still small;
+its cost is in the projection, which is the point of measuring it.
+
+## Defects found and fixed, with equivalence
+
+### 1. The P1 evidence was quadratic in the sample (the real one)
+
+`_pior_dia` and `_perdas_sem_pausa` rebuilt the preceding-24h window
+from `pontos[:indice]` for every point, in both functions, for every
+wallet the panel collects (20 models plus the candidate comparison).
+Hourly points, synthetic, per wallet:
+
+| Points | Before (worst day + losses) | After |
+|---|---|---|
+| 720 (30 days) | 1.23 s + 1.89 s | 1.4 ms + 1.4 ms |
+| 2,160 (90 days) | 10.42 s + 13.33 s | 4.0 ms + 4.1 ms |
+| 4,380 (182 days) | 46.41 s + 32.29 s | 8.2 ms + 8.2 ms |
+| 8,760 (1 year) | did not finish inside a 240 s budget with the rest | 17.6 ms + 78.7 ms |
+| 43,800 (5 years) | -- | 214 ms + 285 ms |
+
+A one-year hourly sample would have made the panel take hours, per
+wallet arithmetic alone. Fix: one monotone-deque sliding window
+(`_picos_24h_anteriores`), amortised O(1) per point; pause lookup by
+bisect. Equivalence: the brute force lives in
+`tests/test_rapidez_2026_12_18.py` as the oracle -- seeded records x
+duplicate timestamps x gaps, unsorted input (keeps the original
+index-order meaning), non-positive values, the exact 24h edge, the
+same-instant edge -- plus, at measurement time, every real wallet
+(20 wallets, 2,382 points, peaks and losses identical) and the
+whole-panel hash above.
+
+### 2. Shadow replay was quadratic
+
+`reproduzir_sombra` handed the whole prefix to the shadow engine at
+every point, which rescanned it twice. The engine reads exactly two
+things from a prefix -- the all-time maximum and the last 24h -- so
+the replay now passes the peak point plus the 24h window to the SAME
+engine (no forked rule). 8,760 points: 0.79 s; 43,800: 4.92 s.
+Equivalence against the whole-prefix replay (events and final mode)
+is test-checked on seeded records with crashes.
+
+### 3. Exponential and unbounded diagnostics now refuse by name
+
+- **Simplified PBO** enumerates every half-split. 16 segments x 20
+  variants: 21.4 s. 20 segments: not finished in 60 s. Two years of
+  30-day segments (n=24) is 2,704,156 splits. Ceiling: splits x
+  variants <= 400,000, else a refusal naming the count and the fix
+  (fewer, longer segments). A sampled split set would be a different
+  diagnostic and is not faked under the same name. Real use today:
+  3 segments per snapshot; 12 x 20 still answers (924 splits).
+  Refusal measured at 0.1 ms.
+- **Monte Carlo**: simulations x trades <= 4,000,000 (the default
+  2,000 simulations still fits 2,000 closed trades -- years of this
+  simulator). 2,000 x 5,000 did not finish in 60 s before; it refuses
+  in under a millisecond now. `simulacoes < 1` used to die with an
+  `IndexError`; it is a named `ValueError`.
+- **Purged folds**: more folds than trades, or over 1,000, refused.
+  100,000 folds over 1,000 trades did not finish in 30 s before.
+- **Rolling walk-forward**: a negative step walked the window
+  backwards until an unrelated slice crashed; window and step < 1
+  are refused by name.
+
+### 4. A 292 KB zip could expand to 300 MB in the live cycle
+
+The monthly settled-funding archive was decompressed and decoded
+whole, unbounded: a synthetic 291,741-byte zip expanding to
+~300 MB reached 1,732 MB RSS before the CSV field limit happened to
+stop it. The real archive is ~93 rows, a few KB. Ceilings now:
+8 MiB zipped, 32 MiB decompressed -- checked on the declared size
+before decompressing AND on a bounded read (declared sizes can lie;
+one byte past the ceiling is a refusal, not a cut). The same bomb is
+refused in 0.9 ms. The settled-history answer is capped at 10,000
+rows for a 100-row request. Collection was already fail-open (a bad
+source never fails the cycle); it now also cannot eat the runner.
+The real-shape archive parses identically (test-checked).
+
+### 5. A nested or giant state file bypassed recovery
+
+A `estado.json` nested 200,000 levels raised `RecursionError`
+straight through `carregar_com_recuperacao` -- the backups existed
+and were never tried. Recursion and size are now unreadable-file
+cases that fall through to the backups, loudly. Ceiling 16 MiB: the
+largest real state measured 2,231 bytes and positions are bounded by
+the coin list, so the file does not grow with the years. Recorded
+snapshots: 64 MiB ceiling (twenty years of daily closes for 20 coins
+is ~2 MB; the real snapshot is 30 KB) and nested JSON refused as a
+named `ValueError`.
+
+### 6. Absurd API answers, and whole-file reads for one line
+
+Price fetches refuse a coin whole above 200,000 candles/points (real
+shapes: 91 candles, ~2,200 fallback points; a synthetic 1,000,000
+candle answer took 2.4 s of pure processing, per coin, before).
+Honest limit: `requests` has already downloaded and parsed the body
+when a list length can be checked, so this bounds the work done on
+an absurd answer, not the download; streaming every call site is a
+separate named slice. The shadow-tape dedup checks and the evolution
+header check no longer load a years-long file into memory to scan or
+read one line -- same scan, same answer.
+
+**Live-cycle equivalence, proved end to end:** one full local cycle
+(all 20 models, shadows, recorded series, fixed instant, state copy)
+under the base code and under this code produced 112 files with the
+same names and zero differences outside `atualizado_em` timestamps.
+
+## Measured, deliberately not changed here
+
+- **Scoring is the backtest bottleneck, and it is live.**
+  `statistics.mean`/`pstdev` use exact fraction arithmetic; profile
+  of one 121-day backtest: ~90% of the time inside `pontuar`, most of
+  it `statistics._ss`/`_sum`. Volatility also reads the whole series
+  every day, so the backtest is quadratic in days: 121 days 0.89 s
+  (min), 365 days 9.8 s, 730 days 37.8 s, 1,460 days not finished in
+  120 s (synthetic, shared VM). A float rewrite can differ by an ulp
+  and flip a borderline rounded score, so under the hard P1 gate it
+  does NOT enter mid-sample. Named for the next sample, with an
+  equivalence study (score-by-score over recorded and synthetic
+  series) as its entry ticket -- the same door as the other
+  next-sample changes. No day ceiling was invented: long backtests
+  are legitimate research, now with their cost written down.
+- **The record grows linearly, and reads are linear.** Control
+  history: 22 rows/cycle x 124 bytes = ~24 MB per model per year;
+  evolution ~1 MB/year; the book tape ~46 MB/year. In five years the
+  panel reads ~2.4 GB of history CSV (measured: one synthetic
+  2,000,000-row, 168 MB history = 27.2 s and 1,469 MB RSS for one
+  model; a 1,000,000-row evolution = 12.4 s in the cycle alert; a
+  500,000-row intent tape dedup parse = 8.6 s). No ceiling was set
+  on the project's own record, because legitimate years reach any
+  number chosen today and refusing the record would be worse than
+  reading it slowly. The honest fix is a dated design decision
+  (rotation, an index, or aggregates beside the tape), not a cap.
+  Two concrete wastes are named for that decision: the live cycle
+  reads each thesis history three times (before-state, trade count,
+  fee sum) where one pass plus the rows just written would do --
+  money-adjacent, so it waits for its own equivalence round, not a
+  speed drive-by -- and the shadow intent dedup parses the whole
+  tape every cycle with a trade.
+- **Settled-funding corrections** scan per settlement, but qualifying
+  settlements are bounded by a fixed historical cut-off, so the real
+  cost does not grow (synthetic 20,000 settlements x 20,000 prices:
+  1.1 s, nothing qualified). Money code; left alone.
+- **Regexes are clean.** The credential redactor on 200,000-character
+  hostile payloads (unterminated secrets, near-miss headers, repeated
+  tokens): 1-178 ms each, no exponential or quadratic blow-up. The
+  remaining patterns are anchored or single-class. A regression test
+  keeps the measured payloads.
+- **CSV field bombs** already refuse: a 20 MB single field hits the
+  csv module's 131,072-byte field limit in under a second.
+- **Absurd numbers are fast but not honest** (correctness, not speed,
+  named here because the hostile run found it): a state with
+  `qtd=1e308` and an `inf` recorded price makes the panel print
+  `inf` values instead of refusing. For the hardening queue; no
+  speed fix should smuggle a validation design in.
+
+## Ceilings at a glance
+
+| Ceiling | Value | Real shape |
+|---|---|---|
+| PBO splits x variants | 400,000 | 924 splits at 12 segments |
+| Monte Carlo sims x trades | 4,000,000 | 2,000 x tens of trades |
+| Purged folds | min(1,000, trades) | 4 |
+| Funding zip, zipped / decompressed | 8 / 32 MiB | a few KB / ~5 KB |
+| Settled-history rows | 10,000 | 100 requested |
+| State file | 16 MiB | <= 2,231 bytes |
+| Recorded snapshot | 64 MiB | 30 KB |
+| API candles/points per coin | 200,000 | 91 / ~2,200 |
+
+Every ceiling refuses the whole input with the count and the ceiling
+in the message. Tests: `tests/test_rapidez_2026_12_18.py` (38 tests;
+suite 654 green at writing). Fictitious money only, no forecast, no
+claim that any model has proved anything.

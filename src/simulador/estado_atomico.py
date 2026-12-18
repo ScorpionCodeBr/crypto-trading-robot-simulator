@@ -51,6 +51,17 @@ class EstadoIlegivel(RuntimeError):
     """Main file and every backup are unreadable. Never invent a wallet."""
 
 
+# A live state file is a few KB (largest measured 2026-12-18:
+# 2,231 bytes; positions are bounded by the coin list, so it does
+# not grow with the years). 16 MiB is thousands of times that.
+# Above it, or nested past the JSON decoder's recursion, the file
+# is treated as unreadable and recovery falls through to the
+# backups -- before this, a deeply nested estado.json raised
+# RecursionError straight through recovery and killed the cycle
+# the backups existed to save (SPEED.md).
+MAX_ESTADO_BYTES = 16 * 1024 * 1024
+
+
 @contextmanager
 def _trava(caminho: Path):
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -86,8 +97,10 @@ def _rotacionar_backups(caminho: Path, backups: int) -> None:
     if backups <= 0 or not caminho.exists():
         return
     try:
+        if caminho.stat().st_size > MAX_ESTADO_BYTES:
+            return
         json.loads(caminho.read_text(encoding="utf-8"))
-    except (ValueError, UnicodeDecodeError, OSError):
+    except (ValueError, UnicodeDecodeError, OSError, RecursionError):
         return    # never rotate a corrupt file over a good backup
     for n in range(backups, 1, -1):
         if _backup(caminho, n - 1).exists():
@@ -154,9 +167,14 @@ def carregar_com_recuperacao(caminho: Path,
             (f"bak{n}", _backup(caminho, n)) for n in range(1, backups + 1)]:
         if not alvo.exists():
             continue
+        if alvo.stat().st_size > MAX_ESTADO_BYTES:
+            erros.append(f"{rotulo}: {alvo.stat().st_size} bytes, acima "
+                         f"do teto declarado ({MAX_ESTADO_BYTES})")
+            continue
         try:
             dados = json.loads(alvo.read_text(encoding="utf-8"))
-        except (ValueError, UnicodeDecodeError, OSError) as e:
+        except (ValueError, UnicodeDecodeError, OSError,
+                RecursionError) as e:
             erros.append(f"{rotulo}: {type(e).__name__}")
             continue
         if not isinstance(dados, dict):
