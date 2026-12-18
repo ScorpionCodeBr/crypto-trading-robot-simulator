@@ -336,9 +336,10 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   `intencoes_sombra.py` (shadow breakers, shadow risk, the real
   top-of-book and shadow order intents recorded every cycle; they
   block nothing live), `alerta_ciclo.py` (silence itself alerts), `alerta_cadeia.py`
-  (the checker chain that re-dispatches itself, and an issue alert a
-  human actually receives; its cadence is not guaranteed by the
-  runner), `ensaio_alerta.py` (the manual, separate rehearsal of
+  (the checker chain that re-dispatches itself, observed live keeping
+  cadence and collapsing a duplicate on 2026-12-18, plus an issue
+  alert whose delivery to a human is still unobserved; its cadence is
+  not guaranteed by the runner), `ensaio_alerta.py` (the manual, separate rehearsal of
   that issue channel: healthy live record or refusal, labeled
   synthetic silence, one bannered issue created and closed in the
   same run; built and tested, dispatched only by the owner --

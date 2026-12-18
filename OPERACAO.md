@@ -10,9 +10,11 @@ Paper trading only. This file records operational facts verified on
 > update at the end of this file), and the safe push was
 > adversarially fixed on 2026-12-18 (`SAFE_PUSH.md`). A hosted cycle
 > being rejected and retrying was then observed live (last section).
-> What is still unproven live: the checker chain's cadence and issue
-> alert (the host drops most scheduled runs; ruler R12 was reopened
-> for exactly that, and the chain below is code until observed).
+> Later on 2026-12-18 the checker chain was also observed live
+> keeping cadence and collapsing a duplicate (last section). What is
+> still unproven live is issue delivery to a human: the rehearsal is
+> built, not dispatched, and needs the owner's dated go-ahead, so
+> S20 and R12 stay open on that alone.
 
 ## The cycle push race, and why the fix is not live yet (slice S20)
 
@@ -379,3 +381,18 @@ and warns that re-arming past the bound is unverified. Cadence,
 concurrency groups, titles, markers and the rehearsal's design are
 unchanged; this is code and offline tests, not an observed alert.
 Paper trading only.
+
+## Update 2026-12-18 (last): cadence and duplicate collapse observed live
+
+This supersedes the "still owed" cadence and collapse observations
+above. Observed live, as recorded in `REGUAS.md`: three checker checks
+about 60 minutes apart (17:20, 18:21 and 19:21 UTC), and the duplicate
+collapse itself -- a scheduled run (50360588558) queued pending behind
+the self-dispatch sleep, the finishing run's log said it was already
+pending and the sole successor, dispatching nothing, and that scheduled
+run then checked green and took over the chain alone, no duplicate and
+no false issue. What remains unobserved is issue delivery to a human:
+the rehearsal (`ensaio-alerta.yml`) is built, was NOT dispatched, and
+needs the owner's dated go-ahead. S20 and R12 stay open on human
+delivery alone, and v1.0 is NOT declared while S20 is open. Paper
+trading only.

@@ -25,8 +25,8 @@ same-window only, which is what `python3 -m simulador.painel` (all
 models, fees, gate clocks) and `python3 -m simulador.julgamento_torneio`
 (each tournament thesis against both rulers since its own birth) do.
 A separate dated simulated robot cohort (`ROBOT_COHORT.md`,
-`state/coorte_robo/` once born) runs beside the live sample, never
-instead of it.
+`state/coorte_robo/`, born live 2026-12-18) runs beside the live
+sample, never instead of it.
 
 ## Map, by job
 
@@ -40,12 +40,15 @@ instead of it.
   lookup and anti-scam filter; manual CLI only, never the cycle).
 - **Persistence and safety:** `estado_atomico.py`,
   `ciclo_idempotente.py`, `fitas_idempotentes.py`, `credential_guard.py`,
-  `kill_switch.py`, `rede.py`, `alerta_ciclo.py`, `alerta_cadeia.py`.
+  `kill_switch.py`, `rede.py`, `alerta_ciclo.py`, `alerta_cadeia.py`,
+  `ensaio_alerta.py` (manual alert rehearsal, not dispatched),
+  `rotacao_registro.py` (rotation dry-run only).
 - **Evidence and gates:** `portao.py`, `evidencia_p1.py`,
   `evidencia_p2.py`, `evidencia_funding.py`, `regime_p1.py`,
   `reguas.py`, `validacao.py`, `metricas.py`, `backtest.py`,
   `julgamento_torneio.py`, `reconciliacao_estado.py`,
-  `custos_diagnostico.py`, `qualidade_dados.py`.
+  `custos_diagnostico.py`, `qualidade_dados.py`,
+  `short_reabertura.py` (offline design; shorts stay suspended).
 - **Shadows (record, never block the live sample):**
   `sombra_ciclo.py`, `livro_sombra.py`, `intencoes_sombra.py`,
   `risco_sombra.py`.

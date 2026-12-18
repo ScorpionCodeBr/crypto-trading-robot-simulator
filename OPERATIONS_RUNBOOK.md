@@ -80,8 +80,11 @@ because nothing is rented.
    A red test anywhere means the old version keeps running.
 3. Never deploy inside a cycle window. For paper this is already a
    lived lesson: a code push landing while the hourly cycle commits
-   state rejects the cycle's push and loses the hour
-   ([OPERACAO.md](OPERACAO.md), slice S20). The robot version of that
+   state used to reject the cycle's push and lose the hour; since
+   2026-12-17 the safe push fetches, merges and retries instead
+   (proved live 2026-12-18, run 50331646124, merge e7a5e8a; a real
+   same-file state conflict still stays red by design)
+   ([OPERACAO.md](OPERACAO.md), [SAFE_PUSH.md](SAFE_PUSH.md), S20). The robot version of that
    rule is stricter: deploy only when no cycle is running and the next
    is not imminent, and watch the first cycle after a deploy end to end.
 4. Rollback is flipping the symlink back to the previous named commit

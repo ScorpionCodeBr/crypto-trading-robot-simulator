@@ -54,7 +54,9 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    restrita (score ≤ 35 e momentum de 7 dias abaixo de −10%, stop de
    +10%) quando reabrirem. Estão suspensos porque o endpoint de
    funding de futuros da Binance é bloqueado por região a partir do
-   runner na nuvem; o funding não foi medido antes de 2026-12-16 e
+   runner na nuvem; o funding antes de 2026-12-16 foi cobrado como
+   zero ao vivo e é remedido a partir de taxas liquidadas da proxy
+   OKX onde dá para reconstruir, em linhas de correção auditáveis;
    desde então é medido/aplicado via proxy da OKX ainda não
    verificada, então nenhum short novo pode abrir até a verificação
    (shorts legados já abertos continuam sendo gerenciados e
@@ -265,8 +267,10 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   (breakers, risco, livro de ofertas real e intenções em sombra,
   registrados todo ciclo; não bloqueiam nada ao vivo),
   `alerta_ciclo.py` (o silêncio em si alerta), `alerta_cadeia.py`
-  (a cadeia de checagem que se redispara, e um alerta por issue que
-  um humano de fato recebe; a cadência não é garantida pelo runner),
+  (a cadeia de checagem que se redispara, observada viva mantendo a
+  cadência e colapsando uma duplicata em 2026-12-18, mais um alerta
+  por issue cuja entrega a um humano continua não observada; a
+  cadência não é garantida pelo runner),
   `ensaio_alerta.py` (o ensaio manual e separado desse canal de
   issue: registro vivo saudável ou recusa, silêncio sintético
   rotulado, uma issue com faixa explícita criada e fechada na mesma

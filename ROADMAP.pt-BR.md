@@ -41,6 +41,21 @@
 > inalteradas: simulador 21/22, engenharia do robô 17/20. Nenhum modelo
 > provou nada.
 
+> **Atualização 2026-12-18, depois da leitura das 18:10 UTC acima.**
+> Essa leitura foi superada: o checador foi então observado vivo
+> mantendo a cadência — três checagens a cerca de 60 minutos uma da
+> outra (17:20, 18:21 e 19:21 UTC) — e colapsando uma duplicata (o run
+> agendado 50360588558 ficou na fila atrás do sono do redisparo, virou
+> o único sucessor, checou verde e assumiu a cadeia sozinho; sem
+> duplicata, sem issue falsa). O token de workflow foi concedido em
+> 2026-12-17 e o push seguro do ciclo foi provado vivo em 2026-12-18
+> (run 50331646124, merge e7a5e8a). O que continua não observado é a
+> entrega da issue a um humano: o ensaio (`ensaio-alerta.yml`) está
+> construído, NÃO foi disparado e precisa do aval datado do dono. S20
+> e R12 continuam abertos só pela entrega a um humano; simulador
+> 21/22, engenharia do robô 17/20, a v1.0 NÃO está declarada e nenhum
+> modelo provou nada.
+
 ## Onde as coisas estão de fato
 
 - **Medição (portão P0): fechado em 2026-12-15.** Motor de decisão único
@@ -77,10 +92,12 @@ estados de ordem idempotente, adapter de testnet travado pelo portão com
 transporte mock, tratamento de segredos sem segredo real, kill switch
 ensaiado e aceitação final como usuário. A maior parte dessa lista
 entrou em 2026-12-17, em cinco frentes paralelas mais a integração
-delas; o que resta aberto ou bloqueado está nomeado fatia a fatia no
-`REGUAS.md` (push seguro do ciclo esperando token com escopo workflow,
-ponte estratégia→intenção, números pré-registrados de pré-trade, alerta
-agendado de silêncio, runbook de hospedagem e ensaio mock completo).
+delas, e o runbook de hospedagem e o ensaio mock completo fecharam
+depois. Fatias abertas hoje: S20, R02, R03 e R12 — nomeadas fatia a
+fatia no `REGUAS.md` (S20 e R12 só pela entrega da issue a um humano,
+R02 aberto até a próxima amostra por decisão datada, nunca trocado no
+meio da P1, e R03 pelos números pré-trade do próprio robô, um
+pré-registro da P2 e decisão de risco do dono).
 O que mudaria decisões vivas
 entra como sombra/diagnóstico/flag desligada, ou espera decisão datada
 do dono — a amostra do P1 nunca é quebrada em silêncio.
