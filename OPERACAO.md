@@ -470,3 +470,55 @@ closed 22:09:53Z in the same run, bannered as not a real silence.
 That proves POST plus closure with the workflow's own token.
 Whether the mention notification reached a human is still
 unobserved: R12/S20 stay open until the owner confirms receipt.
+
+## Update 2026-12-18 (manual CLI): alerta_ciclo judges the wallets too
+
+The named queue slice, built as its own noted change because it widens
+what the manual CLI's exit code means. The live chain has judged every
+wallet since the wallet switch above, but `PYTHONPATH=src python -m
+simulador.alerta_ciclo` still judged only the control, so a person
+checking by hand could read OK, exit 0, over a wallet stopped for six
+control cycles. It no longer can.
+
+**The exit is now the whole tree's.** `main` reuses the chain's own
+judge (`alerta_carteiras.verificar_carteiras` -- the same missed
+control cycles, two alert and six read as stopped, the same
+last-row-only claim, no second logic to drift) over the control
+record's own directory, and exits with the worse of the two codes,
+exactly as the chain already did: 0 only when the control is fresh
+*and* no recorded sleeve or cohort wallet is silent, unreadable or in
+the future; 1 for a late control, a wallet two cycles behind or a
+clock problem; 2 for a dead or unreadable control, a wallet six cycles
+behind, or a wallet record that cannot be read. Failing wallets are
+named, at most 100 listed (the wallet issue body's own cap) with the
+omitted count stated and the code covering the whole set, names inert
+so a directory name cannot paint the terminal. The control's 2.5h/6h,
+its lines and its what-to-check list are untouched; the one word that
+can change is the first, which reads ALERT when a wallet is down
+behind a fresh control, because a hurried reader's first word must be
+the tree's, not the control's alone (`[ok]` beside it still names the
+control's own state). A control CSV copied out of its tree says 0
+wallets were beside it and the reading is the control alone; an
+unreadable control names the wallets unchecked and claims no wallet
+health -- neither is dressed as wallets verified. A mistyped `--agora`
+is now a usage error, not a traceback.
+
+**No compatibility flag, deliberately.** No workflow or script
+consumes this CLI's code -- the chain runs its own
+`alerta_cadeia verificar-e-alertar` step -- and the `--agora` rehearsal
+reads the same, so a `--so-controle` escape would only keep the defect
+available. `alerta_ciclo.verificar` itself stays control-only: the
+chain and the rehearsal call it and then judge wallets themselves, and
+widening it would double-judge and change their decisions behind their
+backs. No workflow, permission, cadence, threshold, cycle path or state
+changed; the CLI is still read-only and standard library only. What the
+wallet half cannot see is the wallet switch's declared list above,
+unchanged: no sleeve or retirement registry, last row only, values
+unjudged -- a manual OK proves cycles were recorded, not that they were
+right. Proven on a copy of the real tree judged half an hour after its
+last control cycle: the output gained exactly one line (`wallets: 33
+checked, none silent or unreadable`), exit 0 before and after, for
+about 3.7 ms of CPU (1.6 to 5.4 ms median, bounded tails per wallet;
+500 stopped wallets read in about 58 ms with the listing capped). Code
+and offline tests only: S20/R12 still wait on the same human-delivery
+observation as above. Paper trading only.
