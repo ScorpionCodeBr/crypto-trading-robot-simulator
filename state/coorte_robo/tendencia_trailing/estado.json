@@ -1,21 +1,21 @@
 {
-  "chave": "2026-12-18T17:57:23.057361+00:00",
-  "ciclo": 1,
+  "chave": "2026-12-18T18:58:57.461988+00:00",
+  "ciclo": 2,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
     "caixa_usd": 9400.0,
     "posicoes": {
       "litecoin": {
-        "qtd": 14.601497,
         "preco_medio": 41.05058417999862,
+        "qtd": 14.601497,
         "ciclo_entrada": 1,
         "maior_fechamento": 41.07
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9999.1,
+  "valor_total_usd": 10005.52,
   "taxas_acumuladas_usd": 0.6,
   "trades_total": 1,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

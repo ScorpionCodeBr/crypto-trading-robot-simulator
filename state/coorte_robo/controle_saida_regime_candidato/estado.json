@@ -1,23 +1,23 @@
 {
-  "chave": "2026-12-18T17:57:23.057361+00:00",
-  "ciclo": 1,
+  "chave": "2026-12-18T18:58:57.461988+00:00",
+  "ciclo": 2,
   "tese": "controle_saida_regime_candidato",
   "versao": "controle_saida_regime_candidato-v1",
   "carteira": {
     "caixa_usd": 8400.0,
     "posicoes": {
-      "tron": {
-        "qtd": 2843.801742,
-        "preco_medio": 0.2810322492626837
-      },
       "litecoin": {
-        "qtd": 19.468506,
-        "preco_medio": 41.05091633717321
+        "preco_medio": 41.05091633717321,
+        "qtd": 19.468506
+      },
+      "tron": {
+        "preco_medio": 0.2810322492626837,
+        "qtd": 2843.801742
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9997.9,
+  "valor_total_usd": 10007.32,
   "taxas_acumuladas_usd": 1.6,
   "trades_total": 2,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

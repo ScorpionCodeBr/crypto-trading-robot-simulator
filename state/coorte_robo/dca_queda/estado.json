@@ -1,43 +1,43 @@
 {
-  "chave": "2026-12-18T17:57:23.057361+00:00",
-  "ciclo": 1,
+  "chave": "2026-12-18T18:58:57.461988+00:00",
+  "ciclo": 2,
   "tese": "dca_queda",
   "versao": "dca_queda-v1",
   "carteira": {
     "caixa_usd": 8400.0,
     "posicoes": {
-      "bitcoin": {
-        "qtd": 0.008741,
-        "preco_medio": 45715.02526159732,
+      "binancecoin": {
+        "preco_medio": 442.60339485893,
+        "qtd": 0.90284,
         "ciclo_entrada": 1,
-        "tranches": 1,
-        "preco_ultima_tranche": 45712.07
+        "preco_ultima_tranche": 442.4,
+        "tranches": 1
+      },
+      "bitcoin": {
+        "preco_medio": 45715.02526159732,
+        "qtd": 0.008741,
+        "ciclo_entrada": 1,
+        "preco_ultima_tranche": 45712.07,
+        "tranches": 1
       },
       "ethereum": {
-        "qtd": 0.266943,
         "preco_medio": 1496.947549390956,
+        "qtd": 0.266943,
         "ciclo_entrada": 1,
-        "tranches": 1,
-        "preco_ultima_tranche": 1496.45
+        "preco_ultima_tranche": 1496.45,
+        "tranches": 1
       },
       "solana": {
-        "qtd": 6.964883,
         "preco_medio": 57.3735447224953,
+        "qtd": 6.964883,
         "ciclo_entrada": 1,
-        "tranches": 1,
-        "preco_ultima_tranche": 57.34
-      },
-      "binancecoin": {
-        "qtd": 0.90284,
-        "preco_medio": 442.60339485893,
-        "ciclo_entrada": 1,
-        "tranches": 1,
-        "preco_ultima_tranche": 442.4
+        "preco_ultima_tranche": 57.34,
+        "tranches": 1
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9997.82,
+  "valor_total_usd": 10004.92,
   "taxas_acumuladas_usd": 1.6,
   "trades_total": 4,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

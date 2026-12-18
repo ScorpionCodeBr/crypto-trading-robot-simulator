@@ -1,19 +1,19 @@
 {
-  "chave": "2026-12-18T17:57:23.057361+00:00",
-  "ciclo": 1,
+  "chave": "2026-12-18T18:58:57.461988+00:00",
+  "ciclo": 2,
   "tese": "reversao",
   "versao": "reversao-v1",
   "carteira": {
     "caixa_usd": 9600.0,
     "posicoes": {
       "near": {
-        "qtd": 171.526176,
-        "preco_medio": 2.32967357439345
+        "preco_medio": 2.32967357439345,
+        "qtd": 171.526176
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9999.31,
+  "valor_total_usd": 10001.03,
   "taxas_acumuladas_usd": 0.4,
   "trades_total": 1,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
