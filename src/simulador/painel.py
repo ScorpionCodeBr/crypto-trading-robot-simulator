@@ -81,7 +81,8 @@ def _drawdown_max_pct(valores: list[float]) -> float:
 def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG) -> dict:
     estado = json.loads((pasta / "estado.json").read_text(encoding="utf-8"))
     evolucao = _ler_csv(pasta / "evolucao.csv")
-    precos = _ultimos_precos(_ler_csv(pasta / "historico.csv"))
+    historico = _ler_csv(pasta / "historico.csv")
+    precos = _ultimos_precos(historico)
     posicoes = estado.get("posicoes", {})
 
     taxa_fechamento, sem_preco = 0.0, []
@@ -106,6 +107,22 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG) -> dict:
             "trade/taxa registrados (a taxa foi descontada da "
             "quantidade, o valor não está inflado; contadores "
             "subestimam — OPERACAO.md). História não reescrita")
+    # Per-position legacy label (2026-12-18 hidden-client finding):
+    # the zero-counters detector above misses a model that later
+    # traded (take_profit held 3 shorts its history never opened).
+    # An open position whose coin has no opening row in its direction
+    # ("compra" long, "short" short) is named, never rewritten.
+    aberturas = {(r.get("moeda"), r.get("acao")) for r in historico}
+    sem_abertura = sorted(
+        moeda for moeda, p in posicoes.items()
+        if (moeda, "short" if p.get("tipo") == "short" or p["qtd"] < 0
+            else "compra") not in aberturas)
+    if sem_abertura and not avisos:
+        avisos.append(
+            "resíduo legado rotulado: posição aberta sem linha de "
+            "abertura no histórico (" + ", ".join(sem_abertura)
+            + "); contadores podem subestimar aberturas, história "
+            "não reescrita")
     if sem_preco:
         avisos.append("sem preço registrado para fechar: "
                       + ", ".join(sorted(sem_preco)))

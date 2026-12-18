@@ -311,6 +311,7 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     from datetime import datetime as _dt
     from simulador.governador import avaliar_governador, pontos_da_evolucao
     _precos_antes = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
+    _valor_inicio = carteira.valor_total(_precos_antes)
     _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
     governador = avaliar_governador(
         pontos_da_evolucao(_linhas_evolucao),
@@ -418,7 +419,8 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
             decisoes=decisoes, posicoes_antes=_posicoes_antes,
             posicoes_depois={m: dict(p)
                              for m, p in carteira.posicoes.items()},
-            caixa_inicio_usd=_caixa_inicio, config=config)
+            caixa_inicio_usd=_caixa_inicio, config=config,
+            valor_atual_usd=_valor_inicio if _valor_inicio > 0 else None)
         if _sombra["gravadas"] or _sombra["divergencias"]:
             print(f"[{variante}] Shadow intents: {_sombra}")
     except Exception as _e:  # noqa: BLE001 -- shadow must not end the sample

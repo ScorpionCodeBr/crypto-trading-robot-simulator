@@ -319,7 +319,8 @@ def carregar_estado(caminho: Path) -> dict:
     # everywhere raises instead of inventing an empty wallet. Only a
     # genuinely absent state means a new wallet. Durability only --
     # no decision, size or score changes.
-    dados, origem = carregar_com_recuperacao(caminho)
+    dados, origem = carregar_com_recuperacao(
+        caminho, chaves_obrigatorias=("caixa_usd", "ciclos"))
     if origem == "ausente":
         return {"caixa_usd": None, "posicoes": {}, "ciclos": 0, "trades": 0}
     if origem != "principal":

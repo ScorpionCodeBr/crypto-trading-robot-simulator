@@ -134,16 +134,18 @@ def test_todos_os_modelos_vivos_mapeiam_um_para_um():
                    for _, e in sombra["intencoes"]), variante
 
 
-def test_guarda_recusa_a_fatia_de_8_por_cento_que_o_vivo_negocia():
-    # A real mismatch the tape exists to surface before P2, not a
-    # number this slice may change (R03 pre-registers them): the live
-    # 8% sleeve buys US$ 800; the guard's per-coin cap is 4%.
+def test_guarda_aceita_a_fatia_registrada_de_8_por_cento():
+    # Until 2026-12-18 the guard's global 4% cap refused this legal
+    # US$ 800 slice (3 of the tape's first 7 buys). R03 derived each
+    # model's cap from its frozen numbers (PRE_TRADE_LIMITS.md) and
+    # the tape now judges per model; the control at US$ 800 is still
+    # refused (tests/test_integracao_2026_12_18.py).
     carteira = Carteira(Config())
     _, sombra, caixa = _ciclo(carteira, [SeriePrecos("bitcoin", ALTA)],
                               "controle_saida_regime_candidato")
     (intencao, evidencia), = sombra["intencoes"]
     assert intencao.valor_usd == 800.0
-    assert _guarda(intencao, evidencia, caixa) == "per_coin_cap_exceeded"
+    assert _guarda(intencao, evidencia, caixa) == "ok"
     assert Config().max_por_moeda_pct == 0.04  # unchanged here
 
 

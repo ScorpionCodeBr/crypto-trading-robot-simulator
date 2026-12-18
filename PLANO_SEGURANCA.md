@@ -44,9 +44,16 @@
 
 These limits live in the code and on the server, not on goodwill:
 
-- **Maximum per trade:** 16% of capital (long), 8% (short).
+- **Maximum per trade (corrected 2026-12-18):** the old "16% long"
+  line here was stale -- the default slice became 4% on 2026-12-11
+  and theses register their own sizing (3.75-80% in paper; see
+  PRE_TRADE_LIMITS.md, derived from each thesis's frozen numbers).
+  The robot's hard per-trade number is a P2 pre-registration, not
+  this paragraph; no number is invented here. Short slice in paper:
+  8%, and new shorts stay suspended by the funding gate.
 - **Maximum per day:** the day's trades combined do not exceed a cap
-  set by the owner.
+  set by the owner. That daily-turnover cap has never been defined
+  (named 2026-12-18); it belongs to the same P2 pre-registration.
 - **Maximum loss per day:** if hit, the robot stops trading until
   the next day.
 - **Minimum reserve:** 20% always in USDC — the robot never invests

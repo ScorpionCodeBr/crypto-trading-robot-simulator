@@ -141,11 +141,19 @@ SIMULADOR_V1 = (
        "with divergences named (including labelled legacy residue).",
        "closed",
        "estado_atomico.py wired into salvar/carregar_estado "
-       "(tmp+fsync+replace, backups, loud recovery, hash-chained "
-       "journal tested offline); reconciliacao_estado.py replays "
-       "history against state, legacy labelled, clean on the live "
-       "record 2026-12-17. Limits: journal not wired to the cycle, "
-       "cash/shorts not replayed (declared in the output)"),
+       "(tmp+fsync+replace, backups, loud recovery; 2026-12-18: a "
+       "file that parses but lacks caixa_usd/ciclos is unreadable, "
+       "never a silent new wallet, journal recovers after a crash); "
+       "reconciliacao_estado.py now replays cash and shorts too "
+       "(2026-12-18: 17/20 models to the cent, controle/"
+       "take_profit/reversao named for events the history never "
+       "recorded; a ghost position is no longer approved). Declared "
+       "live defect fix, at most 1 cent per affected trade: stop and "
+       "short-close fees are rounded exactly as recorded (P0.5), "
+       "and the governor no longer rounds drawdown before judging "
+       "(NaN pauses). Limits: journal not wired to the cycle; no "
+       "cycle idempotency guard yet and funding still charges a "
+       "fixed hour per cycle -- both named queue items, 2026-12-18"),
     _f("S18", "Risk diagnostics and shadow limits",
        "Correlation/beta/volatility/stress over the snapshots; daily "
        "loss limit and kill switch in shadow (records what it would "
@@ -169,19 +177,20 @@ SIMULADOR_V1 = (
        "Cycle commit survives a concurrent push (fetch/merge/retry, "
        "never force) in the live workflow, and a stalled cycle raises "
        "an actionable alert.", "open",
-       "scripts/push_estado.sh tested (tests/test_push_estado.py) "
-       "and ACTIVATED in agendado.yml on 2026-12-17 after the owner "
-       "granted the 'workflow' scope (fetch-depth 0 so the merge has "
-       "a base); alerta-ciclo.yml added the same day, rehearsed "
-       "green/red locally. Live reading 2026-12-17: cycle run "
-       "50150222014 pushed state through the script ('pushed on "
-       "attempt 1', commit d8a8440), a second cycle followed "
-       "(57147c9), and alerter run 50146197161 read green ('last "
-       "cycle 0.7h ago'). Still open, honestly: no concurrent push "
-       "has yet rejected a live cycle, so the fetch/merge/retry "
-       "path is proven by tests, not by a live race; and 100% on "
-       "either ruler is barred until the evidence gate (P1) and "
-       "the quality gates are met in their own terms"),
+       "push_estado.sh active since 2026-12-17 and adversarially "
+       "fixed 2026-12-18 (SAFE_PUSH.md: the last merge now gets its "
+       "push, FETCH_HEAD instead of a refspec assumption, fetch "
+       "failures retry with backoff, failed state kept as a run "
+       "artifact, 120-minute job timeout; 9 local race tests, "
+       "including a concurrent push landing between commit and "
+       "push). Still open, honestly, on both halves: no hosted "
+       "cycle has yet been rejected, so fetch/merge/retry has no "
+       "live evidence (executable ~40-second-window plan in "
+       "SAFE_PUSH.md); and the hourly alerter schedule is mostly "
+       "dropped by the host (observed runs 23:56, 05:57, 13:27 UTC "
+       "on 2026-12-17/18), so the written alert bound is not what "
+       "runs live -- see R12, reopened. v1.0 is NOT declared while "
+       "S20 is open"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
        "Portuguese, one consistent version, all test-checked.",
@@ -208,27 +217,36 @@ ROBO_PRONTO_PARA_PORTAO = (
        "Strategy emits intents (reason, reference price, validity), "
        "never orders; paper and adapter consume the same contract.",
        "open",
-       "one contract since 2026-12-17 (intencao.IntencaoOrdem: reason, "
-       "reference price, validity, reduce-only, exact close quantity; "
-       "paper reads it directly, testnet.OrderIntent is only its guard "
-       "projection) and a live shadow tape (intencoes_sombra.py: after "
-       "each cycle persists, one intent per trade actually made, from "
-       "the decision rows + the before/after book, equivalence checked "
-       "against that record, divergences named, offline guard verdict "
-       "recorded, fail-open; all 20 live models map 1:1 in tests, and "
-       "the tape already shows 8-12% slices refused by the guard's 4% "
-       "per-coin cap -- R03 numbers, not changed here). NOT closed: "
-       "the strategy still trades directly and the intent is "
-       "reconstructed after the trade; emitting before execution and "
-       "consuming it back belongs to a new sample or a dated decision, "
-       "with this tape as the trade-for-trade oracle"),
+       "one contract and a live shadow tape since 2026-12-17; "
+       "2026-12-18 the intent-first engine exists behind an OFF "
+       "flag (intencao_primeiro.py, INTENT_FIRST.md; the live path "
+       "is untouched byte for byte) with measured equivalence: 20 "
+       "models x 5 recorded snapshots, 9,000 cycles, 8,297 trades, "
+       "0 decisions/fees/cooldowns/funding different, persisted "
+       "state identical in 8,862/9,000 and cents apart in the rest "
+       "(worst US$ 0.04, live branches that commit unrounded "
+       "dollars); the live tape reproduces exactly. NOT closed: "
+       "the live cycle still trades directly. What remains is one "
+       "dated owner decision -- switch mid-P1-sample, or at the "
+       "next sample (recommended), deciding the tournament dust "
+       "rule with it (a trim remainder under US$ 25 is deleted "
+       "unpaid live, never observed in 9,000 cycles; the new path "
+       "refuses such a plan whole)"),
     _f("R03", "Pre-trade risk",
        "Per-asset/total/direction exposure, max order size, deviation "
        "vs reference price (fat-finger), daily loss limit; numbers "
        "registered, refusals recorded.", "open",
-       "order_machine.pre_trade_check covers every leg and records "
-       "refusals, but PreTradeLimits deliberately has no defaults: "
-       "the numbers are pre-registered at P2, not invented by code"),
+       "paper side derived 2026-12-18 (limites_pre_trade.py, "
+       "PRE_TRADE_LIMITS.md): the guard's global 4% cap was a defect "
+       "(it refused 3 of the tape's first 7 legal buys, US$ 800/800/"
+       "600); per-thesis caps now come from each thesis's frozen "
+       "numbers, aggregate direction exposure is checked for the "
+       "first time, refusals are recorded, and the shadow tape "
+       "judges per model. Still open: the ROBOT's numbers (whether "
+       "an 80%-in-one-coin paper envelope may run at all, slippage "
+       "tolerance, daily turnover -- never defined -- binding "
+       "daily-loss definition) are a P2 pre-registration and an "
+       "owner risk decision, not code defaults"),
     _f("R04", "Idempotent order state machine",
        "Sent/partial/filled/rejected/expired persisted; deterministic "
        "client id; restart resumes without duplicating an order.",
@@ -277,21 +295,19 @@ ROBO_PRONTO_PARA_PORTAO = (
        "evidence and same declared limits"),
     _f("R12", "Health, alerts and dead-man's switch",
        "Cycle health structured; silence itself alerts within a "
-       "stated bound.", "closed",
-       "monitoramento.py computes health/dead-man status, the panel "
-       "shows a late cycle, and alerta_ciclo.py (2026-12-17, tested, "
-       "stdlib-only, read-only) exits 1 late / 2 dead-no-data-"
-       "unreadable with a stated bound (hourly checker: within one "
-       "interval of the 2.5h/6h thresholds, plus host jitter); the "
-       "alerta-ciclo.yml activated 2026-12-17 once the 'workflow' "
-       "scope was granted, rehearsed green/red locally. Closed "
-       "2026-12-17 on its stated criterion, read from the runs: "
-       "dispatched alerter run 50146197161 green ('OK, last cycle "
-       "0.7h ago', thresholds 2.5h/6h, hourly schedule in the "
-       "workflow) and the cycle push half verified live (run "
-       "50150222014, 'push_estado: pushed on attempt 1'). Declared "
-       "residuals: the red path is rehearsed locally, not yet seen "
-       "live, and host schedule jitter can delay a checker"),
+       "stated bound.", "open",
+       "REOPENED 2026-12-18 on live evidence, not hidden: it was "
+       "closed 2026-12-17 on a stated bound (hourly checker, within "
+       "one interval of the 2.5h/6h thresholds), but the host "
+       "scheduler drops most scheduled alerter runs -- observed "
+       "23:56, 05:57 and 13:27 UTC on 2026-12-17/18, gaps of about "
+       "6-7.5 hours -- so silence does NOT alert within the stated "
+       "bound, and no honest bound can be declared from a scheduler "
+       "that drops runs without a guarantee. monitoramento.py, "
+       "alerta_ciclo.py and the panel's late-cycle reading still "
+       "work when they run; closing again needs a checker whose "
+       "cadence this project controls (for example the same "
+       "self-dispatch chain the cycle uses), observed live"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),
@@ -326,12 +342,19 @@ ROBO_PRONTO_PARA_PORTAO = (
     _f("R19", "End-to-end mock rehearsal, adversarial",
        "Decision -> intent -> risk -> adapter (mock) -> fills -> "
        "reconciliation -> panel, including timeout, rejection, "
-       "partial fill and kill switch.", "open",
-       "every piece is rehearsed against the mock and the R02 shadow "
-       "tape now supplies real cycle intents, but one chain from a "
-       "strategy decision to the panel still needs the strategy to "
-       "emit before execution (R02's remaining step); a test-only "
-       "glue would fake it"),
+       "partial fill and kill switch.", "closed",
+       "closed 2026-12-18 as a MOCK rehearsal, limits in the same "
+       "sentence (ensaio_mock.py, INTENT_FIRST.md): one chain from a "
+       "real strategy decision (seven real US$ 400 buys) through the "
+       "mandatory pre-trade check to the panel, with timeout after "
+       "executing (learned by query, no double position), timeout "
+       "before executing (UNKNOWN, never assumed failed), rejection, "
+       "partial fill and a kill switch engaged mid-cycle (opening "
+       "refused before send, reduce-only close still fills); "
+       "reconciliation clean, the real panel code reads the result. "
+       "Against a behaviour mock with explicit rehearsal numbers, "
+       "scripted fills and no fee model -- never testnet or market "
+       "evidence, and P1 has not passed"),
     _f("R20", "Denominators, roadmap and version",
        "Same criterion as S21: closed rulers in code, current roadmaps, one consistent version, test-checked.", "closed", "reguas.py/REGUAS.md"),
 )

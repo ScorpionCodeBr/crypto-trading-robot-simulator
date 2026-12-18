@@ -264,7 +264,8 @@ def intencoes_do_ciclo(*, modelo: str, ciclo: int, agora: str,
 def veredito_guarda(intencao: IntencaoOrdem, *, agora: str,
                     caixa_inicio_usd: float, posicao_antes_usd: float,
                     config: Config = DEFAULT_CONFIG,
-                    kill_switch_active: bool = False) -> str:
+                    kill_switch_active: bool = False,
+                    valor_atual_usd: float | None = None) -> str:
     """``ok`` or the offline guard's refusal codes, comma-joined.
 
     Cycle-start cash is the declared context: the shadow does not
@@ -277,10 +278,25 @@ def veredito_guarda(intencao: IntencaoOrdem, *, agora: str,
         projetada = para_testnet(intencao, agora=agora)
     except ValueError as erro:
         return f"projecao_recusada: {erro}"
-    veredito = validate_order_intent(projetada, GuardContext(
-        cash_usd=max(float(caixa_inicio_usd), 0.0),
-        existing_position_usd=abs(float(posicao_antes_usd)),
-        kill_switch_active=kill_switch_active, config=config))
+    # R03 wiring (2026-12-18): judge the intent against THIS model's
+    # registered cap/reserve (limites_pre_trade), not the guard's old
+    # global 4% default, which refused 3 of the tape's first 7 legal
+    # buys. Shadow only -- no decision, size or sample changes. An
+    # unknown model keeps the historical context, named by the tape.
+    try:
+        from simulador.limites_pre_trade import limites_do_modelo
+        contexto = limites_do_modelo(
+            intencao.modelo, config=config,
+            valor_atual_usd=valor_atual_usd).contexto_guarda(
+                caixa_usd=max(float(caixa_inicio_usd), 0.0),
+                posicao_existente_usd=abs(float(posicao_antes_usd)),
+                kill_switch_ativo=kill_switch_active)
+    except (ValueError, KeyError):
+        contexto = GuardContext(
+            cash_usd=max(float(caixa_inicio_usd), 0.0),
+            existing_position_usd=abs(float(posicao_antes_usd)),
+            kill_switch_active=kill_switch_active, config=config)
+    veredito = validate_order_intent(projetada, contexto)
     return "ok" if veredito.ok else ",".join(veredito.codes)
 
 
@@ -288,7 +304,8 @@ def registrar_intencoes_sombra(caminho: Path, *, modelo: str, ciclo: int,
                                agora: str, decisoes: list[dict],
                                posicoes_antes: dict, posicoes_depois: dict,
                                caixa_inicio_usd: float,
-                               config: Config = DEFAULT_CONFIG) -> dict:
+                               config: Config = DEFAULT_CONFIG,
+                               valor_atual_usd: float | None = None) -> dict:
     """Append this cycle's shadow intents/divergences, idempotently.
 
     A cycle with no trade and no divergence writes nothing (the tape
@@ -305,7 +322,8 @@ def registrar_intencoes_sombra(caminho: Path, *, modelo: str, ciclo: int,
         guarda = veredito_guarda(
             intencao, agora=agora, caixa_inicio_usd=caixa_inicio_usd,
             posicao_antes_usd=evidencia["quantidade_antes"]
-            * intencao.preco_referencia, config=config)
+            * intencao.preco_referencia, config=config,
+            valor_atual_usd=valor_atual_usd)
         recusadas += guarda != "ok"
         linhas.append({
             "quando": agora, "ciclo": ciclo, "modelo": modelo,
