@@ -10,7 +10,7 @@
 > perdido; o `REGUAS.md` explica a diferença e traz sempre a contagem
 > atual. Nada aqui é promessa de lucro. Só dinheiro fictício.
 
-> **Atualização 2026-12-18 (0.5.0).** O `REGUAS.md` lê agora simulador
+> **Atualização 2026-12-18 (0.6.0).** O `REGUAS.md` lê agora simulador
 > 21/22 e engenharia do robô 17/20; as fatias abertas estão nomeadas lá,
 > e a lista de 2026-12-17 abaixo do que restava aberto (token de workflow,
 > ponte de intenção, alerta de silêncio, runbook, ensaio em mock) é
@@ -20,7 +20,11 @@
 > amostra (decisão datada do autor). O checador de silêncio agora é uma
 > cadeia que se redispara, com alerta por issue — construída, ainda não
 > observada viva, então R12/S20 continuam abertos. Nenhum modelo provou
-> nada; evidência de calendário nunca é fingida.
+> nada. A 0.6.0 adiciona o design offline de reabertura de short
+> (sombra; shorts seguem suspensos), a rotação de registro em ensaio
+> com prova de equivalência (sem modo no lugar) e correções dos
+> clientes ocultos (NaN não passa mais no filtro anti-golpe). Réguas
+> inalteradas; evidência de calendário nunca é fingida.
 
 ## Onde as coisas estão de fato
 

@@ -233,15 +233,31 @@ main), or a manual cancellation during the sleep. Resurrect: the
 kept hourly schedule bootstraps it whenever the host delivers one
 (observed: hours, not minutes -- that gap is the residual risk, and
 an external watcher is still the only cure, none claimed); a human
-can always dispatch it by hand. The issue channel can be rehearsed
-without touching the sample: run `verificar-e-alertar` locally
-against a stale copy of `evolucao.csv` with a token, confirm the
-issue and the mention notification, then run it against the live
-record and watch it close itself.
+can always dispatch it by hand.
+
+**The issue rehearsal, corrected 2026-12-18 (read-only observation
+of the live chain, run 50348233141): do NOT rehearse locally.** An
+earlier version of this section said to run `verificar-e-alertar`
+locally against a stale copy with a token. That is safe for the
+sample but proves the wrong channel: the issue author would be the
+local token, never the workflow's `github.token`, so the workflow's
+`issues: write` permission and the bot-to-owner mention -- the two
+things never observed -- stay unexercised, at the price of a public,
+permanent false alarm with no rehearsal label, and a dedup-title
+collision that could mute a real silence of equal severity. The
+named queue item instead: a SEPARATE manual workflow (never a
+dispatch into `alerta-ciclo.yml`, which would queue behind the
+sleeping checker and contaminate the cadence/collapse observation)
+with the same minimal permissions, a synthetic stale CSV generated
+on the runner, an explicit rehearsal banner in the body (small
+tested code change), a window with a provably healthy cycle, and
+closure against the live record right after. Even then the run
+proves POST plus closure; "reached a human" closes only with the
+owner confirming the notification -- a human act, never faked.
 
 **What remains to observe live before R12 (and S20's alert half)
 close:** the chain actually keeping an hourly cadence across
 several self-dispatched runs with no duplicates; a schedule firing
 mid-sleep collapsing to one chain; and the issue alert reaching the
-owner (rehearsal above or a real silence). Until then both stay
+owner (the redesigned rehearsal above, or a real silence). Until then both stay
 open: this section is code and a bound, not an observed alert.

@@ -70,7 +70,14 @@ SIMULADOR_V1 = (
        "P&L marked partly measured everywhere, new shorts off in code "
        "until verified.", "closed",
        "funding_liquidado.py, evidencia_funding.py; the 7-day clock "
-       "itself is a declared gate, not this slice"),
+       "itself is a declared gate, not this slice. 2026-12-18: the "
+       "offline short-reopening design exists in shadow "
+       "(short_reabertura.py, SHORT_REOPENING.md) -- recomputed "
+       "funding evidence plus an express dated decision, "
+       "fail-closed, real-hours funding and exact-quantity buy-back "
+       "for a NEW sample, take_profit birth manifest; nothing "
+       "wired, shorts stay suspended, completing the clock opens "
+       "nothing"),
     _f("S05", "Frozen, versioned theses and swap rule",
        "Theses immutable per version; swap only under the "
        "pre-registered criterion, in code.", "closed",
@@ -369,7 +376,14 @@ ROBO_PRONTO_PARA_PORTAO = (
        "Code and a bound are not an observed alert: R12 closes "
        "only after the chain is seen live keeping cadence across "
        "several self-dispatched runs, a mid-sleep schedule "
-       "collapsing to one chain, and the issue reaching a human"),
+       "collapsing to one chain, and the issue reaching a human. "
+       "First live reading 2026-12-18 17:26 UTC: checker run "
+       "50348233141 checked green before its sleep (the workflow "
+       "token's issue READ works live; the write has never been "
+       "exercised), no successor, duplicate or issue yet -- six "
+       "minutes of chain, cadence/collapse/delivery all still to "
+       "observe; the local issue rehearsal was judged to prove the "
+       "wrong channel and redesigned in OPERACAO.md, not run"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),

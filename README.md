@@ -308,7 +308,7 @@ The HTML report is also kept as an artifact for 30 days.
 
 ## Structure
 
-53 modules in `src/simulador/`, grouped by the job they do. A test
+55 modules in `src/simulador/`, grouped by the job they do. A test
 (`tests/test_readme_estrutura.py`) fails when a module is added or
 removed without this list following, so it cannot quietly go stale
 again -- it listed 11 modules on 2026-12-18 while the package held 51.
@@ -333,7 +333,10 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   runner), `fitas_idempotentes.py` (the pre-thesis shadow tapes read
   the wallets' cycle identity, so a retried cycle observes nothing
   twice),
-  `monitoramento.py` (structured events and cycle health).
+  `monitoramento.py` (structured events and cycle health),
+  `rotacao_registro.py` (record rotation dry-run: read-only
+  inventory, plan, copy rehearsal with equivalence proof; no
+  in-place mode -- `RECORD_ROTATION.md`).
 - **Market lookup** -- `dex.py` (DEX pairs, public API, no key,
   read-only), `antigolpe.py` (risk filters for those pairs; passing
   them does not mean a token is safe).
@@ -353,7 +356,10 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   birth, no verdict before the floor), `reconciliacao_estado.py`
   (history replayed against state, divergences named),
   `custos_diagnostico.py` (gross vs every cost), `validacao.py`
-  (honest validation diagnostics, never gate evidence), `reguas.py`
+  (honest validation diagnostics, never gate evidence),
+  `short_reabertura.py` (offline short-reopening design: recomputed
+  funding evidence plus a dated decision, fail-closed; shorts stay
+  suspended -- `SHORT_REOPENING.md`), `reguas.py`
   (the closed denominators behind every percentage; generates
   `REGUAS.md`).
 - **Commands and reports** -- `main.py` (CLI: score, backtest, dex,

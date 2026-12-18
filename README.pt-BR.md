@@ -239,7 +239,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-53 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+55 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -265,7 +265,10 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   `fitas_idempotentes.py` (as fitas em sombra anteriores às teses leem
   a identidade de ciclo das carteiras, então um ciclo repetido não
   observa nada duas vezes), `monitoramento.py`
-  (eventos estruturados e saúde do ciclo).
+  (eventos estruturados e saúde do ciclo), `rotacao_registro.py`
+  (rotação de registro em ensaio: inventário só-leitura, plano e
+  cópia com prova de equivalência; sem modo no lugar —
+  `RECORD_ROTATION.md`).
 - **Busca de mercado** — `dex.py` (pares de DEX, API pública, sem
   chave, só leitura), `antigolpe.py` (filtros de risco desses pares;
   passar neles não significa que o token é seguro).
@@ -286,7 +289,10 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   do piso), `reconciliacao_estado.py` (histórico reproduzido contra o
   estado, divergências nomeadas), `custos_diagnostico.py` (bruto
   contra cada custo), `validacao.py` (diagnósticos honestos de
-  validação, nunca evidência de portão), `reguas.py` (os denominadores
+  validação, nunca evidência de portão), `short_reabertura.py`
+  (design offline de reabertura de short: evidência de funding
+  recomputada mais decisão datada, fechado por padrão; shorts seguem
+  suspensos — `SHORT_REOPENING.md`), `reguas.py` (os denominadores
   fechados por trás de cada porcentagem; gera `REGUAS.md`).
 - **Comandos e relatórios** — `main.py` (CLI: score, backtest, dex,
   relatorio, ciclo, autoavaliacao, relatorio-financeiro, portao-p1,

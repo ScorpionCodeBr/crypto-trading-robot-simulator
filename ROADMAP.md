@@ -10,7 +10,7 @@
 > explains the difference and always carries the current count.
 > Nothing here is a promise of profit. Paper trading only.
 
-> **Update 2026-12-18 (0.5.0).** `REGUAS.md` now reads simulator
+> **Update 2026-12-18 (0.6.0).** `REGUAS.md` now reads simulator
 > 21/22 and robot engineering 17/20; the open slices are named there,
 > and the 2026-12-17 list below of what remained open (workflow token,
 > intent bridge, dead-man's alert, runbook, mock rehearsal) is history,
@@ -19,7 +19,11 @@
 > intent-first path; the live P1 path does not switch mid-sample (dated
 > owner decision). The silence checker is now a self-dispatch chain with
 > an issue alert -- built, not yet observed live, so R12/S20 stay open.
-> No model has proved anything; calendar evidence is never faked.
+> 0.6.0 adds the offline short-reopening design (shadow; shorts stay
+> suspended), record-rotation dry-run with equivalence proof (no
+> in-place mode), and hidden-client fixes (NaN no longer passes the
+> anti-scam filter). Rulers unchanged. No model has proved anything;
+> calendar evidence is never faked.
 
 ## Where things actually stand
 
