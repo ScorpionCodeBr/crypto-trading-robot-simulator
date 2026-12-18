@@ -265,6 +265,19 @@ SIMULADOR_V1 = (
        "reading the checker was still its single run 50348233141, "
        "in progress, so cadence, collapse and issue delivery remain "
        "unobserved and S20 stays open. "
+       "Later 2026-12-18, observed live: three checker checks about "
+       "60 minutes apart (17:20, 18:21, 19:21 UTC) and the duplicate "
+       "collapse itself -- a scheduled run (50360588558) queued "
+       "pending behind the self-dispatch sleep, the finishing run's "
+       "log said it was already pending and the sole successor, "
+       "dispatching nothing, and that scheduled run then checked "
+       "green and took over the chain alone, no duplicate, no false "
+       "issue. What remains unobserved is issue delivery to a human "
+       "(the rehearsal needs the owner's dated go-ahead); an "
+       "adversarial pass the same day also fixed, offline, a forged "
+       "same-title issue silencing the switch (bot authorship now "
+       "required), a mangled API answer killing the chain, and "
+       "unpaginated issue listing. "
        "v1.0 is NOT declared while S20 is open"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
@@ -417,7 +430,21 @@ ROBO_PRONTO_PARA_PORTAO = (
        "single run 50348233141 in progress, no successor yet; the "
        "cycle chain meanwhile kept 61.08-61.70 minute dispatch "
        "intervals (51 observed), which is cycle evidence, not "
-       "checker cadence. R12 stays open"),
+       "checker cadence. "
+       "Later 2026-12-18, observed live: three checker checks about "
+       "60 minutes apart (17:20, 18:21, 19:21 UTC) and the duplicate "
+       "collapse itself -- a scheduled run (50360588558) queued "
+       "pending behind the self-dispatch sleep, the finishing run's "
+       "log said it was already pending and the sole successor, "
+       "dispatching nothing, and that scheduled run then checked "
+       "green and took over the chain alone, no duplicate, no false "
+       "issue. What remains unobserved is issue delivery to a human "
+       "(the rehearsal needs the owner's dated go-ahead); an "
+       "adversarial pass the same day also fixed, offline, a forged "
+       "same-title issue silencing the switch (bot authorship now "
+       "required), a mangled API answer killing the chain, and "
+       "unpaginated issue listing. "
+       "R12 stays open on human delivery alone"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),
