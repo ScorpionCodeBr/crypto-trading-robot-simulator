@@ -29,6 +29,7 @@ diverging. No network, no key, no order. Paper/fake money only.
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -39,6 +40,8 @@ REGISTRO_PADRAO = Path("state") / "testnet" / "registro.jsonl"
 
 
 def _quando(registro):
+    if not isinstance(registro.get("quando"), str):
+        raise ValueError(f"testnet record without timestamp: {registro!r}")
     quando = datetime.fromisoformat(registro["quando"])
     if quando.tzinfo is None:
         raise ValueError(f"timestamp without timezone: {registro['quando']!r}")
@@ -58,12 +61,17 @@ def coletar_evidencia_p2(caminho: Path = REGISTRO_PADRAO,
                  caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
     reais, excluidos, falhas = [], 0, 0
     for r in registros:
+        if not isinstance(r, dict):
+            raise ValueError(f"corrupt testnet record (not an object): {r!r}")
         if r.get("ambiente") != "testnet":
             excluidos += 1
             continue
         if not validate_endpoint(r.get("endpoint")).ok:
             falhas += 1  # testnet claim on a refused endpoint
             continue
+        _quando(r)  # every real record, not only cycles: an
+        # execution/kill-switch row with no or naive timestamp used
+        # to count as evidence sight unseen (2026-12-18 hunt)
         reais.append(r)
     ciclos = sorted(_quando(r) for r in reais if r.get("tipo") == "ciclo")
     inicio = ciclos[0] if ciclos else None
@@ -74,13 +82,27 @@ def coletar_evidencia_p2(caminho: Path = REGISTRO_PADRAO,
     execucoes = [r for r in reais if r.get("tipo") == "execucao"]
     falhas += sum(1 for r in execucoes if r.get("resultado") != "ok"
                   and r.get("causa_identificada_e_corrigida") is not True)
-    perdas = [r["perda_pct"] for r in reais if r.get("tipo") == "perda_diaria"]
+    perdas = []
+    for r in reais:
+        if r.get("tipo") != "perda_diaria":
+            continue
+        perda = r.get("perda_pct")
+        if isinstance(perda, bool) or not isinstance(perda, (int, float)) \
+                or not math.isfinite(perda):
+            # JSON accepts NaN, and NaN < -10 is False: a corrupt
+            # daily loss read as "limit not exceeded".
+            raise ValueError(f"corrupt perda_pct in testnet record: {perda!r}")
+        perdas.append(perda)
+    # An execution that never says whether it diverged is missing
+    # evidence, not replication (it used to read True).
+    divergencias = [r.get("diverge_do_simulador") for r in execucoes]
     evidencias = {
         "dias_testnet": dias,
         "falhas_execucao_nao_explicadas": falhas,
-        "replica_simulador": (not any(r.get("diverge_do_simulador")
-                                      for r in execucoes)
-                              if execucoes else None),
+        "replica_simulador": (not any(divergencias)
+                              if execucoes and all(
+                                  isinstance(d, bool) for d in divergencias)
+                              else None),
         "perda_diaria_excedida": (any(p < -10.0 for p in perdas)
                                   if perdas else None),
         "kill_switch_testado": any(r.get("tipo") == "kill_switch_teste"

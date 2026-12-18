@@ -69,6 +69,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -89,7 +90,25 @@ def _ler_csv(caminho: Path) -> list[dict]:
 
 
 def _quando(texto: str) -> datetime:
-    return datetime.fromisoformat(texto)
+    quando = datetime.fromisoformat(texto)
+    if quando.tzinfo is None:
+        raise ValueError(f"timestamp without timezone: {texto!r}")
+    return quando
+
+
+def _finito(valor, campo="value"):
+    """Finite float from a record, else ValueError. float("nan") and
+    float("inf") parse happily; an infinite final wallet used to beat
+    both rulers with drawdown 0 (2026-12-18 hunt)."""
+    if isinstance(valor, bool):
+        raise ValueError(f"corrupt {campo}: {valor!r}")
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        raise ValueError(f"corrupt {campo}: {valor!r}") from None
+    if not math.isfinite(numero):
+        raise ValueError(f"non-finite {campo}: {valor!r}")
+    return numero
 
 
 def fita_de_precos(state_dir: Path = Path("state")) -> list[tuple[datetime, dict]]:
@@ -106,7 +125,7 @@ def fita_de_precos(state_dir: Path = Path("state")) -> list[tuple[datetime, dict
         for r in _ler_csv(state_dir / "sleeves" / regua / "historico.csv"):
             if r.get("acao") in _ACOES_SEM_PRECO_ATUAL or not r.get("moeda"):
                 continue
-            preco = float(r.get("preco") or 0.0)
+            preco = _finito(r.get("preco") or 0.0, "price tape preco")
             if preco <= 0:
                 continue
             instante = _quando(r["quando"])
@@ -142,7 +161,7 @@ def _valor_liquido(caixa: float, posicoes: dict, precos: dict,
     """
     fechamento, sem_preco, posicoes_usd = 0.0, [], 0.0
     for moeda, pos in posicoes.items():
-        qtd = float(pos.get("qtd", 0.0))
+        qtd = _finito(pos.get("qtd", 0.0), "position qtd")
         if not qtd:
             continue
         if moeda not in precos:
@@ -215,24 +234,49 @@ def contar_fechados_e_eventos(historico: list[dict], tese: str) -> dict:
     quantidades: dict[str, float] = {}
     fechados = 0
     ciclos_com_trade: dict[str, set] = {}
+    # Replay in timestamp order (file order could sell before the buy
+    # it closes), exact retries once, corrupt rows never counted: a
+    # sell with no position used to count as a closed trade every
+    # time, and zero/NaN-value buys as traded cycles, so garbage
+    # alone could reach a sample floor (2026-12-18 hunt).
+    ordenado, vistas = [], set()
     for r in historico:
+        if r.get("acao") not in ("compra", "venda") or not r.get("moeda"):
+            continue
+        chave = tuple(r.get(k) for k in
+                      ("quando", "moeda", "acao", "preco", "valor_usd",
+                       "taxas_usd"))
+        if chave in vistas:
+            continue
+        vistas.add(chave)
+        try:
+            ordenado.append((_quando(r["quando"]), len(ordenado), r))
+        except (KeyError, TypeError, ValueError):
+            continue
+    for _t, _i, r in sorted(ordenado, key=lambda x: (x[0], x[1])):
         acao, moeda = r.get("acao"), r.get("moeda")
-        if acao not in ("compra", "venda") or not moeda:
+        try:
+            preco = _finito(r.get("preco") or 0.0, "preco")
+            valor = _finito(r.get("valor_usd") or 0.0, "valor_usd")
+            taxas = _finito(r.get("taxas_usd") or 0.0, "taxas_usd")
+        except ValueError:
             continue
-        preco = float(r.get("preco") or 0.0)
-        if preco <= 0:
+        if preco <= 0 or valor <= 0 or taxas < 0:
             continue
-        valor, taxas = float(r.get("valor_usd") or 0.0), float(r.get("taxas_usd") or 0.0)
-        ciclos_com_trade.setdefault(r["quando"], set()).add(acao)
         if acao == "compra":
+            if valor - taxas <= 0:
+                continue
             quantidades[moeda] = quantidades.get(moeda, 0.0) + (valor - taxas) / preco
         else:
-            restante = quantidades.get(moeda, 0.0) - (valor + taxas) / preco
+            if quantidades.get(moeda, 0.0) <= 0:
+                continue  # nothing open: not a close, not an event
+            restante = quantidades[moeda] - (valor + taxas) / preco
             if restante * preco <= TRADE_MINIMO_USD + 0.01:
                 fechados += 1
                 quantidades[moeda] = 0.0
             else:
                 quantidades[moeda] = restante
+        ciclos_com_trade.setdefault(_t, set()).add(acao)
     if tese == "caixa_inteligente":
         direcoes = []
         for quando in sorted(ciclos_com_trade):
@@ -261,8 +305,13 @@ def julgar_tese(nome: str, pasta: Path, fita,
     base = {"tese": nome, "versao": VARIANTES_TORNEIO[nome]["versao"],
             "criterio": dict(criterio)}
     historico = _ler_csv(pasta / "historico.csv")
-    nascimento = next((r["quando"] for r in historico
-                       if _MARCA_NASCIMENTO in (r.get("motivo") or "")), None)
+    nascimentos = {r["quando"] for r in historico
+                   if _MARCA_NASCIMENTO in (r.get("motivo") or "")}
+    nascimento = next(iter(nascimentos), None)
+    if len(nascimentos) > 1:
+        return {**base, "veredito": "indisponivel",
+                "nota": "mais de um instante de nascimento registrado; "
+                        "julgamento recusado até ser entendido"}
     if nascimento is None:
         return {**base, "veredito": "nao_nascida",
                 "nota": "sem linha de nascimento no histórico; a manga "
@@ -272,15 +321,49 @@ def julgar_tese(nome: str, pasta: Path, fita,
         return {**base, "veredito": "indisponivel", "nascimento": nascimento,
                 "nota": "nascimento registrado sem evolução/estado; "
                         "evidência incompleta não vira número"}
-    estado = json.loads((pasta / "estado.json").read_text(encoding="utf-8"))
-    posicoes = estado.get("posicoes", {})
-    if any(float(p.get("qtd", 0.0)) < 0 for p in posicoes.values()):
+    try:
+        estado = json.loads((pasta / "estado.json").read_text(encoding="utf-8"))
+        if not isinstance(estado, dict) \
+                or not isinstance(estado.get("posicoes", {}), dict) \
+                or not all(isinstance(v, dict)
+                           for v in estado.get("posicoes", {}).values()):
+            raise ValueError("estado.json posicoes is not an object of objects")
+        posicoes = estado.get("posicoes", {})
+        for _pos in posicoes.values():
+            if isinstance(_pos.get("qtd"), str):
+                raise ValueError("position qtd is a string, not a number")
+            _finito(_pos.get("qtd", 0.0), "position qtd")
+        caixa = _finito(estado.get("caixa_usd") or 0.0, "caixa_usd")
+        inicio = _quando(nascimento)
+        # Evolution in timestamp order, exact retries once, conflicts
+        # refused: row order used to set the final value and could
+        # hide a drawdown by shuffling the low before the high.
+        _por_instante = {}
+        for r in evolucao:
+            _t = _quando(r["quando"])
+            _v = _finito(r.get("valor_total_usd"), "valor_total_usd")
+            if _por_instante.setdefault(_t, (r, _v))[1] != _v:
+                raise ValueError(f"conflicting evolution values at {_t}")
+        evolucao = [_por_instante[t][0] for t in sorted(_por_instante)]
+        tempos = sorted(_por_instante)
+        valores = [_por_instante[t][1] for t in tempos]
+        if tempos[0] < inicio:
+            raise ValueError("evolution recorded before the sleeve was born")
+        # Only evidence from the birth on; corrupt fee rows refuse the
+        # judgement instead of printing NaN money.
+        historico = [r for r in historico if _quando(r["quando"]) >= inicio]
+        taxas_pagas = round(sum(
+            _finito(r.get("taxas_usd") or 0.0, "taxas_usd")
+            for r in historico), 2)
+    except (ValueError, TypeError, KeyError) as erro:
+        return {**base, "veredito": "indisponivel", "nascimento": nascimento,
+                "nota": f"registro corrompido recusado, sem veredito: {erro}"}
+    if any(_finito(p.get("qtd", 0.0)) < 0 for p in posicoes.values()):
         return {**base, "veredito": "indisponivel", "nascimento": nascimento,
                 "nota": "posição short numa tese long-only: registro "
                         "inesperado, julgamento recusado até ser entendido"}
-    inicio, fim = _quando(nascimento), _quando(evolucao[-1]["quando"])
+    fim = tempos[-1]
     dias = int((fim - inicio).total_seconds() // 86400)
-    tempos = [_quando(r["quando"]) for r in evolucao]
     lacunas = [(b - a).total_seconds() / 3600 for a, b in zip(tempos, tempos[1:])]
     amostra = contar_fechados_e_eventos(historico, nome)
     piso_amostra = (amostra["fechados"] >= criterio["fechados_minimos"]
@@ -289,22 +372,23 @@ def julgar_tese(nome: str, pasta: Path, fita,
     piso = dias >= criterio["dias_minimos"] and piso_amostra
     # Drawdown includes the birth capital: fees on day one are a real
     # fall from the money the sleeve started with.
-    drawdown = _drawdown_max_pct(
-        [config.capital_inicial]
-        + [float(r["valor_total_usd"]) for r in evolucao])
-    marcado = float(evolucao[-1]["valor_total_usd"])
+    drawdown = _drawdown_max_pct([config.capital_inicial] + valores)
+    marcado = valores[-1]
     liquido, fechamento, sem_preco = _valor_liquido(
-        float(estado.get("caixa_usd") or 0.0), posicoes,
-        _ultimos_precos(fita, fim), config, valor_marcado=marcado)
-    janela_exata = any(t == inicio for t, _ in fita)
+        caixa, posicoes, _ultimos_precos(fita, fim), config,
+        valor_marcado=marcado)
+    # Both ends on the tape: a thesis whose last cycle runs past the
+    # tape used to be judged against rulers truncated earlier.
+    _instantes = {t for t, _ in fita}
+    janela_exata = inicio in _instantes and fim in _instantes
     reguas = {modo: recomputar_regua(modo, fita, inicio, fim, config)
               for modo in ("buy_and_hold", "dca")}
 
     bloqueios = []
     if not janela_exata:
-        bloqueios.append("o instante do nascimento não está na fita de "
-                         "preços registrada; a janela das réguas não "
-                         "seria exata")
+        bloqueios.append("o nascimento ou o último ciclo não está na "
+                         "fita de preços registrada; a janela das réguas "
+                         "não seria exata")
     if liquido is None:
         bloqueios.append("posição sem preço registrado para fechar: "
                          + ", ".join(sem_preco))
@@ -340,8 +424,7 @@ def julgar_tese(nome: str, pasta: Path, fita,
         "valor_liquido_usd": liquido,
         "retorno_liquido_pct": (round(100.0 * (liquido / config.capital_inicial - 1), 2)
                                 if liquido is not None else None),
-        "taxas_pagas_usd": round(sum(float(r.get("taxas_usd") or 0.0)
-                                     for r in historico), 2),
+        "taxas_pagas_usd": taxas_pagas,
         "taxa_fechamento_usd": fechamento,
         "drawdown_max_pct": drawdown,
         "reguas_mesma_janela": reguas,

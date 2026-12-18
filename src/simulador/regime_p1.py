@@ -36,6 +36,7 @@ looks at a thesis result. Paper trading only.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -73,8 +74,9 @@ def blocos_candidatos(
     Each block ends the day before the previous block starts, so no
     close is shared between blocks (or with the recorded periods
     after `fim_primeiro`)."""
-    if fechamentos <= 0 or max_blocos <= 0:
-        raise ValueError("fechamentos and max_blocos must be positive")
+    if any(isinstance(v, bool) or not isinstance(v, int) or v <= 0
+           for v in (fechamentos, max_blocos)):
+        raise ValueError("fechamentos and max_blocos must be positive ints")
     blocos = []
     fim = fim_primeiro
     for _ in range(max_blocos):
@@ -87,7 +89,11 @@ def blocos_candidatos(
 def classificar_regime(buy_and_hold_pct: float | None) -> str:
     """Regime from the ruler alone: "incompleto" (no ruler return),
     "nao_queda" (buy-and-hold >= 0%) or "queda" (below 0%)."""
-    if buy_and_hold_pct is None:
+    if (isinstance(buy_and_hold_pct, bool)
+            or not isinstance(buy_and_hold_pct, (int, float))
+            or not math.isfinite(buy_and_hold_pct)):
+        # NaN read as "queda", Inf/True as a selectable non-falling
+        # regime (2026-12-18 hunt): corrupt ruler = incomplete.
         return "incompleto"
     if buy_and_hold_pct >= LIMIAR_NAO_QUEDA_PCT:
         return "nao_queda"
@@ -103,6 +109,10 @@ def selecionar_bloco(
     None marks an incomplete block (swept, never selectable). Only
     the first `max_blocos` entries are considered — the sweep cap is
     part of the pre-registered rule, not a suggestion."""
+    if isinstance(max_blocos, bool) or not isinstance(max_blocos, int) \
+            or max_blocos < 0:
+        # varridos[:-1] silently re-opened the pre-registered cap.
+        raise ValueError("max_blocos must be a non-negative int")
     for bloco, buy_and_hold_pct in varridos[:max_blocos]:
         if classificar_regime(buy_and_hold_pct) == "nao_queda":
             return bloco

@@ -40,8 +40,10 @@ or moves real money.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -130,10 +132,49 @@ class ResultadoPortao:
                 "bloqueios": list(self.bloqueios)}
 
 
+def _numero(valor):
+    """Finite real number, else None (2026-12-18 adversarial hunt).
+
+    NaN loses every comparison, so ``nan <= 0``, ``nan < 30`` and
+    ``nan >= 20`` are all False: all-NaN evidence used to APPROVE P1,
+    P2 and a thesis swap with zero blocks. Inf, bool (True == 1) and
+    string numbers are corrupt evidence too, never a reading. Valid
+    int/float inputs return unchanged, so no threshold moves."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return None
+    return valor if math.isfinite(valor) else None
+
+
+def _janelas_sobrepostas(periodos) -> bool:
+    """True if any two DECLARED backtest windows overlap or are
+    unparseable. P1.2 says disjoint periods: the same registered
+    window listed twice is one regime, not two. Periods without a
+    ``janela`` keep the old shape (the collector always declares it)."""
+    intervalos = []
+    for periodo in periodos:
+        janela = periodo.get("janela") if isinstance(periodo, dict) else None
+        if janela is None:
+            continue
+        m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})",
+                         janela) if isinstance(janela, str) else None
+        if not m:
+            return True
+        try:
+            inicio, fim = date.fromisoformat(m.group(1)), date.fromisoformat(m.group(2))
+        except ValueError:
+            return True
+        if inicio > fim or any(inicio <= f and i <= fim for i, f in intervalos):
+            return True
+        intervalos.append((inicio, fim))
+    return False
+
+
 def avaliar_p0(evidencias: dict,
                criterios: CriteriosPortao = CRITERIOS) -> ResultadoPortao:
     """P0 — reliable measurement. `evidencias` maps each ITENS_P0 key
     to True only when its pass condition is demonstrably met."""
+    if not isinstance(evidencias, dict):
+        evidencias = {}
     bloqueios = [descricao for chave, descricao in ITENS_P0.items()
                  if evidencias.get(chave) is not True]
     return ResultadoPortao("P0", not bloqueios, bloqueios)
@@ -143,23 +184,25 @@ def _avaliar_periodo(periodo: dict, indice: int,
                      criterios: CriteriosPortao) -> list[str]:
     rotulo = f"P1.2 backtest period {indice + 1}"
     bloqueios = []
-    retorno = periodo.get("retorno_pct")
+    if not isinstance(periodo, dict):
+        return [f"{rotulo}: corrupt period record, no verdict from it"]
+    retorno = _numero(periodo.get("retorno_pct"))
     if retorno is None or retorno <= 0:
         bloqueios.append(f"{rotulo}: net return must be positive")
         return bloqueios
     for chave, nome in (("buy_and_hold_pct", "buy-and-hold"),
                         ("dca_pct", "DCA")):
-        benchmark = periodo.get(chave)
+        benchmark = _numero(periodo.get(chave))
         if benchmark is None or retorno <= benchmark:
             bloqueios.append(f"{rotulo}: must beat {nome} in the same period")
-    drawdown = periodo.get("drawdown_max_pct")
-    if drawdown is None or drawdown >= criterios.drawdown_max_pct:
+    drawdown = _numero(periodo.get("drawdown_max_pct"))
+    if drawdown is None or drawdown < 0 or drawdown >= criterios.drawdown_max_pct:
         bloqueios.append(
             f"{rotulo}: max drawdown must be < {criterios.drawdown_max_pct}%")
-    sharpe = periodo.get("sharpe")
+    sharpe = _numero(periodo.get("sharpe"))
     if sharpe is None or sharpe <= criterios.sharpe_minimo:
         bloqueios.append(f"{rotulo}: Sharpe must be > {criterios.sharpe_minimo}")
-    wf = periodo.get("walk_forward_diferenca_pp")
+    wf = _numero(periodo.get("walk_forward_diferenca_pp"))
     if wf is None or wf < -criterios.tolerancia_walk_forward_pp:
         bloqueios.append(
             f"{rotulo}: walk-forward test more than "
@@ -178,42 +221,52 @@ def avaliar_p1(evidencias: dict, p0_aprovado: bool,
     pior_dia_pct, governador_atuou).
     """
     bloqueios: list[str] = []
-    if not p0_aprovado:
+    if p0_aprovado is not True:
         bloqueios.append("P1 does not open before P0 passes")
         return ResultadoPortao("P1", False, bloqueios)
-    dias = evidencias.get("dias_ao_vivo") or 0
+    if not isinstance(evidencias, dict):
+        evidencias = {}
+    dias = _numero(evidencias.get("dias_ao_vivo")) or 0
     if dias < criterios.min_dias_ao_vivo:
         bloqueios.append(
             f"P1.1 live sample: {dias} days < {criterios.min_dias_ao_vivo} "
             f"minimum — the thesis stays under observation, no decision")
-    trades = evidencias.get("trades_fechados") or 0
+    trades = _numero(evidencias.get("trades_fechados")) or 0
     if trades < criterios.min_trades_fechados:
         bloqueios.append(
             f"P1.1 live sample: {trades} closed trades < "
             f"{criterios.min_trades_fechados} minimum")
-    periodos = evidencias.get("periodos_backtest") or []
+    periodos = evidencias.get("periodos_backtest")
+    if not isinstance(periodos, (list, tuple)):
+        periodos = []
+    if _janelas_sobrepostas(periodos):
+        bloqueios.append(
+            "P1.2 declared backtest windows overlap or are corrupt: "
+            "disjoint periods are required, one regime twice is not two")
     if len(periodos) < criterios.min_periodos_backtest:
         bloqueios.append(
             f"P1.2 backtest in at least {criterios.min_periodos_backtest} "
             f"disjoint periods (more than one regime) is required")
     for indice, periodo in enumerate(periodos):
         bloqueios.extend(_avaliar_periodo(periodo, indice, criterios))
-    ao_vivo = evidencias.get("ao_vivo") or {}
-    retorno = ao_vivo.get("retorno_pct")
+    ao_vivo = evidencias.get("ao_vivo")
+    if not isinstance(ao_vivo, dict):
+        ao_vivo = {}
+    retorno = _numero(ao_vivo.get("retorno_pct"))
     if retorno is None or retorno <= 0:
         bloqueios.append("P1.3 live net return must be positive")
     else:
         for chave, nome in (("buy_and_hold_pct", "buy-and-hold"),
                             ("dca_pct", "DCA")):
-            benchmark = ao_vivo.get(chave)
+            benchmark = _numero(ao_vivo.get(chave))
             if benchmark is None or retorno <= benchmark:
                 bloqueios.append(
                     f"P1.3 live return must beat {nome} in the same period")
-    drawdown = ao_vivo.get("drawdown_max_pct")
-    if drawdown is None or drawdown >= criterios.drawdown_max_pct:
+    drawdown = _numero(ao_vivo.get("drawdown_max_pct"))
+    if drawdown is None or drawdown < 0 or drawdown >= criterios.drawdown_max_pct:
         bloqueios.append(
             f"P1.3 live max drawdown must be < {criterios.drawdown_max_pct}%")
-    pior_dia = ao_vivo.get("pior_dia_pct")
+    pior_dia = _numero(ao_vivo.get("pior_dia_pct"))
     if pior_dia is None or (
             pior_dia < -criterios.perda_diaria_max_pct
             and ao_vivo.get("governador_atuou") is not True):
@@ -231,14 +284,18 @@ def avaliar_p2(evidencias: dict, p1_aprovado: bool,
     partial fills, rejections, downtime, keys, limits) with fake
     exchange money."""
     bloqueios: list[str] = []
-    if not p1_aprovado:
+    if p1_aprovado is not True:
         bloqueios.append("P2 does not open before P1 passes")
         return ResultadoPortao("P2", False, bloqueios)
-    dias = evidencias.get("dias_testnet") or 0
+    if not isinstance(evidencias, dict):
+        evidencias = {}
+    dias = _numero(evidencias.get("dias_testnet")) or 0
     if dias < criterios.min_dias_testnet:
         bloqueios.append(
             f"P2 testnet: {dias} days < {criterios.min_dias_testnet} minimum")
-    if (evidencias.get("falhas_execucao_nao_explicadas") or 0) > 0:
+    falhas = _numero(evidencias.get("falhas_execucao_nao_explicadas"))
+    # Missing/NaN/negative failures used to read as zero failures.
+    if falhas is None or falhas != 0:
         bloqueios.append(
             "P2 testnet: unexplained execution failures must be zero "
             "(cause identified and fixed, then the count restarts)")
@@ -275,7 +332,7 @@ def avaliar_portao(evidencias_p0: dict, evidencias_p1: dict,
                   p2.como_dicionario()],
         "dinheiro_real_autorizado": bool(
             p0.aprovado and p1.aprovado and p2.aprovado
-            and decisao_expressa_dono),
+            and decisao_expressa_dono is True),
     }
 
 
@@ -304,7 +361,25 @@ def troca_de_tese_permitida(*, p0_aprovado: bool,
     the returned bloqueios list every one that fails, so the swap
     record can cite them."""
     bloqueios: list[str] = []
-    if not p0_aprovado:
+    # Corrupt numbers block by name and fall to failing values, so no
+    # comparison below can be won by NaN and nothing crashes. Valid
+    # inputs pass through unchanged (guard-tested).
+    _nums = [_numero(v) for v in (
+        trades_fechados_tese_atual, dias_comparacao, retorno_atual_pct,
+        retorno_candidata_pct, candidata_periodos_backtest_positivos)]
+    if any(v is None for v in _nums):
+        bloqueios.append("corrupt or missing numeric evidence "
+                         "(NaN/Inf/bool/string is not a measurement)")
+    (trades_fechados_tese_atual, dias_comparacao, retorno_atual_pct,
+     retorno_candidata_pct, candidata_periodos_backtest_positivos) = (
+        _nums[0] or 0, _nums[1] or 0,
+        0 if _nums[2] is None else _nums[2],
+        0 if _nums[3] is None else _nums[3], _nums[4] or 0)
+    if not isinstance(versao_atual, str):
+        versao_atual = ""
+    if not isinstance(versao_candidata, str):
+        versao_candidata = ""
+    if p0_aprovado is not True:
         bloqueios.append(
             "no thesis swap during P0: unreliable measurement cannot "
             "judge a thesis")
@@ -355,5 +430,9 @@ def shorts_novos_permitidos(funding_verificado: bool,
     shorts stay suspended — opening one with funding 'not measured'
     would book a P&L missing a term the size of the result itself.
     Already-open shorts are still managed and closed normally."""
-    return bool(funding_verificado and funding_rates
-                and funding_rates.get(moeda) is not None)
+    # "false" is truthy and a NaN/string rate is not None: both used
+    # to permit a short. Valid live inputs (bool + finite float rate,
+    # agente.py) are unchanged.
+    return bool(funding_verificado is True
+                and isinstance(funding_rates, dict)
+                and _numero(funding_rates.get(moeda)) is not None)

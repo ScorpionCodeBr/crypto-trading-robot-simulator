@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import bisect
 import csv
+import math
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -97,25 +98,59 @@ def _parse_quando(texto: str) -> datetime:
     return quando
 
 
+def _finito(texto, campo, caminho):
+    try:
+        valor = float(texto)
+    except (TypeError, ValueError):
+        raise ValueError(f"corrupt {campo} in {caminho}: {texto!r}") from None
+    if not math.isfinite(valor):
+        # float("nan")/("inf") parse fine and then win every gate
+        # comparison by losing it (2026-12-18 hunt).
+        raise ValueError(f"non-finite {campo} in {caminho}: {texto!r}")
+    return valor
+
+
 def _ler_evolucao(caminho: Path) -> list[tuple[datetime, float]]:
     if not caminho.exists():
         return []
-    pontos = []
+    por_instante = {}
     with caminho.open(newline="", encoding="utf-8") as arquivo:
         for linha in csv.DictReader(arquivo):
-            pontos.append((_parse_quando(linha["quando"]),
-                           float(linha["valor_total_usd"])))
-    pontos.sort()
-    return pontos
+            if not linha.get("quando"):
+                raise ValueError(f"truncated evolution row in {caminho}")
+            quando = _parse_quando(linha["quando"])
+            valor = _finito(linha.get("valor_total_usd"),
+                            "valor_total_usd", caminho)
+            if por_instante.setdefault(quando, valor) != valor:
+                # Two values at one instant: sorting used to keep the
+                # larger one last, so a duplicated final cycle could
+                # pick its own return. Exact retries dedupe.
+                raise ValueError(
+                    f"conflicting evolution values at {quando} in {caminho}")
+    return sorted(por_instante.items())
 
 
 def _ler_historico(caminho: Path) -> list[dict]:
     if not caminho.exists():
         return []
     with caminho.open(newline="", encoding="utf-8") as arquivo:
-        linhas = list(csv.DictReader(arquivo))
-    for linha in linhas:
+        brutas = list(csv.DictReader(arquivo))
+    linhas, vistas = [], set()
+    for linha in brutas:
+        # An exact retry of a "venda" row used to count as another
+        # closed trade toward the 30-trade floor.
+        chave = tuple(sorted((k, v) for k, v in linha.items() if k))
+        if chave in vistas:
+            continue
+        vistas.add(chave)
+        if not linha.get("quando") or linha.get("acao") is None \
+                or linha.get("motivo") is None:
+            raise ValueError(f"truncated history row in {caminho}: {linha!r}")
+        for campo in ("preco", "taxas_usd", "valor_usd"):
+            if linha.get(campo) not in (None, ""):
+                _finito(linha[campo], campo, caminho)
         linha["_quando"] = _parse_quando(linha["quando"])
+        linhas.append(linha)
     return linhas
 
 
@@ -243,6 +278,16 @@ def coletar_tese(evolucao: Path, historico: Path,
     }
 
 
+def _mesma_janela(a: dict, b: dict) -> bool:
+    """Same first AND last recorded cycle. Each wallet used to be
+    measured from its own first cycle to its own last, so a ruler
+    missing the early/late cycles was compared over another window
+    while the gate called it the same period (2026-12-18 hunt)."""
+    return (a["primeiro_ciclo"] is not None
+            and a["primeiro_ciclo"] == b["primeiro_ciclo"]
+            and a["ultimo_ciclo"] == b["ultimo_ciclo"])
+
+
 def coletar_evidencia_p1(state_dir: Path = Path("state"),
                          inicio: datetime = INICIO_AMOSTRA_P1) -> dict:
     """Evidence for every thesis wallet plus the two rulers, and the
@@ -267,8 +312,13 @@ def coletar_evidencia_p1(state_dir: Path = Path("state"),
         "periodos_backtest": PERIODOS_P1_2_REGISTRADOS,
         "ao_vivo": {
             "retorno_pct": controle["retorno_pct"],
-            "buy_and_hold_pct": reguas["buy_and_hold"]["retorno_pct"],
-            "dca_pct": reguas["dca"]["retorno_pct"],
+            # A ruler on another window is missing evidence to the
+            # gate (its own numbers stay reported in "reguas").
+            "buy_and_hold_pct": (reguas["buy_and_hold"]["retorno_pct"]
+                                 if _mesma_janela(controle, reguas["buy_and_hold"])
+                                 else None),
+            "dca_pct": (reguas["dca"]["retorno_pct"]
+                        if _mesma_janela(controle, reguas["dca"]) else None),
             "drawdown_max_pct": controle["drawdown_max_pct"],
             "pior_dia_pct": controle["pior_dia_pct"],
             "governador_atuou": controle["governador_atuou"],
@@ -309,12 +359,16 @@ def _comparacao_candidato(state_dir: Path):
                               inicio) for nome in REGUAS}}
     dias = candidato["dias_desde_primeiro_ciclo"]
     piso = dias >= 30 and candidato["trades_fechados"] >= 30
-    retornos = {nome: t["retorno_pct"] for nome, t in outros.items()}
+    retornos = {nome: (t["retorno_pct"] if _mesma_janela(candidato, t)
+                       else None)
+                for nome, t in outros.items()}
     veredito = None
-    if piso:
-        veredito = bool(candidato["retorno_pct"] is not None and all(
-            r is not None and candidato["retorno_pct"] > r
-            for r in retornos.values()))
+    if piso and candidato["retorno_pct"] is not None \
+            and all(r is not None for r in retornos.values()):
+        # Missing/misaligned ruler = no verdict, never a declared
+        # success or failure.
+        veredito = all(candidato["retorno_pct"] > r
+                       for r in retornos.values())
     return {
         "primeiro_ciclo": candidato["primeiro_ciclo"],
         "dias_ao_vivo": dias,
