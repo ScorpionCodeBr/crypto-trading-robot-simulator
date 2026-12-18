@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 import zipfile
 from datetime import datetime, timedelta, timezone
@@ -263,9 +264,19 @@ def coletar_liquidado(caminho: str | Path, agora: datetime,
     ano, mes = ((agora.year - 1, 12) if agora.month == 1
                 else (agora.year, agora.month - 1))
     prefixo = f"{ano:04d}-{mes:02d}-"
-    ja_tem = {r["moeda"] for r in ler_liquidado(caminho)
-              if r["fonte"] == "binance_vision"
-              and r["liquidacao_em"].startswith(prefixo)}
+    try:
+        # This read sat outside both guards (2026-12-18 seams): a
+        # ledger with a wrong header or torn bytes killed the whole
+        # cycle before any wallet, under a docstring promising a
+        # failing source never does. Corrupt ledger, named error,
+        # no collection this cycle -- the wallets still run.
+        ja_tem = {r.get("moeda") for r in ler_liquidado(caminho)
+                  if r.get("fonte") == "binance_vision"
+                  and (r.get("liquidacao_em") or "").startswith(prefixo)}
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        resumo["erros"].append(f"ledger unreadable ({type(e).__name__}: "
+                               f"{e}); nothing collected over it")
+        return resumo
     if ja_tem != set(MOEDAS):
         try:
             resumo["binance_vision"] = mesclar_liquidado(
@@ -284,11 +295,14 @@ def dias_completos(linhas: list[dict], fonte: str) -> dict:
     This measures DATA coverage — never live verification."""
     por_dia: dict[str, set] = {}
     for r in linhas:
-        if r["fonte"] != fonte:
+        if r.get("fonte") != fonte:
             continue
-        q = datetime.fromisoformat(r["liquidacao_em"])
+        try:
+            q = datetime.fromisoformat(r["liquidacao_em"])
+        except (KeyError, TypeError, ValueError):
+            continue    # a corrupt row covers nothing, crashes no judge
         por_dia.setdefault(q.date().isoformat(), set()).add(
-            (r["moeda"], q.hour))
+            (r.get("moeda"), q.hour))
     esperado = {(m, h) for m in MOEDAS for h in HORAS_LIQUIDACAO}
     completos = sorted(d for d, v in por_dia.items() if v >= esperado)
     sequencia = 0
@@ -361,6 +375,23 @@ def _quando(texto: str) -> datetime:
     return q
 
 
+def _quando_ok(texto) -> datetime | None:
+    try:
+        return _quando(texto)
+    except (TypeError, ValueError):
+        return None
+
+
+def _numero(bruto) -> float | None:
+    if isinstance(bruto, bool):
+        return None
+    try:
+        valor = float(bruto)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return valor if math.isfinite(valor) else None
+
+
 def calcular_correcoes(historico: list[dict], posicoes: dict,
                        liquidado: list[dict], agora: str) -> tuple[list[dict], dict]:
     """Correction decisions for settlements charged as zero.
@@ -374,11 +405,23 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
     the row — the venue's exact mark price is not in our record);
     and the quantity is known (current position, or the recorded
     short opening). Positive rate: the short receives."""
-    aplicadas = [_quando(r["quando"]) for r in historico
-                 if r.get("acao") == "funding"
-                 and "source:" in (r.get("motivo") or "")]
+    # Corrupt rows are skipped and counted, never raised and never
+    # paid (2026-12-18 seams): the collector caps a settled rate at
+    # TAXA_MAX_ABS, but this money consumer never re-asked, so a
+    # corrupt ledger row at 500%/8h corrected US$ 4,000 into cash on
+    # an US$ 800 short, NaN/infinity poisoned it, and one torn
+    # history row crashed every wallet's correction forever. Valid
+    # rows compute exactly what they computed before.
     resumo = {"correcoes": 0, "total_usd": 0.0, "sem_qtd": 0,
-              "sem_preco": 0}
+              "sem_preco": 0, "corrompidas": 0}
+    aplicadas = []
+    for r in historico:
+        if (r.get("acao") == "funding"
+                and "source:" in (r.get("motivo") or "")):
+            if (q := _quando_ok(r.get("quando"))) is None:
+                resumo["corrompidas"] += 1
+            else:
+                aplicadas.append(q)
     if not aplicadas:
         return [], resumo
     corte = min(aplicadas)
@@ -389,7 +432,7 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
             m = re.search(r"settlement ([0-9T:+-]+);",
                           r.get("motivo") or "")
             if m:
-                ja.add((r["moeda"], m.group(1)))
+                ja.add((r.get("moeda"), m.group(1)))
     funding_por_moeda: dict[str, list[datetime]] = {}
     fechamentos: dict[str, list[datetime]] = {}
     precos: dict[str, list[tuple[datetime, float]]] = {}
@@ -398,7 +441,10 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
         moeda = r.get("moeda") or ""
         if moeda not in MOEDAS:
             continue
-        q = _quando(r["quando"])
+        q = _quando_ok(r.get("quando"))
+        if q is None:
+            resumo["corrompidas"] += 1
+            continue
         if r.get("acao") == "funding":
             funding_por_moeda.setdefault(moeda, []).append(q)
         if (r.get("acao") == "venda"
@@ -406,20 +452,23 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
             fechamentos.setdefault(moeda, []).append(q)
         if r.get("acao") == "short":
             aberturas.setdefault(moeda, []).append(r)
-        try:
-            preco = float(r.get("preco") or 0)
-        except ValueError:
-            preco = 0.0
+        preco = _numero(r.get("preco")) or 0.0
         if preco > 0:
             precos.setdefault(moeda, []).append((q, preco))
     for lista in list(funding_por_moeda.values()) + list(precos.values()):
         lista.sort()
 
     decisoes = []
-    for s in sorted(liquidado, key=lambda r: r["liquidacao_em"]):
-        if s["fonte"] != "okx":
+    for s in sorted(liquidado,
+                    key=lambda r: str(r.get("liquidacao_em") or "")):
+        if s.get("fonte") != "okx":
             continue
-        moeda, t = s["moeda"], _quando(s["liquidacao_em"])
+        moeda, t = s.get("moeda"), _quando_ok(s.get("liquidacao_em"))
+        taxa = _numero(s.get("taxa_8h"))
+        if (t is None or moeda not in MOEDAS or taxa is None
+                or abs(taxa) > TAXA_MAX_ABS):
+            resumo["corrompidas"] += 1
+            continue
         if t >= corte or (moeda, s["liquidacao_em"]) in ja:
             continue
         ciclos = [q for q in funding_por_moeda.get(moeda, []) if q <= t]
@@ -442,15 +491,17 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
         ultima_abertura = (max((_quando(r["quando"])
                                 for r in aberturas.get(moeda, [])),
                                default=None))
-        if pos.get("qtd", 0) < 0 and (ultima_abertura is None
-                                      or t >= ultima_abertura):
-            qtd, base_qtd = abs(pos["qtd"]), "current position"
+        qtd_pos = _numero(pos.get("qtd")) if isinstance(pos, dict) else None
+        if qtd_pos is not None and qtd_pos < 0 and (
+                ultima_abertura is None or t >= ultima_abertura):
+            qtd, base_qtd = abs(qtd_pos), "current position"
         elif abertas:
             r = abertas[-1]
-            preco_ab = float(r["preco"])
-            valor = float(r.get("valor_usd") or 0)
-            taxa_ab = float(r.get("taxas_usd") or 0)
-            if preco_ab > 0 and valor > taxa_ab:
+            preco_ab = _numero(r.get("preco")) or 0.0
+            valor = _numero(r.get("valor_usd")) or 0.0
+            taxa_ab = (0.0 if r.get("taxas_usd") in (None, "")
+                       else _numero(r.get("taxas_usd")))
+            if preco_ab > 0 and taxa_ab is not None and valor > taxa_ab >= 0:
                 qtd = (valor - taxa_ab) / preco_ab
                 base_qtd = "recorded short opening"
         if not qtd:
@@ -461,7 +512,6 @@ def calcular_correcoes(historico: list[dict], posicoes: dict,
             resumo["sem_preco"] += 1
             continue
         preco_quando, preco = candidatos[-1]
-        taxa = float(s["taxa_8h"])
         valor = round(qtd * preco * taxa, 4)
         decisoes.append({
             "quando": agora, "moeda": moeda,

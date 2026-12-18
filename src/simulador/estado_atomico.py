@@ -168,7 +168,8 @@ def escrever_json_atomico(caminho: Path, dados: dict,
 
 def carregar_com_recuperacao(caminho: Path,
                              backups: int = 3,
-                             chaves_obrigatorias: tuple = ()) -> tuple[dict, str]:
+                             chaves_obrigatorias: tuple = (),
+                             validador=None) -> tuple[dict, str]:
     """(state, source). Source is "principal", "bakN" or "ausente".
 
     Missing file = a genuinely new wallet ("ausente", empty dict).
@@ -181,6 +182,13 @@ def carregar_com_recuperacao(caminho: Path,
     to prevent. A candidate missing a required key is treated as
     unreadable, so recovery falls through to the backups. Callers
     whose file may legitimately be `{}` (shadow risk) pass nothing.
+    `validador` (2026-12-18 seams): a callable naming why a parsed
+    object is still not this caller's record, or None. The required
+    keys were not enough -- ``{"caixa_usd": true, "ciclos": 10}``
+    passed as "principal", the live cycle traded a US$ 1 wallet and
+    rewrote it as valid, and the good backup beside it was never
+    used. A named problem is unreadable here, so recovery falls
+    through exactly as for a truncated file.
     """
     caminho = Path(caminho)
     if not caminho.exists() and not any(
@@ -208,6 +216,9 @@ def carregar_com_recuperacao(caminho: Path,
         if faltando:
             erros.append(f"{rotulo}: sem as chaves {faltando} "
                          "(parseia, mas nao e um estado)")
+            continue
+        if validador is not None and (problema := validador(dados)):
+            erros.append(f"{rotulo}: {problema}")
             continue
         return dados, rotulo
     raise EstadoIlegivel(

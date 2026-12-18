@@ -278,6 +278,43 @@ def recuperar_ciclo_pendente(estado_path: Path, historico_path: Path,
         raise RuntimeError(
             f"{alvo} is not a cycle journal; refusing to guess what a "
             "half-persisted cycle did")
+    # Types too, before any file is touched (2026-12-18 seams):
+    # presence and finiteness let a text cash append its history rows
+    # and only then crash the save, a boolean cash commit a US$ 1
+    # wallet, and ``ciclo: "11"`` commit a state the next cycle
+    # tripped on. The wallet asks the live load's own question.
+    from simulador.agente import problema_carteira
+    from simulador.portfolio import numero_finito, preco_valido
+
+    def _inteiro(valor):
+        return (not isinstance(valor, bool) and isinstance(valor, int)
+                and valor >= 0)
+
+    problema = problema_carteira(journal["carteira"])
+    if problema is None and _instante(journal["quando"]) is None:
+        problema = f"quando is not an instant ({journal['quando']!r})"
+    if problema is None and not (_inteiro(journal["ciclo"])
+                                 and _inteiro(journal["trades_total"])):
+        problema = "ciclo/trades_total is not a non-negative integer"
+    if problema is None and not (numero_finito(journal["taxas_acumuladas"])
+                                 and journal["taxas_acumuladas"] >= 0
+                                 and preco_valido(journal["capital_inicial"])):
+        problema = "accumulated fees or initial capital is not money"
+    if problema is None and not (isinstance(journal["precos"], dict)
+                                 and all(preco_valido(p) for p in
+                                         journal["precos"].values())):
+        problema = "precos is not an object of positive finite prices"
+    if problema is None and not all(
+            isinstance(d, dict) and all(
+                v is None or isinstance(v, str) or numero_finito(v)
+                for v in d.values())
+            for d in journal["decisoes"]):
+        problema = "a decision row is not a record of text and numbers"
+    if problema:
+        raise RuntimeError(
+            f"{alvo} is not a cycle journal ({problema}); refusing to "
+            "guess what a half-persisted cycle did, and no file was "
+            "touched")
     aplicar_journal(journal, estado_path, historico_path, evolucao_path,
                     config)
     alvo.unlink()

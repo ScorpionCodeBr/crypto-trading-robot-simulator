@@ -321,6 +321,50 @@ def ganho_esperado_pct(score: dict) -> float:
     return score.get("momentum_7d_pct", 0.0) / 100.0
 
 
+def problema_carteira(dados: dict) -> str | None:
+    """Why these parsed fields are not a wallet, or None (2026-12-18).
+
+    The seam the per-area hunts missed: the panel refuses a boolean
+    cash, but the live cycle read the same file with only a
+    required-keys check -- ``true`` traded as a US$ 1 wallet and was
+    rewritten as valid, erasing the corruption; a null cash beside
+    open positions silently rebirthed US$ 10,000; a boolean quantity
+    was one whole coin; text crashed unnamed. One question, asked at
+    every boundary a wallet crosses (state load, crash journal), with
+    the same finite-number rule the decision paths use. Deliberately
+    not stricter: a zero-quantity ghost, strategy meta inside a
+    position and a corrupt cooldown VALUE all pass -- the panel names
+    the ghost, the tournament guards rest corrupt meta, and a corrupt
+    cooldown fails closed per coin until the state is fixed.
+    """
+    if not numero_finito(dados.get("caixa_usd")):
+        return f"caixa_usd is not a finite number ({dados.get('caixa_usd')!r})"
+    posicoes = dados.get("posicoes", {})
+    if not isinstance(posicoes, dict):
+        return "posicoes is not an object of coins"
+    for moeda, pos in posicoes.items():
+        if not isinstance(pos, dict):
+            return f"position of {moeda} is not a record"
+        if not numero_finito(pos.get("qtd")):
+            return f"quantity of {moeda} is not a finite number"
+        if not preco_valido(pos.get("preco_medio")):
+            return f"average price of {moeda} is not a positive finite number"
+    if not numero_finito(dados.get("funding_acumulado_usd", 0.0)):
+        return "funding_acumulado_usd is not a finite number"
+    if not isinstance(dados.get("cooldowns", {}), dict):
+        return "cooldowns is not an object of coins"
+    return None
+
+
+def _problema_estado(dados: dict) -> str | None:
+    ciclos = dados.get("ciclos")
+    if isinstance(ciclos, bool) or not isinstance(ciclos, int) or ciclos < 0:
+        # True was cycle 1 and text crashed the counter unnamed; the
+        # counter is DCA's clock, never a guess.
+        return f"ciclos is not a non-negative integer ({ciclos!r})"
+    return problema_carteira(dados)
+
+
 def carregar_estado(caminho: Path) -> dict:
     # Atomic-state recovery (2026-12-17): a truncated/corrupt state
     # falls back to the newest readable backup, loudly; unreadable
@@ -328,7 +372,8 @@ def carregar_estado(caminho: Path) -> dict:
     # genuinely absent state means a new wallet. Durability only --
     # no decision, size or score changes.
     dados, origem = carregar_com_recuperacao(
-        caminho, chaves_obrigatorias=("caixa_usd", "ciclos"))
+        caminho, chaves_obrigatorias=("caixa_usd", "ciclos"),
+        validador=_problema_estado)
     if origem == "ausente":
         return {"caixa_usd": None, "posicoes": {}, "ciclos": 0, "trades": 0}
     if origem != "principal":
@@ -344,9 +389,14 @@ def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
     caminho.parent.mkdir(parents=True, exist_ok=True)
     # Persist only cooldowns still active at this cycle; expired ones
     # are history, not state.
+    # A corrupt start survives verbatim (2026-12-18 seams): the
+    # strategy fails that coin closed, but this arithmetic crashed
+    # the save mid-journal -- history appended, every retry dead --
+    # and dropping the entry instead would re-enter blind next cycle.
     cooldowns_ativos = {
         moeda: inicio for moeda, inicio in carteira.cooldowns.items()
-        if 0 <= ciclos - inicio < carteira.config.cooldown_pos_stop_ciclos
+        if isinstance(inicio, bool) or not isinstance(inicio, int)
+        or 0 <= ciclos - inicio < carteira.config.cooldown_pos_stop_ciclos
     }
     estado = {
         "caixa_usd": round(carteira.caixa_usd, 2),
