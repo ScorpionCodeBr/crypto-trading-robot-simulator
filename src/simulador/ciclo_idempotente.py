@@ -121,6 +121,24 @@ def ciclo_duplicado(agora: str, ultimo: datetime | None) -> bool:
     return atual - ultimo < timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
 
 
+def recusa_ciclo(agora: str, ultimo: datetime | None) -> str | None:
+    """Why the guard refuses, as a code: ``duplicado``,
+    ``registro_futuro``, or None to run.
+
+    The predicate is ``ciclo_duplicado`` whole -- same refused and
+    accepted sets, to the minute -- and the split is the one the
+    messages below already make (a last cycle after this one is a
+    wrong clock or an edited record, never the same hour twice).
+    It exists so a return field can say which refusal happened
+    without anyone parsing the alert back (named queue 2026-12-18:
+    ``duplicado_ignorado: True`` was still returned for a future
+    record, under words that said the opposite).
+    """
+    if not ciclo_duplicado(agora, ultimo):
+        return None
+    return "registro_futuro" if ultimo > _instante(agora) else "duplicado"
+
+
 def mensagem_ciclo_futuro(agora: str, ultimo: datetime,
                           testemunha: str, ressalva: str = "") -> str | None:
     """The future-record words for one wallet, or None when it is not.

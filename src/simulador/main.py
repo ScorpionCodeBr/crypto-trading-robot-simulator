@@ -571,8 +571,8 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     # shifting DCA's clock. A normal cycle writes what it always
     # wrote, plus the ultimo_ciclo_em marker (equivalence tested).
     from simulador.ciclo_idempotente import (
-        aplicar_journal, ciclo_duplicado, gravar_journal,
-        mensagem_recusa_ciclo, recuperar_ciclo_pendente, ultimo_ciclo_em)
+        aplicar_journal, gravar_journal, mensagem_recusa_ciclo,
+        recusa_ciclo, recuperar_ciclo_pendente, ultimo_ciclo_em)
     _recuperado = recuperar_ciclo_pendente(
         estado_path, historico_path, evolucao_path, config)
     if _recuperado is not None:
@@ -584,11 +584,21 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                         if historico_path.exists() else [])
     _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
     _ultimo = ultimo_ciclo_em(estado, _linhas_evolucao, _historico_antes)
-    if ciclo_duplicado(agora, _ultimo):
-        # Same refusal, same return; only the words fit the case --
-        # a last cycle in the future is not a duplicate (item 13).
+    _recusa = recusa_ciclo(agora, _ultimo)
+    if _recusa:
+        # Same refusal, same untouched files; the words fit the case
+        # (item 13) and now the field does too (named queue
+        # 2026-12-18): a last cycle in the future is not a duplicate,
+        # so it no longer returns duplicado_ignorado True under an
+        # alert saying the opposite.  Nothing in production reads
+        # that field -- _uma_carteira discards this return whole, and
+        # the skip already happened above -- so no skip can break; a
+        # real duplicate keeps it exactly, and ciclo_recusado is the
+        # field for "it was skipped", whichever refusal it was.
         print(f"ALERT: [{variante}] {mensagem_recusa_ciclo(agora, _ultimo)}")
-        return {"quando": agora, "duplicado_ignorado": True,
+        return {"quando": agora,
+                "duplicado_ignorado": _recusa == "duplicado",
+                "ciclo_recusado": True, "recusa": _recusa,
                 "ultimo_ciclo_em": _ultimo.isoformat(), "variante": variante}
     carteira = Carteira(config)
     if estado.get("caixa_usd") is not None:

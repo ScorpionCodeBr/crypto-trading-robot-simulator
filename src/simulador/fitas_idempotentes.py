@@ -231,9 +231,21 @@ def _referencias(state_dir: Path) -> list[datetime | None]:
     return referencias
 
 
-def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
-                       instante_exato: bool = True) -> str | None:
-    """Why this observation is a duplicate, or None to record it.
+def recusa_observacao(caminho_fita: Path, agora: str, *,
+                      instante_exato: bool = True) -> dict | None:
+    """``{"recusa": code, "motivo": words}``, or None to record it.
+
+    The code is ``duplicado`` or ``registro_futuro``, decided by the
+    same branch that picks the words, so a caller can put the refusal
+    in a field without parsing the message back (named queue
+    2026-12-18: the shadow tape returned ``duplicado_ignorado: True``
+    for a future record whose own ``motivo`` said "not simply a
+    duplicate").  A mixed tree -- every wallet refusing, the latest
+    record ahead of this cycle -- is ``registro_futuro``, which is
+    what its words already said; the exact instant already on the
+    tape is a duplicate whatever the wallets say, because that row
+    IS recorded.  Predicate, messages and fail-open doubt are
+    unchanged; ``ciclo_ja_observado`` below is the old string door.
 
     Duplicate = the exact instant already on the tape's tail, or a
     cycle every existing wallet would refuse. ``instante_exato``
@@ -247,7 +259,9 @@ def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
     """
     try:
         if instante_exato and instante_na_cauda(caminho_fita, agora):
-            return "ciclo ja registrado nesta fita; nada duplicado"
+            return {"recusa": "duplicado",
+                    "motivo": "ciclo ja registrado nesta fita; "
+                              "nada duplicado"}
         atual = _momento(agora)
         referencias = _referencias(Path(caminho_fita).parent)
         if atual is None or not referencias or any(
@@ -268,7 +282,7 @@ def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
                 # records again 45 minutes later, not in ten days.
                 # Words only: the predicate above is the base's, and
                 # an ordinary duplicate keeps its message below.
-                return (
+                return {"recusa": "registro_futuro", "motivo": (
                     f"observation suppressed, not simply a duplicate: "
                     f"every existing wallet would refuse this cycle "
                     f"{agora}, and the latest recorded cycle "
@@ -286,11 +300,25 @@ def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
                     "stops refusing and its legitimate cycle needs "
                     "the row (an exact instant already on this tape "
                     "is still recorded only once); nothing was "
-                    "corrected automatically")
-            return (f"ciclo recusado pelas carteiras (ultimo "
+                    "corrected automatically")}
+            return {"recusa": "duplicado", "motivo": (
+                    f"ciclo recusado pelas carteiras (ultimo "
                     f"{ultimo.isoformat()}, este {agora}, "
                     f"abaixo do minimo de {INTERVALO_MINIMO_MINUTOS} "
-                    "minutos): a fita nao observa o mesmo ciclo duas vezes")
+                    "minutos): a fita nao observa o mesmo ciclo duas vezes")}
     except Exception:  # noqa: BLE001 -- doubt records, never suppresses
         return None
     return None
+
+
+def ciclo_ja_observado(caminho_fita: Path, agora: str, *,
+                       instante_exato: bool = True) -> str | None:
+    """Why this observation is refused, in words, or None.
+
+    The string door, for the callers that only print or skip on it
+    (the funding tape returns nothing at all): the same predicate
+    and the same words as ``recusa_observacao``, never a second rule.
+    """
+    recusa = recusa_observacao(caminho_fita, agora,
+                               instante_exato=instante_exato)
+    return recusa["motivo"] if recusa else None
