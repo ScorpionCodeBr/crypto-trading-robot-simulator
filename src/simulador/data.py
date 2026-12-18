@@ -109,6 +109,50 @@ SIMBOLOS_BINANCE = {
 }
 
 
+def _preco_da_fonte(bruto, origem: str) -> float:
+    """One third-party price, or a named refusal.
+
+    Measured 2026-12-18: "NaN" closes, boolean prices (True == 1.0)
+    and negative prices flowed straight into series, where a NaN
+    poisons every score built on it. Valid prices parse exactly as
+    before (float, rounded by the caller); only the invalid refuse.
+    """
+    if isinstance(bruto, bool):
+        raise ValueError(f"{origem}: boolean price")
+    try:
+        preco = float(bruto)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{origem}: unparseable price {bruto!r}") from e
+    if not math.isfinite(preco) or preco <= 0:
+        raise ValueError(f"{origem}: non-positive/non-finite price {preco}")
+    return preco
+
+
+def _fechamentos_velas(velas: list) -> list[float]:
+    """Closed-price column of daily klines, shape and order checked.
+
+    Measured 2026-12-18: out-of-order or duplicated candles were
+    taken in list order (a duplicate day at 999 became the last
+    close) and a short candle crashed the cycle with IndexError.
+    Open times must strictly increase; a gap between days is NOT
+    refused here -- dropping a coin for 90 days over one historical
+    outage changes the running sample and is a dated decision.
+    """
+    fechamentos = []
+    anterior = None
+    for v in velas:
+        if not isinstance(v, (list, tuple)) or len(v) < 5:
+            raise ValueError("kline without a close field")
+        if isinstance(v[0], bool) or not isinstance(v[0], (int, float)) \
+                or not math.isfinite(v[0]):
+            raise ValueError(f"kline with invalid open time {v[0]!r}")
+        if anterior is not None and v[0] <= anterior:
+            raise ValueError("klines out of order or duplicated")
+        anterior = v[0]
+        fechamentos.append(round(_preco_da_fonte(v[4], "kline"), 4))
+    return fechamentos
+
+
 def _separar_candle_aberto(velas: list, agora_ms: int) -> tuple[list[float], float | None]:
     """Splits Binance daily klines into (closed closes, live price).
 
@@ -119,7 +163,7 @@ def _separar_candle_aberto(velas: list, agora_ms: int) -> tuple[list[float], flo
     """
     if not velas:
         return [], None
-    fechamentos = [round(float(v[4]), 4) for v in velas]
+    fechamentos = _fechamentos_velas(velas)
     ultima = velas[-1]
     fecha_em = int(ultima[6]) if len(ultima) > 6 and ultima[6] is not None else None
     if fecha_em is not None and fecha_em >= agora_ms:
@@ -205,16 +249,28 @@ def buscar_precos_binance(moedas: list[str], dias: int = 90,
             # Historical window: all candles must have closed by
             # ate_ms; one closing later would extend the window past
             # the recorded end and break disjointness (P1.2).
-            if any(len(v) > 6 and v[6] is not None and int(v[6]) > ate_ms
-                   for v in dados):
+            if any(isinstance(v, (list, tuple)) and len(v) > 6
+                   and v[6] is not None
+                   and isinstance(v[6], (int, float))
+                   and int(v[6]) > ate_ms for v in dados):
                 print(f"Warning: {moeda} returned a candle closing after "
                       "the requested window end, skipping the coin.")
                 continue
-            precos = [round(float(v[4]), 4) for v in dados]
+            try:
+                precos = _fechamentos_velas(dados)
+            except ValueError as e:
+                print(f"Warning: {moeda} refused whole ({e}); skipping "
+                      f"the coin, no price guessed.")
+                continue
             series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
                                       fonte="binance", preco_atual=None))
         else:
-            precos, preco_atual = _separar_candle_aberto(dados, agora_ms)
+            try:
+                precos, preco_atual = _separar_candle_aberto(dados, agora_ms)
+            except ValueError as e:
+                print(f"Warning: {moeda} refused whole ({e}); skipping "
+                      f"the coin, no price guessed.")
+                continue
             series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
                                       fonte="binance", preco_atual=preco_atual))
         time.sleep(0.5)
@@ -324,9 +380,26 @@ def _fechamentos_e_atual(pontos: list,
     if agora_ms is None:
         agora_ms = int(time.time() * 1000)
     hoje = agora_ms // 86_400_000
-    por_dia: dict[int, float] = {}
-    for ts_ms, preco in pontos:
-        por_dia[int(ts_ms) // 86_400_000] = round(float(preco), 4)
+    # The day's close is its LATEST point, not the last one in list
+    # order: measured 2026-12-18, an unsorted answer made an 11.0
+    # morning point the close of a day that ended at 20.0. Sorted
+    # input (the normal answer) produces exactly the old result.
+    ultimo: dict[int, tuple[float, float]] = {}
+    for ponto in pontos:
+        if not isinstance(ponto, (list, tuple)) or len(ponto) < 2:
+            raise ValueError("fallback point without [timestamp, price]")
+        ts_ms, bruto = ponto[0], ponto[1]
+        if isinstance(ts_ms, bool) or not isinstance(ts_ms, (int, float)) \
+                or not math.isfinite(ts_ms):
+            raise ValueError(f"fallback point with invalid timestamp {ts_ms!r}")
+        preco = round(_preco_da_fonte(bruto, "fallback point"), 4)
+        dia = int(ts_ms) // 86_400_000
+        visto = ultimo.get(dia)
+        if visto is not None and visto[0] == ts_ms and visto[1] != preco:
+            raise ValueError("fallback points disagree at one timestamp")
+        if visto is None or ts_ms >= visto[0]:
+            ultimo[dia] = (ts_ms, preco)
+    por_dia = {dia: preco for dia, (_ts, preco) in ultimo.items()}
     fechados = [por_dia[dia] for dia in sorted(por_dia) if dia < hoje]
     atual = por_dia.get(hoje, fechados[-1] if fechados else None)
     return fechados, atual
@@ -380,7 +453,12 @@ def buscar_precos_coingecko(moedas: list[str], dias: int = 90,
             continue
         # One extra day requested: today is still open and must not
         # be scored as a close (P0.2); it becomes preco_atual.
-        precos, preco_atual = _fechamentos_e_atual(dados, agora_ms)
+        try:
+            precos, preco_atual = _fechamentos_e_atual(dados, agora_ms)
+        except ValueError as e:
+            print(f"Warning: {moeda} refused whole ({e}); skipping "
+                  f"the coin, no price guessed.")
+            continue
         series.append(SeriePrecos(moeda=moeda, precos=precos[-dias:],
                                   fonte="coingecko", preco_atual=preco_atual))
         time.sleep(2)  # spaces the calls to avoid hitting the limit

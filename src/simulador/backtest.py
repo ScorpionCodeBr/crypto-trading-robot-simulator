@@ -41,6 +41,7 @@ price move only; fees are reported separately in `taxas_total_usd`.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timedelta, timezone
 
 from .agente import VARIANTES, rodar_ciclo
@@ -55,6 +56,50 @@ from .portao import MARCA_PNL_SHORT_PROVISORIO
 # for deterministic input (reproducibility is the whole point, P0.1).
 _EPOCA = datetime(2000, 1, 1, tzinfo=timezone.utc)
 _ACOES_TRADE = ("compra", "venda", "short")
+
+
+def _validar_series(series: list[SeriePrecos]) -> int:
+    """Refuses a measurement that cannot mean what it claims.
+
+    Measured 2026-12-18: unequal lengths were start-aligned and cut
+    to the shortest, so a coin with only the last 40 closes was
+    paired with another coin's FIRST 40 days and the recent 50 days
+    silently vanished (fetched series can differ in length; only the
+    snapshot loader refused this). Duplicate coins collapsed in the
+    price dict, a 20-day series reported a serene 0.0% backtest that
+    never ran a cycle, and NaN/zero/boolean prices crashed deep in
+    the engine or scored as US$ 1. Same doctrine as the snapshot
+    loader: refuse whole, by name, never trim or guess alignment.
+    """
+    if not series:
+        raise ValueError("backtest with no series")
+    moedas = [s.moeda for s in series]
+    if len(set(moedas)) != len(moedas):
+        raise ValueError(f"duplicate coin in backtest series: {moedas}")
+    tamanhos = {s.moeda: len(s.precos) for s in series}
+    if len(set(tamanhos.values())) != 1:
+        raise ValueError(
+            f"series with different lengths {tamanhos}: without dates "
+            f"there is no honest alignment -- start-aligning pairs a "
+            f"short coin's recent closes with the others' oldest days")
+    dias = next(iter(tamanhos.values()))
+    if dias < 32:
+        raise ValueError(
+            f"{dias} closed days: the engine needs 31 to score and at "
+            f"least one day to run; a shorter backtest would report "
+            f"0.0% for a run that never happened")
+    for s in series:
+        if any(isinstance(x, bool) or not isinstance(x, (int, float))
+               or not math.isfinite(x) or x <= 0 for x in s.precos):
+            raise ValueError(f"non-positive/non-finite price in {s.moeda}")
+    return dias
+
+
+def _retorno_30d_pct(retorno_pct: float, dias: int) -> float:
+    """Compound return rescaled to 30 days, so unequal windows compare."""
+    if retorno_pct <= -100.0:
+        return -100.0
+    return round(((1.0 + retorno_pct / 100.0) ** (30.0 / dias) - 1.0) * 100, 2)
 
 
 def _executar(series: list[SeriePrecos], config: Config, inicio: int,
@@ -151,7 +196,7 @@ def rodar_backtest(series: list[SeriePrecos], config: Config | None = None,
                    variante: str = "controle") -> dict:
     """Full backtest of one thesis variant on the history, live engine."""
     config = config or Config()
-    dias = min(len(s.precos) for s in series)
+    dias = _validar_series(series)
     return _executar(series, config, inicio=31, fim=dias, variante=variante)
 
 
@@ -167,7 +212,7 @@ def rodar_comparacao(series: list[SeriePrecos], config: Config | None = None,
     buys max_por_moeda_pct of capital in every coin once, never sells.
     """
     config = config or Config()
-    dias = min(len(s.precos) for s in series)
+    dias = _validar_series(series)
     return {
         "periodo_dias": dias - 31,
         "tese": _executar(series, config, 31, dias, variante),
@@ -186,11 +231,29 @@ def rodar_walk_forward(
     where the train ends, using only data up to that day to score
     (no peeking at the future)."""
     config = config or Config()
-    dias = min(len(s.precos) for s in series)
+    dias = _validar_series(series)
+    if (isinstance(treino_pct, bool)
+            or not isinstance(treino_pct, (int, float))
+            or not math.isfinite(treino_pct) or not 0.0 < treino_pct < 1.0):
+        raise ValueError(f"treino_pct must be in (0, 1), got {treino_pct!r}")
     corte = max(32, round(dias * treino_pct))
+    if corte >= dias:
+        # Measured 2026-12-18: treino_pct=0.99 on 40 days left an
+        # EMPTY test reporting 0.0%, and 1.5 crashed with IndexError.
+        raise ValueError(
+            f"split of {dias} days at treino_pct={treino_pct} leaves no "
+            f"test day; use a longer history or a smaller treino_pct")
     treino = _executar(series, config, inicio=31, fim=corte, variante=variante)
     teste = _executar(series, config, inicio=corte, fim=dias, variante=variante)
     diferenca = round(teste["retorno_pct"] - treino["retorno_pct"], 2)
+    # The windows have different lengths, so total returns do not
+    # compare: measured 2026-12-18, a coin rising a constant 1%/day
+    # for 400 days (one regime, buy-and-hold, nothing fitted) was
+    # flagged "overfitting YES" purely because 249 train days
+    # compound more than 120 test days. The warning now compares
+    # 30-day-equivalent compound returns, same 10-point gap.
+    treino_30d = _retorno_30d_pct(treino["retorno_pct"], corte - 31)
+    teste_30d = _retorno_30d_pct(teste["retorno_pct"], dias - corte)
     return {
         "variante": variante,
         "treino_pct": treino_pct,
@@ -198,12 +261,16 @@ def rodar_walk_forward(
         "treino": treino,
         "teste": teste,
         "diferenca_retorno_pct": diferenca,
+        "retorno_treino_30d_pct": treino_30d,
+        "retorno_teste_30d_pct": teste_30d,
         "pnl_short_provisorio": bool(
             treino["pnl_short_provisorio"]
             or teste["pnl_short_provisorio"]),
         "marca_pnl_short": (MARCA_PNL_SHORT_PROVISORIO
                             if (treino["pnl_short_provisorio"]
                                 or teste["pnl_short_provisorio"]) else ""),
-        # If the test is much worse than the train, suspect overfitting.
-        "aviso_overfitting": teste["retorno_pct"] < treino["retorno_pct"] - 10,
+        # If the test pace is much worse than the train pace, suspect
+        # overfitting (30-day equivalents, see above -- never totals
+        # over unequal windows).
+        "aviso_overfitting": teste_30d < treino_30d - 10,
     }

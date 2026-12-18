@@ -137,6 +137,16 @@ class ParametrosValidacao:
 PARAMETROS = ParametrosValidacao()
 
 
+def _exigir_finitos(valores, nome: str) -> None:
+    # Measured 2026-12-18: NaN segment returns made the PBO report a
+    # serene 0.0% (NaN never lands below a median) and NaN trades made
+    # every Monte Carlo percentile -100%. Corrupt input must be named,
+    # never averaged into a diagnostic.
+    if any(isinstance(v, bool) or not isinstance(v, (int, float))
+           or not math.isfinite(v) for v in valores):
+        raise ValueError(f"non-finite/non-numeric value in {nome}")
+
+
 def _rotular(resultado: dict) -> dict:
     resultado["rotulo"] = ROTULO_AUXILIAR
     resultado["evidencia_p1"] = False
@@ -193,7 +203,7 @@ def walk_forward_rolante(series: list[SeriePrecos], variante: str = "controle",
                          "leitura": "REFUSED: no series, no segments"})
     dias = min(len(s.precos) for s in series)
     janela = params.janela_teste_dias
-    passo = passo_dias or janela
+    passo = janela if passo_dias is None else passo_dias
     if janela < 1 or passo < 1:
         # A negative step walked the window backwards through the
         # backtest until a slice crashed somewhere unrelated
@@ -235,7 +245,16 @@ def walk_forward_rolante(series: list[SeriePrecos], variante: str = "controle",
                                 if retornos else None),
         "pior_segmento_pct": min(retornos) if retornos else None,
         "trades_fechados_total": fechados,
-        "amostra": amostra_suficiente(fechados, params)["leitura"],
+        # Measured 2026-12-18: with passo_dias=1 the same 26 closed
+        # trades were counted in 61 overlapping windows as 496 and
+        # the sample was declared sufficient. A sum over overlapping
+        # windows is not a sample size, in either direction.
+        "amostra": (amostra_suficiente(fechados, params)["leitura"]
+                    if passo >= janela else
+                    "INCONCLUSIVE SAMPLE: overlapping windows recount "
+                    "the same closed trades, so trades_fechados_total "
+                    "is not a sample size; run non-overlapping windows "
+                    "for the floor check"),
         "limites": ("daily closes only (intra-day stops fire at the close); "
                     "survivor universe of coins still listed when recorded; "
                     "few segments per snapshot"),
@@ -252,9 +271,16 @@ def folds_purgados(trades: list[dict], num_folds: int = 4,
     least ``embargo_dias`` after the fold ends — a holding period that
     touches the test window shares prices with it and is purged.
     """
-    if num_folds < 2:
-        raise ValueError("num_folds must be >= 2")
+    if isinstance(num_folds, bool) or not isinstance(num_folds, int) \
+            or num_folds < 2:
+        raise ValueError("num_folds must be an integer >= 2")
+    if params.embargo_dias < 0:
+        # A negative embargo reads training trades INTO the test
+        # window -- the exact leak this splitter exists to prevent.
+        raise ValueError(f"embargo_dias must be >= 0, got "
+                         f"{params.embargo_dias}")
     for t in trades:
+        _exigir_finitos([t["dia_entrada"], t["dia_saida"]], "trade days")
         if t["dia_saida"] < t["dia_entrada"]:
             raise ValueError(f"trade exits before it enters: {t}")
     if not trades:
@@ -316,6 +342,21 @@ def detectar_lookahead(executar, series: list[SeriePrecos], dia_corte: int,
     candle is poisoned too). Decisions on or before the cut must be
     bit-for-bit the same; if one changes, the function used the future.
     """
+    if not series:
+        raise ValueError("lookahead check with no series")
+    if (isinstance(fator, bool) or not isinstance(fator, (int, float))
+            or not math.isfinite(fator) or fator <= 0 or fator == 1.0):
+        raise ValueError(f"fator must be finite, positive and != 1, "
+                         f"got {fator!r}; poisoning by 1.0 poisons nothing")
+    dias = min(len(x.precos) for x in series)
+    if isinstance(dia_corte, bool) or not isinstance(dia_corte, int) \
+            or not 0 <= dia_corte < dias - 1:
+        # Measured 2026-12-18: a cut at/after the last day (or fator
+        # 1.0) poisoned no future price and a function openly reading
+        # the last close passed as "no lookahead detected".
+        raise ValueError(
+            f"dia_corte={dia_corte!r} leaves no future to poison in "
+            f"{dias} days; a vacuous check must not pass as a clean one")
     base = [d for d in executar(series) if d["dia"] <= dia_corte]
     envenenadas = []
     for s in series:
@@ -324,6 +365,14 @@ def detectar_lookahead(executar, series: list[SeriePrecos], dia_corte: int,
         envenenadas.append(SeriePrecos(s.moeda, precos, fonte=s.fonte,
                                        preco_atual=999999.0))
     depois = [d for d in executar(envenenadas) if d["dia"] <= dia_corte]
+    if not base and not depois:
+        return _rotular({
+            "dia_corte": dia_corte, "fator": fator,
+            "decisoes_ate_o_corte": 0, "lookahead_detectado": None,
+            "primeira_divergencia": None,
+            "leitura": ("INCONCLUSIVE: no decision on or before the cut, "
+                        "so nothing was checked; move the cut or use a "
+                        "series the engine actually trades")})
     detectado = base != depois
     primeira = None
     if detectado:
@@ -349,6 +398,10 @@ def config_custos_estressados(config: Config | None = None,
                               fator: float = PARAMETROS.fator_custos_estressados
                               ) -> Config:
     """Every fee/slippage rate multiplied by ``fator``; rules untouched."""
+    if (isinstance(fator, bool) or not isinstance(fator, (int, float))
+            or not math.isfinite(fator) or fator < 0):
+        raise ValueError(f"cost fator must be finite and >= 0, got "
+                         f"{fator!r}; negative fees mint money per trade")
     c = config or Config()
     return replace(c, taxa_spot_pct=c.taxa_spot_pct * fator,
                    taxa_futures_pct=c.taxa_futures_pct * fator,
@@ -365,6 +418,10 @@ def config_shadow_pessimista(config: Config | None = None,
     record no order book, and inventing maker fills would be fiction
     inside fiction.
     """
+    _exigir_finitos([params.shadow_spread_pct,
+                     params.shadow_slippage_extra_pct], "shadow provision")
+    if params.shadow_spread_pct < 0 or params.shadow_slippage_extra_pct < 0:
+        raise ValueError("shadow spread/slippage provisions must be >= 0")
     c = config or Config()
     extra = params.shadow_spread_pct / 2 + params.shadow_slippage_extra_pct
     return replace(c, slippage_pct=c.slippage_pct + extra)
@@ -436,8 +493,17 @@ def monte_carlo_trades(retornos_fechados: list[float],
     and regimes change. Read the bad percentiles as a FLOOR on how bad
     it can get, not a forecast.
     """
-    if simulacoes < 1:
-        raise ValueError(f"simulacoes must be >= 1, got {simulacoes}")
+    if isinstance(simulacoes, bool) or not isinstance(simulacoes, int) \
+            or simulacoes < 1:
+        raise ValueError(f"simulacoes must be an integer >= 1, got {simulacoes!r}")
+    _exigir_finitos(retornos_fechados, "closed-trade returns")
+    if (isinstance(fracao_capital_por_trade, bool)
+            or not isinstance(fracao_capital_por_trade, (int, float))
+            or not math.isfinite(fracao_capital_por_trade)
+            or not 0.0 < fracao_capital_por_trade <= 1.0):
+        raise ValueError(f"fracao_capital_por_trade must be in (0, 1], "
+                         f"got {fracao_capital_por_trade!r}; a negative "
+                         f"fraction inverts every trade's sign")
     n = len(retornos_fechados)
     if simulacoes * n > MAX_TRABALHO_MONTE_CARLO:
         return _rotular({
@@ -502,6 +568,8 @@ def pbo_simplificado(retornos_por_variante: dict[str, list[float]],
     segments — a smoke alarm for "we picked the winner of the past",
     NOT a precise probability. Below the floors it refuses.
     """
+    for nome, valores in retornos_por_variante.items():
+        _exigir_finitos(valores, f"segment returns of {nome}")
     variantes = sorted(retornos_por_variante)
     comprimentos = {len(v) for v in retornos_por_variante.values()}
     if len(comprimentos) > 1:
@@ -562,8 +630,17 @@ def retornos_fechados_das_decisoes(decisoes: list[dict]) -> list[dict]:
     fechados = []
     for d in decisoes:
         acao, moeda, preco = d.get("acao"), d.get("moeda"), d.get("preco")
-        if not preco or moeda is None:
+        if acao not in ("compra", "short", "venda") or moeda is None:
             continue
+        # Measured 2026-12-18: a NaN entry price produced a NaN closed
+        # return (poisoning Monte Carlo/Kelly downstream) and a
+        # negative price a -210% "return". Recorded corruption is
+        # named, never reconstructed into a trade.
+        _exigir_finitos([preco], f"recorded {acao} price of {moeda}")
+        if preco <= 0:
+            raise ValueError(f"recorded {acao} of {moeda} at price {preco}")
+        if d.get("valor_usd") is not None:
+            _exigir_finitos([d["valor_usd"]], f"recorded {acao} value")
         if acao in ("compra", "short"):
             sinal = 1 if acao == "compra" else -1
             qtd = abs(float(d.get("valor_usd", 0.0))) / preco or 1.0
@@ -573,6 +650,14 @@ def retornos_fechados_das_decisoes(decisoes: list[dict]) -> list[dict]:
                 atual["preco_medio"] = (
                     atual["preco_medio"] * atual["qtd"] + preco * qtd) / total
                 atual["qtd"] = total
+            elif atual:
+                # A short over an open long (or the reverse) with no
+                # closing sell: the old code silently overwrote the
+                # open position and its trade vanished from the sample.
+                raise ValueError(
+                    f"{moeda}: {acao} over an open opposite position "
+                    f"with no closing venda; the recorded history is "
+                    f"inconsistent and no return is guessed from it")
             else:
                 abertas[moeda] = {"sinal": sinal, "preco_medio": preco,
                                   "qtd": qtd, "quando": d.get("quando", "")}
