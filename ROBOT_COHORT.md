@@ -238,6 +238,28 @@ age, health and replay, and a verdict that is "cedo demais" (too
 early), with the distance, until a floor is reached. Before the first
 live cycle it says honestly that the cohort has not been born yet.
 
+The judge is honest about its own evidence (2026-12-18, each case
+proved on a hostile synthetic tape before the fix, in
+`tests/test_relatorio_coorte_juiz_honesto.py`). A verdict exists only
+on the same window — wallet, both rulers and any registered extra leg
+at the cohort's last cycle; a wallet stopped 50 days early, a
+divergent replay, a duplicated cycle key (15 real closes counted
+twice crossed the floor with the replay still "ok"), an out-of-order
+tape or a thesis with no registered criterion is named "sem veredito",
+never eligible and never discarded either, because bad evidence is
+not a result. The criteria applied are the ones frozen in the
+manifest at birth, not whatever the code says today (an old manifest
+without them falls back to the code with that declared; any
+manifest-versus-code difference is named in the health). Non-finite
+numbers are refused at the parse, one unreadable wallet is a named
+problem beside a standing report — its place in the total is the
+initial capital as a labelled placeholder, not a measurement — a
+truncated final line is named and ignored read-only, and the
+multiple-comparison account is derived from the manifest's roster,
+not hard-coded. None of this touches the roster, the parameters, the
+execution or the live sample; it only refuses to judge what the tape
+cannot support.
+
 Future readings ride the mechanisms that already exist: the committed
 `state/` is read by the improvement loop and the hourly monitor, and
 the cycle alert already watches the live cycle the cohort rides on.

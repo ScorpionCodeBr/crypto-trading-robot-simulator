@@ -91,7 +91,7 @@ def test_born_total_first_all_together_no_ranking_too_early(tmp_path):
     json.dumps(p, allow_nan=False, default=str)   # --json never explodes
 
 
-def test_corrupt_cohort_named_by_model_and_field_live_intact(tmp_path):
+def test_corrupt_wallet_named_cohort_and_live_intact(tmp_path):
     state = _nascida(tmp_path)
     fita = state / "coorte_robo" / "controle" / "ciclos.jsonl"
     linhas = [json.loads(l) for l in fita.read_text().splitlines()]
@@ -101,11 +101,17 @@ def test_corrupt_cohort_named_by_model_and_field_live_intact(tmp_path):
     p = coletar_painel(state, agora=AGORA)
     texto = formatar(p)
     assert texto.startswith("VALOR TOTAL (fictício): US$ 10,000.00")
-    assert p["coorte_robo"]["nascida"] is None
+    # 2026-12-18, the honest-judge fix: one unreadable wallet is named
+    # beside a standing cohort. The base took the whole section down
+    # for it, which hid thirteen healthy wallets behind one bad line.
+    c = p["coorte_robo"]
+    assert c["nascida"] is True and c["com_ciclos"] == 13
+    assert c["saude"]["ilegiveis"] == ["controle"]
+    assert "controle" not in [t["tese"] for t in c["teses"]]
     secao = _secao(texto)
-    assert "controle" in secao and "valor líquido" in secao
-    assert "não é um número finito" in secao
-    assert "Infinity" not in secao and "US$ inf" not in secao
+    assert "controle: ilegível" in secao and "não finito" in secao
+    assert "marcador" in secao       # its place in the total, labelled
+    assert "US$ inf" not in secao
     json.dumps(p, allow_nan=False, default=str)
 
 

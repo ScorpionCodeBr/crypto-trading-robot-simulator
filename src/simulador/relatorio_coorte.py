@@ -54,6 +54,28 @@ money. Below the floor the word is "cedo demais" and sorting the
 table is description, not a conclusion. Before the first live cycle
 the report says the cohort has not been born yet, and invents no
 number. Fictitious money; every fill simulated.
+
+The judge is honest about its own evidence (2026-12-18, every case
+proved on a hostile synthetic tape before the fix). A verdict exists
+only on the same window -- the wallet AND both rulers (and a
+registered extra leg) at the cohort's last cycle; a wallet stopped
+50 days early used to be "eligible" against rulers from another
+window. A divergent replay, a duplicated cycle key (15 real closes
+counted twice crossed the floor with the replay still "ok"), an
+out-of-order tape or a thesis with no registered criterion are named
+"sem veredito", never eligible and never discarded either -- bad
+evidence is not a result. The criteria are the ones FROZEN IN THE
+MANIFEST at birth, not whatever the code says today; a manifest too
+old to carry them falls back to the code with that declared, and any
+manifest-versus-code difference is named in the health. Non-finite
+numbers (``NaN``, ``Infinity``, ``1e999``) are refused at the parse,
+one unreadable wallet is a named problem beside a standing report
+(its place in the total is the initial capital as a labelled
+placeholder, not a measurement), a truncated final line is named
+and ignored read-only (the cycle path owns cutting it), and the CLI
+answers a corrupt manifest with a named error, never a raw
+traceback. Reading only, throughout: roster, parameters, execution
+and the live P1 path are untouched.
 """
 from __future__ import annotations
 
@@ -61,6 +83,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -77,6 +100,138 @@ def _instante(texto: str) -> datetime:
     momento = datetime.fromisoformat(str(texto).replace("Z", "+00:00"))
     return momento if momento.tzinfo else momento.replace(
         tzinfo=timezone.utc)
+
+
+class _NaoFinito(ValueError):
+    """NaN/Infinity (or a float literal that overflows to one)."""
+
+
+def _constante_recusada(nome: str):
+    raise _NaoFinito(nome)
+
+
+def _float_finito(texto: str) -> float:
+    valor = float(texto)
+    if not math.isfinite(valor):        # 1e999 parses to inf in silence
+        raise _NaoFinito(texto)
+    return valor
+
+
+def _numero_finito(valor) -> bool:
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return False
+    try:
+        return math.isfinite(valor)
+    except OverflowError:               # an integer with 400 digits
+        return False
+
+
+# The fields a committed cycle line must carry for any number in this
+# report to mean anything. Deeper shape (fill fields, valuation) is
+# judged where it is read; a failure there is the same named wallet
+# problem, never a traceback over the whole cohort.
+_CAMPOS_LINHA = ("chave", "versao", "valor_total_usd", "caixa_usd",
+                 "exposicao_long_usd", "taxas_acumuladas_usd",
+                 "carteira_depois")
+_GAP_NOMEADO_DIAS = 2.0     # hourly cycles; days of silence are a fact
+
+
+def _validar_linha(linha, numero: int) -> datetime:
+    if not isinstance(linha, dict):
+        raise ValueError(f"linha {numero}: não é um objeto de ciclo "
+                         f"({type(linha).__name__})")
+    faltando = [c for c in _CAMPOS_LINHA if c not in linha]
+    if faltando:
+        raise ValueError(f"linha {numero}: campos faltando "
+                         + ", ".join(faltando))
+    try:
+        instante = _instante(linha["chave"])
+    except (TypeError, ValueError):
+        raise ValueError(f"linha {numero}: chave de ciclo ilegível "
+                         f"({linha['chave']!r})") from None
+    for campo in ("valor_total_usd", "caixa_usd", "exposicao_long_usd",
+                  "taxas_acumuladas_usd"):
+        if not _numero_finito(linha[campo]):
+            raise ValueError(f"linha {numero}: {campo} não é um número "
+                             "finito")
+    carteira = linha["carteira_depois"]
+    if not isinstance(carteira, dict) \
+            or not _numero_finito(carteira.get("caixa_usd")) \
+            or not isinstance(carteira.get("posicoes", {}), dict):
+        raise ValueError(f"linha {numero}: carteira_depois ilegível")
+    eventos = linha.get("eventos", [])
+    if not isinstance(eventos, list) \
+            or not all(isinstance(e, dict) for e in eventos):
+        raise ValueError(f"linha {numero}: eventos não são uma lista "
+                         "de objetos")
+    if not isinstance(linha.get("valoracao", {}), dict):
+        raise ValueError(f"linha {numero}: valoracao não é um objeto")
+    return instante
+
+
+def _ler_fita(caminho: Path) -> tuple[list, list, list]:
+    """(lines, verdict blockers, warnings), read-only and strict.
+
+    The report's own reader, on purpose: the cycle path's tail reader
+    cuts a truncated final line from the file, and a report must
+    never write. Here that line is named and ignored; corruption
+    anywhere else, a non-finite number, or nesting deep enough to
+    exhaust the parser raises ``ValueError`` for THIS wallet, and the
+    caller keeps the rest of the cohort standing. A duplicated cycle
+    key or an out-of-order tape still reads -- the numbers are shown
+    as recorded -- but blocks any verdict, because both can cross a
+    pre-registered floor without a single extra trade.
+    """
+    caminho = Path(caminho)
+    if not caminho.exists():
+        return [], [], []
+    try:
+        brutas = caminho.read_bytes().decode("utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as erro:
+        raise ValueError(f"fita ilegível ({type(erro).__name__})") from None
+    uteis = [(n, l) for n, l in enumerate(brutas, 1) if l.strip()]
+    linhas, instantes, avisos = [], [], []
+    for posicao, (numero, bruta) in enumerate(uteis):
+        try:
+            linha = json.loads(bruta, parse_constant=_constante_recusada,
+                               parse_float=_float_finito)
+        except _NaoFinito as erro:
+            raise ValueError(f"linha {numero}: número não finito "
+                             f"({erro}) recusado na leitura") from None
+        except RecursionError:
+            raise ValueError(f"linha {numero}: JSON aninhada fundo "
+                             "demais para ler com segurança") from None
+        except json.JSONDecodeError:
+            if posicao == len(uteis) - 1:
+                avisos.append("linha final truncada nomeada e ignorada "
+                              "na leitura (crash no meio do append; só "
+                              "o ciclo vivo corta a fita, o relatório "
+                              "nunca escreve)")
+                break
+            raise ValueError(f"linha {numero}: JSON corrompido antes "
+                             "do fim da fita") from None
+        instantes.append(_validar_linha(linha, numero))
+        linhas.append(linha)
+    bloqueios = []
+    repetidas = [chave for chave, n in Counter(instantes).items() if n > 1]
+    if repetidas:
+        bloqueios.append(
+            "chave de ciclo repetida na fita ("
+            + ", ".join(sorted(c.isoformat() for c in repetidas))
+            + "): a mesma linha conta trades duas vezes e pode cruzar "
+              "o piso sem trade novo")
+    if any(b < a for a, b in zip(instantes, instantes[1:])):
+        bloqueios.append("fita fora de ordem: um ciclo antigo depois "
+                         "de um novo, então a última linha não é o "
+                         "último ciclo")
+    elif len(instantes) > 1:
+        gap = max((b - a).total_seconds() / 86400
+                  for a, b in zip(instantes, instantes[1:]))
+        if gap > _GAP_NOMEADO_DIAS:
+            avisos.append(f"maior lacuna interna de {gap:.1f} dias "
+                          "entre ciclos (idade de calendário não é "
+                          "cobertura; ciclos são horários)")
+    return linhas, bloqueios, avisos
 
 
 def _fechamento(linha: dict, config) -> float:
@@ -204,14 +359,19 @@ def _vivo_desde(state: Path, nome: str, nascimento: str) -> dict | None:
                else state / "sleeves" / nome / "evolucao.csv")
     if not caminho.exists():
         return None
-    with caminho.open(newline="", encoding="utf-8") as f:
-        linhas = [r for r in csv.DictReader(f) if r.get("quando")]
-    depois = [r for r in linhas
-              if _instante(r["quando"]) >= _instante(nascimento)]
-    if not depois:
+    try:
+        with caminho.open(newline="", encoding="utf-8") as f:
+            linhas = [r for r in csv.DictReader(f) if r.get("quando")]
+        depois = [r for r in linhas
+                  if _instante(r["quando"]) >= _instante(nascimento)]
+        if not depois:
+            return None
+        inicio, fim = float(depois[0]["valor_total_usd"]), float(
+            depois[-1]["valor_total_usd"])
+    except (OSError, KeyError, TypeError, ValueError):
+        return None     # a secondary, warned comparison; never a crash
+    if not (math.isfinite(inicio) and math.isfinite(fim)) or inicio <= 0:
         return None
-    inicio, fim = float(depois[0]["valor_total_usd"]), float(
-        depois[-1]["valor_total_usd"])
     return {"valor_no_nascimento_usd": inicio, "valor_agora_usd": fim,
             "retorno_pct": round((fim - inicio) / inicio * 100, 2)
             if inicio else None,
@@ -281,10 +441,74 @@ def _resumir(nome: str, linhas: list, capital: float, config,
     }
 
 
-def _veredito(nome: str, r: dict, reguas: dict, todas: dict) -> str:
+def _dias_atraso(r: dict, ultimo: str) -> float:
+    return round((_instante(ultimo) - _instante(r["ultimo_ciclo"])
+                  ).total_seconds() / 86400, 2)
+
+
+def _bloqueios(r: dict, ultimo: str | None,
+               rotulo: str) -> list:
+    """Why this wallet's evidence cannot carry a verdict, named."""
+    bloqueios = [f"{rotulo}: {b}"
+                 for b in r.get("problemas_que_bloqueiam_veredito", [])]
+    if r.get("replay") is not None and not r["replay"]["ok"]:
+        bloqueios.append(
+            f"{rotulo}: replay divergente do registro ("
+            + "; ".join(r["replay"]["divergencias"])
+            + "); dinheiro que não se reproduz da fita não julga tese")
+    if ultimo and r.get("ultimo_ciclo") and r["ultimo_ciclo"] != ultimo:
+        bloqueios.append(
+            f"{rotulo} atrasada {_dias_atraso(r, ultimo):g} dias em "
+            f"relação ao último ciclo da coorte ({ultimo}); "
+            "comparação só na mesma janela")
+    return bloqueios
+
+
+def _criterio_valido(c) -> bool:
+    return isinstance(c, dict) \
+        and _numero_finito(c.get("dias_minimos")) \
+        and _numero_finito(c.get("drawdown_maximo_pct")) \
+        and _numero_finito(c.get("fechados_minimos",
+                                 c.get("eventos_minimos")))
+
+
+def _veredito(nome: str, r: dict, reguas: dict, todas: dict,
+              criterios: dict | None = None,
+              ultimo: str | None = None) -> str:
+    """One thesis judged, or named unjudgeable -- never in between.
+
+    ``criterios`` is the manifest's frozen table when the report
+    calls this (the code table is only the direct-unit default and
+    the declared old-manifest fallback); ``ultimo`` is the cohort's
+    last cycle, and with it the same-window rule binds the wallet,
+    both rulers and the registered extra leg alike. Bad evidence is
+    "sem veredito", not a discard: a discard is a result, and a
+    stopped or corrupt tape never produced one.
+    """
     if nome in REGUAS_COORTE:
         return "régua de comparação, sem veredito"
-    c = CRITERIOS_COORTE[nome]
+    c = (CRITERIOS_COORTE if criterios is None else criterios).get(nome)
+    if not _criterio_valido(c):
+        return ("sem veredito: tese sem critério pré-registrado "
+                "legível na fonte dos critérios; nenhum piso é "
+                "inventado para julgá-la")
+    bloqueios = _bloqueios(r, ultimo, "carteira")
+    comparadas = list(REGUAS_COORTE) + (
+        [c["tambem_bater"]] if c.get("tambem_bater") else [])
+    for outra in comparadas:
+        fonte = reguas if outra in REGUAS_COORTE else todas
+        if outra not in fonte:
+            if ultimo:      # the report knows the cohort; a unit may not
+                bloqueios.append(f"{outra} sem números legíveis na "
+                                 "janela; sem a comparação registrada "
+                                 "não há veredito")
+        else:
+            bloqueios += _bloqueios(fonte[outra], ultimo,
+                                    f"régua {outra}"
+                                    if outra in REGUAS_COORTE
+                                    else f"perna {outra}")
+    if bloqueios:
+        return "sem veredito: " + "; ".join(bloqueios)
     piso_contagem = c.get("fechados_minimos", c.get("eventos_minimos"))
     contagem = r["fechados"] if "fechados_minimos" in c else r["eventos"]
     rotulo = "fechados" if "fechados_minimos" in c else "eventos"
@@ -324,28 +548,115 @@ def _veredito(nome: str, r: dict, reguas: dict, todas: dict) -> str:
 
 def _pbo(teses: list, fitas: dict, nascimento: str, capital: float) -> dict:
     """30-day non-overlapping segments; the diagnostic refuses thin
-    samples itself, and its refusal is printed, not replaced."""
-    from simulador.validacao import pbo_simplificado
+    samples itself, and its refusal is printed, not replaced.
+
+    Same segments, same result wherever it runs (tested against the
+    base algorithm, file order and wiped wallets included), without
+    the quadratic cost the base paid first: every ISO key is parsed
+    once and one sweep per wallet finds, for each segment limit, the
+    last line IN FILE ORDER at or before it -- the base rescanned and
+    reparsed the whole tape per segment, 5.3 million parses on a
+    synthetic 10-year daily tape, all before the combination ceiling
+    refused it anyway. The ceiling itself stays ``validacao``'s, on
+    the actual segment count and before any enumeration; only a
+    segment count so large that the exact split count is a
+    thousands-of-digits integer (which ``--json`` cannot even print)
+    is refused here, by name, with no fake count.
+    """
+    from simulador.validacao import (MAX_TRABALHO_PBO, PARAMETROS,
+                                     ROTULO_AUXILIAR, pbo_simplificado)
     inicio = _instante(nascimento)
-    fim = max((_instante(l["chave"]) for nome in teses
-               for l in fitas.get(nome, [])), default=inicio)
+    pontos = {nome: [(_instante(l["chave"]), l["valor_total_usd"])
+                     for l in fitas.get(nome, [])] for nome in teses}
+    fim = max((instante for lista in pontos.values()
+               for instante, _ in lista), default=inicio)
     segmentos = int((fim - inicio).days // 30)
     retornos = {}
     for nome in teses:
-        linhas = fitas.get(nome, [])
-        if not linhas:
+        lista = pontos[nome]
+        if not lista:
             continue
-        valores = [capital]
+        por_instante = sorted(range(len(lista)), key=lambda i: lista[i][0])
+        valores, cursor, ultima = [capital], 0, None
         for i in range(1, segmentos + 1):
             limite = inicio + timedelta(days=30 * i)
-            antes = [l for l in linhas if _instante(l["chave"]) <= limite]
-            valores.append(antes[-1]["valor_total_usd"] if antes else capital)
+            while cursor < len(por_instante) \
+                    and lista[por_instante[cursor]][0] <= limite:
+                indice = por_instante[cursor]
+                ultima = indice if ultima is None else max(ultima, indice)
+                cursor += 1
+            valores.append(lista[ultima][1] if ultima is not None
+                           else capital)
         retornos[nome] = [(b - a) / a for a, b in zip(valores, valores[1:])
                           if a]
     if not retornos or len({len(v) for v in retornos.values()}) > 1:
         return {"pbo_pct": None,
                 "leitura": "PBO recusado: fitas sem segmentos comuns"}
+    n = len(next(iter(retornos.values())))
+    if n > 60 and len(retornos) >= PARAMETROS.min_variantes_pbo:
+        # comb(61, 30) alone is ~10^17 splits, far above the ceiling;
+        # computing and printing the exact count for a hostile span
+        # is the pathological cost, not information.
+        return {"pbo_pct": None, "segmentos": n,
+                "variantes": len(retornos), "combinacoes": None,
+                "leitura": (f"REFUSED: {n} segments x {len(retornos)} "
+                            f"variants far above the declared work "
+                            f"ceiling ({MAX_TRABALHO_PBO} half-splits x "
+                            "variants); use fewer, longer segments -- "
+                            "a sampled split set would be a different "
+                            "diagnostic and is not faked here"),
+                "rotulo": ROTULO_AUXILIAR, "evidencia_p1": False,
+                "pode_trocar_tese": False}
     return pbo_simplificado(retornos)
+
+
+def _ler_manifesto(caminho: Path) -> dict:
+    """The manifest, or a named refusal -- it is the cohort's birth
+    record, so guessing past a corrupt one would invent the sample."""
+    try:
+        manifesto = json.loads(caminho.read_text(encoding="utf-8"),
+                               parse_constant=_constante_recusada,
+                               parse_float=_float_finito)
+    except (OSError, UnicodeDecodeError, ValueError,
+            RecursionError) as erro:
+        raise ValueError(f"manifesto da coorte ilegível ({erro}); "
+                         "nenhum número é inventado sem o registro de "
+                         "nascimento") from None
+    if not isinstance(manifesto, dict) \
+            or not all(isinstance(manifesto.get(c), list)
+                       and all(isinstance(n, str) for n in manifesto[c])
+                       for c in ("teses", "reguas")) \
+            or not _numero_finito(manifesto.get("capital_por_carteira_usd")) \
+            or manifesto["capital_por_carteira_usd"] <= 0 \
+            or ("criterios" in manifesto
+                and not isinstance(manifesto["criterios"], dict)):
+        raise ValueError("manifesto da coorte ilegível (teses, réguas, "
+                         "capital finito positivo ou critérios fora da "
+                         "forma registrada); nenhum número é inventado")
+    try:
+        _instante(manifesto["nascimento"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("manifesto da coorte ilegível (nascimento "
+                         "ilegível); nenhum número é inventado") from None
+    return manifesto
+
+
+def _conta_multipla(n: int) -> str:
+    """The multiple-comparison account for the roster that exists,
+    derived from the manifest -- never a hard-coded 12 and 46%."""
+    if n <= 0:
+        return ("nenhuma tese no manifesto: sem comparação múltipla "
+                "a prestar.")
+    chance = f"{(1 - 0.95 ** n) * 100:.1f}".replace(".", ",")
+    bonferroni = f"{0.05 / n:.3f}".replace(".", ",")
+    return (f"{n} {'tese' if n == 1 else 'teses'} na mesma janela: se "
+            f"cada uma tivesse 5% de chance de passar por acaso, a "
+            f"chance de pelo menos uma passar por acaso é "
+            f"1 - 0,95^{n} = {chance}% (Bonferroni honesto por tese: "
+            f"0,05/{n} = {bonferroni}). Elas não são independentes -- "
+            "famílias de tendência e de reversão andam juntas -- então "
+            "vencedoras em bloco são um fato de regime, não "
+            "confirmações. O 1º lugar nunca aparece sozinho.")
 
 
 def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
@@ -359,33 +670,80 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
                          "livro gravado depois da publicação, nunca à mão. "
                          "Nenhum número é inventado antes disso. "
                          "Pré-registro: ROBOT_COHORT.md.")}
-    manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
+    manifesto = _ler_manifesto(manifesto_path)
     capital = float(manifesto["capital_por_carteira_usd"])
     nascimento = manifesto["nascimento"]
-    nomes = manifesto["teses"] + manifesto["reguas"]
-    fitas = {n: coorte_livro.ler_todos_ciclos(pasta / n / "ciclos.jsonl")
-             for n in nomes}
-    resumos = {n: r for n in nomes
-               if (r := _resumir(n, fitas[n], capital, config,
-                                 nascimento, state)) is not None}
+    # A duplicated roster name is one wallet, counted once: the base
+    # invented a whole fictitious capital per repetition.
+    teses = list(dict.fromkeys(manifesto["teses"]))
+    nomes = teses + [n for n in dict.fromkeys(manifesto["reguas"])
+                     if n not in teses]
+    problemas = [
+        f"manifesto: nome repetido no elenco ({nome}, {vezes} vezes); "
+        "contado uma vez, sem capital inventado"
+        for nome, vezes in Counter(manifesto["teses"]
+                                   + manifesto["reguas"]).items()
+        if vezes > 1]
+    # The criteria frozen at birth rule; the code table is only the
+    # declared fallback for a manifest too old to carry them.
+    if manifesto.get("criterios"):
+        criterios = manifesto["criterios"]
+        criterios_fonte = ("manifesto (critérios congelados no "
+                           "nascimento, não os do código de hoje)")
+        diferentes = sorted(
+            n for n in set(criterios) | set(CRITERIOS_COORTE)
+            if criterios.get(n) != CRITERIOS_COORTE.get(n))
+    else:
+        criterios, diferentes = CRITERIOS_COORTE, []
+        criterios_fonte = ("código (manifesto antigo sem critérios "
+                           "congelados; declarado, nunca em silêncio)")
+    fitas, resumos, ilegiveis = {}, {}, []
+    for nome in nomes:
+        try:
+            linhas, bloqueios, avisos = _ler_fita(
+                pasta / nome / "ciclos.jsonl")
+            resumo = _resumir(nome, linhas, capital, config,
+                              nascimento, state)
+        except (AttributeError, IndexError, KeyError, OverflowError,
+                TypeError, ValueError, ZeroDivisionError) as erro:
+            ilegiveis.append(nome)
+            problemas.append(
+                f"{nome}: ilegível -- {str(erro)[:200]}; fora dos "
+                "números medidos, e o total carrega só o capital "
+                "inicial como marcador, não como medida")
+            fitas[nome] = []
+            continue
+        fitas[nome] = linhas if resumo is not None else []
+        problemas += [f"{nome}: {p}" for p in bloqueios + avisos]
+        if resumo is not None:
+            resumo["problemas_que_bloqueiam_veredito"] = bloqueios
+            resumo["problemas"] = bloqueios + avisos
+            resumos[nome] = resumo
     reguas = {n: resumos[n] for n in REGUAS_COORTE if n in resumos}
+    ultimo = max((r["ultimo_ciclo"] for r in resumos.values()), default=None)
     for nome, r in resumos.items():
         for regua in REGUAS_COORTE:
+            # A difference against a ruler from another cycle is not
+            # a same-window number, so it is not printed as one.
             r[f"vs_{regua}_pp"] = (
                 round(r["retorno_liquido_pct"]
                       - reguas[regua]["retorno_liquido_pct"], 2)
-                if regua in reguas else None)
-        r["veredito"] = _veredito(nome, r, reguas, resumos)
+                if regua in reguas
+                and reguas[regua]["ultimo_ciclo"] == r["ultimo_ciclo"]
+                else None)
+        r["veredito"] = _veredito(nome, r, reguas, resumos,
+                                  criterios=criterios, ultimo=ultimo)
     # The cohort account from the fills themselves, through the same
     # helper as each wallet -- never a second sum that could drift.
+    # Unreadable wallets are out of it, named in the health above.
     conta = _conta_execucao(
         [e for linhas in fitas.values() for l in linhas
          for e in l.get("eventos", []) if e.get("tipo") == "fill"])
-    ultimo = max((r["ultimo_ciclo"] for r in resumos.values()), default=None)
     bh = reguas.get("buy_and_hold")
     return {
         "nascida": True, "nascimento": nascimento,
-        "rotulo": manifesto["rotulo"],
+        "rotulo": manifesto.get("rotulo", ""),
+        "criterios_fonte": criterios_fonte,
         "carteiras": len(nomes), "com_ciclos": len(resumos),
         "capital_total_usd": capital * len(nomes),
         # A wallet with no cycle yet still holds its fictitious
@@ -430,23 +788,20 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
             None if bh is None else
             "nao-caiu" if bh["retorno_liquido_pct"] >= 0 else "caiu"),
         "comparacao_multipla": {
-            "teses": len(manifesto["teses"]),
-            "conta": ("12 teses na mesma janela: se cada uma tivesse 5% "
-                      "de chance de passar por acaso, a chance de pelo "
-                      "menos uma passar por acaso é 1 - 0,95^12 = 46,0% "
-                      "(Bonferroni honesto por tese: 0,05/12 = 0,004). "
-                      "Elas não são independentes -- famílias de tendência "
-                      "e de reversão andam juntas -- então vencedoras em "
-                      "bloco são um fato de regime, não confirmações. O "
-                      "1º lugar nunca aparece sozinho."),
-            "pbo": _pbo(manifesto["teses"], fitas, nascimento, capital),
+            "teses": len(teses),
+            "conta": _conta_multipla(len(teses)),
+            "pbo": _pbo(teses, fitas, nascimento, capital),
         },
         "saude": {
-            "sem_ciclos": [n for n in nomes if n not in resumos],
+            "sem_ciclos": [n for n in nomes
+                           if n not in resumos and n not in ilegiveis],
+            "ilegiveis": ilegiveis,
             "atrasadas": [n for n, r in resumos.items()
                           if r["ultimo_ciclo"] != ultimo],
             "replay_divergente": [n for n, r in resumos.items()
                                   if not r["replay"]["ok"]],
+            "criterios_diferentes_do_codigo": diferentes,
+            "problemas": problemas,
         },
         "teses": resumos,
         "limites": [
@@ -564,6 +919,8 @@ def texto(r: dict) -> str:
             l.append(f"  mesma tese viva desde o nascimento: "
                      f"{viva['retorno_pct']:+.2f}% -- {viva['aviso']}; o "
                      "número limpo de execução é o delta vs ideal acima")
+        for problema in t.get("problemas", []):
+            l.append(f"  ⚠️ {problema}")
         l.append(f"  veredito: {t['veredito']}")
     l += ["", f"Saúde: {r['saude']}",
           "Limites: " + "; ".join(r["limites"]) + ".",
@@ -578,9 +935,15 @@ def main(argv=None) -> None:
     ap.add_argument("--state", default="state")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    r = relatorio(Path(args.state))
-    print(json.dumps(r, indent=2, ensure_ascii=False) if args.json
-          else texto(r))
+    try:
+        r = relatorio(Path(args.state))
+    except ValueError as erro:
+        # A corrupt birth record is a named refusal with its own exit
+        # code, never a raw traceback for a non-technical reader.
+        print(f"ERRO: {erro}", file=sys.stderr)
+        raise SystemExit(2) from None
+    print(json.dumps(r, indent=2, ensure_ascii=False, allow_nan=False)
+          if args.json else texto(r))
 
 
 if __name__ == "__main__":

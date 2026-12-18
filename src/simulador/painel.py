@@ -425,11 +425,13 @@ def _coletar_coorte(state_dir: Path, agora) -> dict:
     """The cohort section, fail-safe: never a crash, never a guess.
 
     Money, verdicts and health come from ``relatorio_coorte.relatorio``
-    unchanged; this layer only compacts, refuses non-finite numbers by
-    model and field (a tape holding ``Infinity`` must not print as
-    money, and ``--json`` with ``allow_nan=False`` must not explode),
-    and turns any corruption into a named section problem while the
-    live panel stays whole.
+    unchanged; this layer only compacts and refuses non-finite numbers
+    by model and field as a second fence (the report already refuses
+    ``Infinity`` at the parse and names that wallet beside a standing
+    cohort, and ``--json`` with ``allow_nan=False`` must not explode).
+    Only evidence the report itself cannot read at all -- a corrupt
+    manifest -- becomes a named section problem, while the live panel
+    stays whole either way.
     """
     try:
         from simulador.relatorio_coorte import relatorio
@@ -682,6 +684,11 @@ def _linhas_coorte(p: dict) -> list:
     if saude.get("replay_divergente"):
         problemas.append("⚠️ replay divergente do registro: "
                          + ", ".join(saude["replay_divergente"]))
+    # Named per wallet by the report (unreadable tape, duplicated or
+    # out-of-order line, truncated final line, internal gap): one bad
+    # wallet is a health fact beside a standing cohort, never the
+    # whole section down and never silence.
+    problemas += [f"⚠️ {p}" for p in saude.get("problemas", [])]
     l.append("Saúde da coorte: " + ("; ".join(problemas) if problemas else
              "todas as carteiras no mesmo ciclo e replay conferindo") + ".")
     l.append(ponteiro)
