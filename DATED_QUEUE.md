@@ -106,3 +106,10 @@ gate. Paper trading only; no model has proven anything.
     checker sees a fresh control — sleeve or cohort silence still has
     no human alert. Its own slice (per-wallet checking, or an issue on
     the named failure), never a silent change to the alert bound.
+18. **Cohort tape growth is linear and uncapped, and every reader
+    inherits it.** Measured 2026-12-18 (SPEED.md): 90 hourly days x 14
+    wallets reads in 2.53 s CPU / 235 MB, 365 days in 11.37 s / 884 MB,
+    no quadratic term. The panel and the self-assessment re-read the
+    whole tape each time. Rotation, an index, or aggregates belong
+    with the item 9/16 tape slice and the rotation design, never an
+    invented cap that could silently drop sample rows.
