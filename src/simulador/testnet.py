@@ -185,6 +185,20 @@ class GuardContext:
     loss_today_usd: float = 0.0         # positive = lost today
     kill_switch_active: bool = False
     config: Config = None               # defaults to Config()
+    # Explicit model-registered long cap / reserve floor, in US$
+    # (limites_pre_trade.py, 2026-12-18). None keeps the historical
+    # config defaults (4% of initial capital per coin, 20% of
+    # initial capital in reserve). They exist because the config 4%
+    # is only the DEFAULT thesis slice: several frozen theses
+    # register their own slice/cap (6-12% of initial capital, a 10%
+    # or 80% cap on current value, 4x4% dip tranches) and the live
+    # reserve floor is 20% of CURRENT value for every non-ruler
+    # model, so judging them by the config defaults refused
+    # strategy-legal orders (the R02 shadow tape showed it). The
+    # caller must derive these from the model's registered numbers,
+    # never pass a number invented at the call site.
+    per_coin_cap_usd: float = None
+    reserve_floor_usd: float = None
 
 
 _INTENT_FIELDS = {"side", "symbol", "notional_usd", "reference",
@@ -250,6 +264,16 @@ def validate_order_intent(intent, context) -> ValidationResult:
             reasons.append(f"context_{name}_invalid: must be a finite number >= 0")
     if not isinstance(context.kill_switch_active, bool):
         reasons.append("kill_switch_invalid: kill_switch_active must be a bool")
+    if context.per_coin_cap_usd is not None and (
+            not _is_number(context.per_coin_cap_usd)
+            or context.per_coin_cap_usd <= 0):
+        reasons.append("context_per_coin_cap_usd_invalid: must be a "
+                       "positive finite number or None")
+    if context.reserve_floor_usd is not None and (
+            not _is_number(context.reserve_floor_usd)
+            or context.reserve_floor_usd < 0):
+        reasons.append("context_reserve_floor_usd_invalid: must be a "
+                       "finite number >= 0 or None")
     for name in ("max_por_moeda_pct", "reserva_minima_stablecoin_pct", "short_pct"):
         value = getattr(config, name)
         if not _is_number(value) or not 0 < value <= 1:
@@ -335,12 +359,17 @@ def validate_order_intent(intent, context) -> ValidationResult:
     else:
         # Open long (buy): per-coin cap including what is already held,
         # and the stablecoin reserve floor on cash after the buy.
-        cap = capital * config.max_por_moeda_pct
+        cap = (capital * config.max_por_moeda_pct
+               if context.per_coin_cap_usd is None
+               else context.per_coin_cap_usd)
         if context.existing_position_usd + notional > cap + _EPS:
             reasons.append(
                 "per_coin_cap_exceeded: existing + new exposure exceeds "
-                "the per-coin cap (max_por_moeda_pct of capital)")
-        reserve_floor = capital * config.reserva_minima_stablecoin_pct
+                "the per-coin cap (the model-registered cap when given, "
+                "else max_por_moeda_pct of capital)")
+        reserve_floor = (capital * config.reserva_minima_stablecoin_pct
+                         if context.reserve_floor_usd is None
+                         else context.reserve_floor_usd)
         if context.cash_usd - notional < reserve_floor - _EPS:
             reasons.append(
                 "reserve_floor_breached: cash after this buy would fall "
