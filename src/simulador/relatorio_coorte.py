@@ -156,10 +156,15 @@ def _validar_linha(linha, numero: int) -> datetime:
             raise ValueError(f"linha {numero}: {campo} não é um número "
                              "finito")
     carteira = linha["carteira_depois"]
-    if not isinstance(carteira, dict) \
-            or not _numero_finito(carteira.get("caixa_usd")) \
-            or not isinstance(carteira.get("posicoes", {}), dict):
+    if not isinstance(carteira, dict):
         raise ValueError(f"linha {numero}: carteira_depois ilegível")
+    from simulador.agente import problema_carteira
+    problema = problema_carteira(carteira)
+    if problema:
+        # The single wallet question (DATED_QUEUE 9/16): a boolean
+        # quantity or text average price used to pass this reader and
+        # crash or miscount downstream, unnamed.
+        raise ValueError(f"linha {numero}: carteira_depois: {problema}")
     eventos = linha.get("eventos", [])
     if not isinstance(eventos, list) \
             or not all(isinstance(e, dict) for e in eventos):
