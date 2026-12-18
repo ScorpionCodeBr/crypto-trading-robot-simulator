@@ -282,11 +282,11 @@ promised.
 ## Using the tool
 
 ```bash
-python3 -m simulador.rotacao_registro inventario --state state
-python3 -m simulador.rotacao_registro plano --arquivo state/historico.csv
-python3 -m simulador.rotacao_registro ensaiar \
+PYTHONPATH=src python3 -m simulador.rotacao_registro inventario --state state
+PYTHONPATH=src python3 -m simulador.rotacao_registro plano --arquivo state/historico.csv
+PYTHONPATH=src python3 -m simulador.rotacao_registro ensaiar \
     --arquivo state/historico.csv --destino /tmp/ensaio-historico
-python3 -m simulador.rotacao_registro verificar \
+PYTHONPATH=src python3 -m simulador.rotacao_registro verificar \
     --arquivo /tmp/ensaio-historico/historico.csv
 ```
 
@@ -294,6 +294,12 @@ python3 -m simulador.rotacao_registro verificar \
 byte for byte and reads back row for row, whole and windowed; a failed
 proof is a refusal, and the destination is evidence, not a record.
 Exit codes: 0 clean, 1 problems named by `verificar`, 2 refused.
+Hidden clients (2026-12-18) hardened the edges: a mistyped state or
+tape path is refused (never an empty/clean record), a manifest names
+plain segment files beside itself or nothing is read from it (an
+absolute path used to read outside the archive), repeated columns
+and misaligned records refuse in the reader too, naive instants and
+swapped window bounds are named, and the inventory truly streams.
 
 ## Limits, in one place
 
