@@ -1,13 +1,53 @@
 name: Cycle dead-man's switch
+
+# The checker whose cadence this project controls (ruler R12,
+# reopened 2026-12-18). The hourly host schedule alone was mostly
+# dropped -- observed runs 2026-12-17T23:56Z, 2026-12-18T05:57Z
+# and 13:27Z -- so silence did not alert within the written bound.
+# Like the cycle, each checker run now schedules the next one
+# itself (sleep + self-dispatch, src/simulador/alerta_cadeia.py);
+# the schedule stays only as the bootstrap that resurrects a dead
+# chain. A red self-dispatched run notifies nobody (the host
+# notifies whoever triggered it: its own bot), so silence also
+# opens one issue mentioning the owner, escalates late -> dead
+# once, and closes itself on recovery. Read-only toward the
+# sample: this workflow never writes state/, never runs a cycle,
+# installs nothing, and cannot fail for the cycle's own reasons.
+# Paper trading only. OPERACAO.md has the full operating record.
 on:
   schedule:
     - cron: "50 * * * *"
   workflow_dispatch:
+
+# Minimum permissions: read the committed state, dispatch/list
+# this workflow's runs, write the one alert issue. No contents
+# write, ever -- the checker cannot touch the sample.
 permissions:
   contents: read
+  actions: write
+  issues: write
+
+# Duplicate-chain guard, layer one: a group holds at most one
+# running and one pending run, and a newly queued run cancels and
+# replaces the pending one (host documentation; also observed
+# live on the cycle's group 2026-12-18, scheduled run queued
+# 14:51:02Z cancelled by the 14:52:11Z self-dispatch). The sleep
+# inside the running run therefore sets the cadence no matter
+# which queued run survives. Layer two is in code: before
+# dispatching, the run checks the API and dispatches nothing if
+# another checker run is already alive.
+concurrency:
+  group: alerta-unico
+  cancel-in-progress: false
+
 jobs:
   alerta:
     runs-on: ubuntu-latest
+    # Normal run: seconds of checking + the 60-minute chain sleep
+    # + bounded dispatch retries. Without a bound a hung step
+    # holds the concurrency group for the host default of 6 h,
+    # blocking even the bootstrap schedule queued behind it.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,5 +55,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Check FIRST, before any sleep, so an alert is never
+      # delayed by the chain's own interval. Non-zero on silence
+      # (or on an alert-channel failure): the job stays red even
+      # though the chain step below still runs.
       - name: Alert if the hourly cycle went silent
-        run: PYTHONPATH=src python -m simulador.alerta_ciclo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=src python -m simulador.alerta_cadeia verificar-e-alertar
+      # The chain must not die because the cycle is silent -- that
+      # is exactly when the next check matters most -- so this
+      # runs even when the check above failed.
+      - name: Schedule next checker (self-dispatch)
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=src python -m simulador.alerta_cadeia agendar-proximo

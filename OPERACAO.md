@@ -8,10 +8,11 @@ Paper trading only. This file records operational facts verified on
 > missing token scope" is **no longer true**: the `workflow` scope was
 > granted and both workflows were activated on 2026-12-17 (see the
 > update at the end of this file), and the safe push was
-> adversarially fixed on 2026-12-18 (`SAFE_PUSH.md`). What is still
-> unproven live: a hosted cycle being rejected and retrying, and the
-> alerter cadence (the host drops most scheduled runs; ruler R12 was
-> reopened for exactly that).
+> adversarially fixed on 2026-12-18 (`SAFE_PUSH.md`). A hosted cycle
+> being rejected and retrying was then observed live (last section).
+> What is still unproven live: the checker chain's cadence and issue
+> alert (the host drops most scheduled runs; ruler R12 was reopened
+> for exactly that, and the chain below is code until observed).
 
 ## The cycle push race, and why the fix is not live yet (slice S20)
 
@@ -154,3 +155,93 @@ remaining evidence. Separately, 100% on either ruler remains barred
 until the evidence gate (P1: >=30 live days, >=30 closed trades, two
 regimes) and the quality gates are met in their own terms -- closing
 the last instrument slice would not by itself declare v1.0.
+
+## Update 2026-12-18: S20 push proof read in full; checker chain built (R12 still open)
+
+**The two named S20 observations, read from the runs themselves.**
+Run 50331646124 (dispatched 15:53:37Z, completed success 16:55:05Z),
+full log: 616 tests passed; the save step committed the cycle
+(d55a42e), the push was **rejected** ("fetch first" -- the genuine
+docs commit 033042a had landed during the cycle),
+`push_estado: push rejected; retry 1/5: fetching and merging
+origin/main`, "Merge made by the 'ort' strategy",
+`033042a..e7a5e8a HEAD -> main`, `pushed on retry 1 (after merging
+origin/main)`, and the self-dispatch fired at 16:55:01Z. The next
+cycle, run 50343371613, checked out a tree containing that merge
+(e7a5e8a is an ancestor of its head 0cb8825): tests, cycle and save
+all green, row 2026-12-18T16:55:55Z in `state/evolucao.csv`, state
+commit d113631; at reading time that run was still in progress, in
+its self-dispatch sleep, not yet completed -- so this records the
+steps actually observed, and the run's final conclusion is a later
+reading, not a claim made here. S20 stays open, on the alert half
+below at minimum. (At the same reading the
+robot cohort had not been born yet: no `state/coorte_robo/` on
+origin/main f7295e8; its first eligible cycle is the one dispatched
+after that sleep.)
+
+**Why the checker needed a chain, and an issue.** The alerter's
+hourly schedule produced exactly three runs in about a day
+(2026-12-17T23:56Z, 2026-12-18T05:57Z, 13:27Z): the written bound
+was not what ran. Two facts shape the fix in
+`src/simulador/alerta_cadeia.py` + `.github/workflows/alerta-ciclo.yml`:
+
+- Cadence is now the cycle's proven pattern: check first, sleep
+  3,600s, self-dispatch the successor (`if: always()`, so a red
+  check never kills the chain -- silence is when the next check
+  matters most). The hourly schedule stays only as bootstrap.
+- A red run alone alerts nobody here: the host notifies whoever
+  triggered a run, and a self-dispatched run's trigger is the
+  host's own bot token. So silence also opens **one** issue
+  mentioning the repository owner (a mention notifies regardless
+  of trigger), escalates once if late becomes dead, writes nothing
+  while already reported, and closes itself on recovery so a stale
+  issue can never suppress the next alert. An alert-channel failure
+  exits non-zero; it is never swallowed.
+
+**One chain, engineered in three layers.** (1) Concurrency group
+`alerta-unico`, `cancel-in-progress: false`: per the host's
+documentation a group holds at most one running and one pending
+run, and a newly queued run cancels and replaces the pending one --
+observed live on the cycle's group the same day (scheduled run
+50319765955 queued 14:51:02Z behind the sleeping cycle, cancelled
+when the 14:52:11Z self-dispatch queued). The sleep inside the
+running run sets the cadence whichever queued run survives. (2)
+Before dispatching, the run lists this workflow's runs and
+dispatches nothing if another is alive: that run is the sole
+successor, so self-dispatch never increases the live count when a
+successor exists (tested over every alive status). If that query
+fails, the successor is dispatched anyway and the step exits 3 --
+chain alive, failure visible. (3) At most one successor per run,
+bounded dispatch retries, exit 4 if none could be dispatched.
+
+**Honest bound** (`alerta_cadeia.limite_declarado`, derived from
+the running constants): thresholds 2.5h/6h + one 1h interval, so
+late reported within about 3.5h and dead within about 7h of the
+last recorded cycle, plus the run's own work (checker measured
+2026-12-18: ~21 ms on the live 331-row record; 2.4s on a hostile
+200,000-row one) and host runner-allocation delay, which is not
+ours and not guaranteed. The checker is read-only toward the
+sample (`contents: read`; never a cycle, never `state/`, never a
+thesis or a sample), installs nothing, job timeout 90 minutes.
+
+**How it is born, how it dies, how to resurrect it.** Born: the
+first run after this lands -- a manual `workflow_dispatch` starts
+it at once, otherwise the next schedule the host actually delivers
+does. Dies: host down longer than a job, workflow disabled (long
+inactivity, fork), dispatch rejected for good (broken workflow on
+main), or a manual cancellation during the sleep. Resurrect: the
+kept hourly schedule bootstraps it whenever the host delivers one
+(observed: hours, not minutes -- that gap is the residual risk, and
+an external watcher is still the only cure, none claimed); a human
+can always dispatch it by hand. The issue channel can be rehearsed
+without touching the sample: run `verificar-e-alertar` locally
+against a stale copy of `evolucao.csv` with a token, confirm the
+issue and the mention notification, then run it against the live
+record and watch it close itself.
+
+**What remains to observe live before R12 (and S20's alert half)
+close:** the chain actually keeping an hourly cadence across
+several self-dispatched runs with no duplicates; a schedule firing
+mid-sleep collapsing to one chain; and the issue alert reaching the
+owner (rehearsal above or a real silence). Until then both stay
+open: this section is code and a bound, not an observed alert.

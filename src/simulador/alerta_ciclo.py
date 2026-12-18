@@ -19,12 +19,17 @@ available token has no ``workflow`` scope), are in OPERACAO.md.
 Until it runs live, S20/R12 stay open/blocked, never closed here.
 
 Stated bound, honestly: the thresholds are 2.5h (late) and 6h
-(dead), and the checker itself is scheduled hourly, so silence is
+(dead), and the checker runs once per interval, so silence is
 reported at most one checker interval after crossing a threshold
--- late by ~3.5h of silence, dead by ~7h -- plus whatever jitter
-the host's scheduler adds. A checker that never runs alerts nobody;
-that residual risk (host down, schedules disabled) is declared in
-OPERACAO.md, not hidden.
+-- late by ~3.5h of silence, dead by ~7h. The first version of
+this paragraph trusted an hourly host schedule for that interval;
+live evidence (2026-12-18: most scheduled runs dropped, gaps of
+6-7.5h) reopened ruler R12, and the cadence is now the project's
+own self-dispatch chain with an issue alert a human receives --
+``simulador.alerta_cadeia``, which also derives the bound from its
+constants and names host runner-allocation delay as not guaranteed.
+A checker that never runs alerts nobody; that residual risk (host
+down, schedules disabled) is declared in OPERACAO.md, not hidden.
 
 Read-only and standard library only: it never writes state, never
 touches the network, and needs no installed dependencies, so the
@@ -110,8 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     rotulo = "OK" if saude["codigo"] == 0 else "ALERT"
     print(f"{rotulo} [{saude['status']}] {saude['leitura']}")
     print(f"thresholds: late > {ATRASADO_HORAS}h, dead > {MORTO_HORAS}h; "
-          f"checker hourly, so silence is reported within one checker "
-          f"interval of crossing, plus host scheduler jitter")
+          f"one check per chain interval, so silence is reported "
+          f"within one interval of crossing, plus host "
+          f"runner-allocation delay (alerta_cadeia.limite_declarado)")
     if saude.get("linhas_sem_instante_valido"):
         print(f"warning: {saude['linhas_sem_instante_valido']} row(s) "
               f"with an unparseable timestamp in {args.evolucao}")
