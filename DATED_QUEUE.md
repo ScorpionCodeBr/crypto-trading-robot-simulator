@@ -152,15 +152,20 @@ check at 33 x 43,800; the product term is erased).
   manual OK can hide a dead wallet (the live chain covers wallets);
   including wallets changes that CLI's exit meaning, so it enters
   only as its own named, noted slice.
-- Reconciliation output is uncapped (SPEED.md, 2026-12-18): 200,000
-  corrupt rows serialize 48.0 MB of JSON, 4.3x the input, and the text
-  CLI prints every divergence. Cap the listed divergences with the
-  omitted count named; verdict and counts stay over the whole record,
-  never silent truncation.
-- The tournament replays both rulers per thesis window (SPEED.md):
-  theses x modes x cycles x coins, trivial today (79 ms), about 6.6 s
-  CPU of ruler replay by construction at one hourly year. Replay each
-  distinct window once, or aggregates with the rotation slice.
+
+Built 2026-12-18 (0.7.12): reconciliation listing capped at 50 entries
+per model per list (divergences, causes, unreproduced shorts) and 500
+characters per listed entry, omitted counts named in text and JSON,
+verdict and counts over the whole record, whole-record judgements always
+listed; live text+JSON byte-identical, 200,000 corrupt rows go from
+51,200,769 bytes of JSON to 13,741 (replay CPU unchanged and linear).
+The tournament replays each distinct ruler window once per judgement
+(in-call cache only, exact window plus full config and engine parameters
+in the key, a copy per thesis, refusals never cached); live judgement
+byte-identical (the 9 live sleeves share one window, 18 replays to 2,
+71 to 44 ms CPU), synthetic hourly year 9,463 to 3,213 ms CPU, the rest
+being the single tape read that belongs to the rotation slice.
+
 - `fitas_idempotentes` reads the cohort tape's last line without thesis
   identity (duplicate-guard reference; the cycle refuses a swapped
   tape by name anyway), and the cohort/tape duplicate messages still
