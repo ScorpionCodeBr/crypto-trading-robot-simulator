@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,33 @@ TESE = (
     "enough to pay the Binance-model fees (long: 0.1% taker + 0.05% slippage; "
     "short: 0.05% taker + 0.05% slippage)."
 )
+
+
+def _recusar_saida_sobre_entrada(saida, entradas, relatorio: str) -> None:
+    """A report never writes over the record it reads.
+
+    Measured 2026-12-18 (hidden clients of 0.7.7): the financial
+    report with ``--saida`` pointed at its own history replaced the
+    history with HTML at exit 0 -- and then re-read the wreck for
+    the terminal summary, which calmly said 0 buys and US$ 0.00 of
+    fees -- the same command replaced the wallet state, and the
+    manual self-assessment replaced the evolution.  Resolved paths
+    catch ``./`` and symlinks, ``samefile`` catches a hard link; the
+    wallet state is fenced even when it does not exist yet, because
+    HTML created at that path IS a corrupt wallet.  The live cycle
+    always passes distinct paths, so this guard cannot end a cycle.
+    """
+    saida = Path(saida)
+    for rotulo, entrada in entradas:
+        entrada = Path(entrada)
+        mesmo = saida.resolve() == entrada.resolve() or (
+            saida.exists() and entrada.exists()
+            and os.path.samefile(saida, entrada))
+        if mesmo:
+            raise ValueError(
+                f"the {relatorio} refuses to write over the {rotulo} "
+                f"it reads ({entrada}); --saida is a new report file, "
+                "never a record of the sample. Nothing was changed")
 
 
 def _ler_csv_nomeado(caminho: Path, rotulo: str) -> tuple[list[dict], str]:
@@ -398,6 +426,12 @@ def gerar_autoavaliacao(
     estado_path: str | Path | None = None,
     state_dir: str | Path | None = None,
 ) -> Path:
+    _caminho_estado = (Path(estado_path) if estado_path is not None
+                       else Path(evolucao_path).parent / "estado.json")
+    _recusar_saida_sobre_entrada(
+        caminho, (("history", historico_path),
+                  ("evolution", evolucao_path),
+                  ("wallet state", _caminho_estado)), "self-assessment")
     historico, problema_historico = _ler_csv_nomeado(
         Path(historico_path), "history")
     evolucao, problema_evolucao = _ler_csv_nomeado(
@@ -415,9 +449,7 @@ def gerar_autoavaliacao(
     # Gate P0.3: any short/funding row means the return and total
     # value below contain short P&L with no funding term — mark it
     # right next to those numbers. No shorts, no mark.
-    estado = _ler_estado(
-        Path(estado_path) if estado_path is not None
-        else Path(evolucao_path).parent / "estado.json")
+    estado = _ler_estado(_caminho_estado)
     # An open short in the wallet marks the numbers too, even when the
     # history has no opening row for it (legacy positions exist).
     pnl_short_provisorio = any(

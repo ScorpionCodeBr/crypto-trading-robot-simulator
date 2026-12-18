@@ -381,6 +381,12 @@ def _cmd_relatorio_financeiro(args) -> None:
             print(f"⚠️ No {rotulo} file was found at {caminho_csv}: "
                   "the numbers below are empty/initial capital, not a "
                   "record (the HTML says the same).")
+    # The reconciled cycles and fees lines too, not only the counts:
+    # measured 2026-12-18, a history cycle with no evolution row and
+    # fees of US$ 1.00 against US$ 999.00 recorded were named in the
+    # HTML and dropped here, so the hurried terminal reader saw a
+    # calm "Cycles: 2 ... Total fees: US$ 1.00".
+    print(r["linha_ciclos"])
     print(f"Cycles: {r['ciclos']} | Buys: {r['compras']} | Sells: {r['vendas']} | "
           f"Idle: {r['parado']}")
     print(f"Initial capital: US$ {r['capital_inicial']:,.2f} | "
@@ -389,9 +395,42 @@ def _cmd_relatorio_financeiro(args) -> None:
           f"Total fees: US$ {r['taxas_totais_usd']:,.2f}")
     if r.get("pnl_short_provisorio"):
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
+    print(r["linha_taxas"])
     print(r["linha_caixa"])
     if r.get("linha_retorno_registrado"):
         print(f"⚠️ {r['linha_retorno_registrado']}")
+
+
+def _pasta_de_estado(state: str) -> Path:
+    """``--state`` for the reading gate commands, refused by name.
+
+    The module CLIs learned this in 0.7.5 and these subcommands did
+    not (hidden clients of 0.7.7): a mistyped or file ``--state``
+    read as a calm 0-day sample at exit 0, byte-identical to an
+    empty one, so a reader went looking for a sample that existed
+    somewhere else.  An existing empty folder is still an unborn
+    sample and reads as one; only the path is judged here, never a
+    collector number.
+    """
+    pasta = Path(state)
+    if not pasta.is_dir():
+        raise SystemExit(
+            f"Refused: the state folder {state!r} does not exist or "
+            "is not a folder (wrong path, or run outside the "
+            "repository root?); no number was invented.")
+    return pasta
+
+
+def _coletar_ou_recusar(rotulo: str, coletar):
+    """A collector's named refusal, never its traceback: corrupt
+    gate evidence (a NaN total, measured 2026-12-18) used to escape
+    these commands as a raw Python traceback, while the panel and
+    the cohort report already refused the same class by name."""
+    import csv as _csv
+    try:
+        return coletar()
+    except (ValueError, OSError, _csv.Error) as e:
+        raise SystemExit(f"{rotulo} refused: {e}") from None
 
 
 def _cmd_portao_p1(args) -> None:
@@ -404,9 +443,12 @@ def _cmd_portao_p1(args) -> None:
     # and the blocks below are the evaluation's own words.
     import json as _json
     from simulador.evidencia_p1 import coletar_evidencia_p1
-    resultado = coletar_evidencia_p1(Path(args.state))
+    pasta = _pasta_de_estado(args.state)
+    resultado = _coletar_ou_recusar(
+        "Gate P1", lambda: coletar_evidencia_p1(pasta))
     if getattr(args, "json", False):
-        print(_json.dumps(resultado, indent=2, ensure_ascii=False))
+        print(_json.dumps(resultado, indent=2, ensure_ascii=False,
+                          allow_nan=False))
         return
     controle = resultado["teses"]["controle"]
     avaliacao = resultado["avaliacao_controle"]
@@ -425,27 +467,56 @@ def _cmd_portao_p1(args) -> None:
 
 
 def _cmd_portao_p2(args) -> None:
+    # Verdict first and a named --json, as P1 learned in 0.7.6: this
+    # verdict still sat under the JSON evidence, and the trailing
+    # verdict meant stdout was not parseable either (no workflow,
+    # script or test in this repository parses it -- checked
+    # 2026-12-18).  Presentation only: collectors and numbers
+    # untouched, the blocks below in the gate's own words.
     import json as _json
     from simulador.evidencia_p1 import coletar_evidencia_p1
     from simulador.evidencia_p2 import coletar_evidencia_p2
-    p1 = coletar_evidencia_p1(Path(args.state))["avaliacao_controle"]["aprovado"]
-    resultado = coletar_evidencia_p2(
-        Path(args.state) / "testnet" / "registro.jsonl", p1_aprovado=p1)
-    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
-    print(f"\nGate P2 (testnet): {resultado['evidencias']['dias_testnet']} "
+    pasta = _pasta_de_estado(args.state)
+
+    def _coletar():
+        p1 = coletar_evidencia_p1(pasta)["avaliacao_controle"]["aprovado"]
+        return p1, coletar_evidencia_p2(
+            pasta / "testnet" / "registro.jsonl", p1_aprovado=p1)
+
+    p1, resultado = _coletar_ou_recusar("Gate P2", _coletar)
+    if getattr(args, "json", False):
+        print(_json.dumps(resultado, indent=2, ensure_ascii=False,
+                          allow_nan=False))
+        return
+    print(f"Gate P2 (testnet): {resultado['evidencias']['dias_testnet']} "
           f"testnet day(s); P1 {'approved' if p1 else 'not approved yet'}; "
           "verdict: "
           + ("APPROVED" if resultado["avaliacao"]["aprovado"]
-             else "not approved yet")
+             else "not approved yet (what is still missing, in the "
+                  "gate's own words, right below)")
           + " — preparation only, no mainnet, no real money")
+    for bloqueio in resultado["avaliacao"].get("bloqueios", []):
+        print(f"- {bloqueio}")
+    print("\nEvidence (JSON, the same numbers; --json for machines):")
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False,
+                      allow_nan=False))
 
 
 def _cmd_funding_evidencia(args) -> None:
+    # Verdict first and a named --json, same 0.7.6 P1 lesson and the
+    # same check for consumers (none parses this stdout).  The clock,
+    # the streak and every number are the collector's, untouched.
     import json as _json
     from simulador.evidencia_funding import coletar_evidencia_funding
-    resultado = coletar_evidencia_funding(Path(args.state))
-    print(_json.dumps(resultado, indent=2, ensure_ascii=False))
-    print(f"\nGate P0.3 funding, LIVE clock: "
+    pasta = _pasta_de_estado(args.state)
+    resultado = _coletar_ou_recusar(
+        "Gate P0.3 funding evidence",
+        lambda: coletar_evidencia_funding(pasta))
+    if getattr(args, "json", False):
+        print(_json.dumps(resultado, indent=2, ensure_ascii=False,
+                          allow_nan=False))
+        return
+    print(f"Gate P0.3 funding, LIVE clock: "
           f"{resultado['dias_consecutivos']} of 7 consecutive covered "
           f"day(s) ({resultado['sequencia_horas']}h, "
           f"{resultado['ciclos_na_sequencia']} cycles), "
@@ -465,6 +536,9 @@ def _cmd_funding_evidencia(args) -> None:
                   f"complete day(s), {d['dias_completos_total']} total, "
                   f"latest {d['ultimo_dia_completo']} — data coverage "
                   f"only; backfill never advances the live clock.")
+    print("\nEvidence (JSON, the same numbers; --json for machines):")
+    print(_json.dumps(resultado, indent=2, ensure_ascii=False,
+                      allow_nan=False))
 
 
 def _cmd_funding_coletar(args) -> None:
@@ -861,9 +935,34 @@ def _cmd_autoavaliacao(args) -> None:
                 f"Refused: no {rotulo} file at {caminho_csv} (wrong "
                 "path, or run outside the repository root?); the "
                 f"existing {args.saida} was left untouched.")
+    # Existing is not a record (hidden clients of 0.7.7): a folder,
+    # an empty file and a wrong header all passed the check above
+    # and overwrote the existing assessment at exit 0 with an
+    # empty-history reading -- the very harm the missing-file
+    # refusal exists for.  The manual command names the columns it
+    # needs, as the manual financial report already does; inside
+    # the live cycle the same files still degrade to a named
+    # problem and never end it.
+    from simulador.autoavaliacao import _ler_csv_nomeado
+    for caminho_csv, rotulo, colunas in (
+            (args.historico, "history", ("quando", "acao")),
+            (args.evolucao, "evolution", ("quando", "valor_total_usd"))):
+        linhas, problema = _ler_csv_nomeado(Path(caminho_csv), rotulo)
+        faltam = [c for c in colunas
+                  if not linhas or c not in linhas[0]]
+        if problema or not linhas or faltam:
+            detalhe = problema or (
+                f"the {rotulo} at {caminho_csv} holds no record this "
+                "report can read (no rows, or a header without "
+                + ", ".join(faltam) + ")")
+            raise SystemExit(
+                f"Refused: {detalhe}; the existing {args.saida} was "
+                "left untouched.")
     try:
         caminho = gerar_autoavaliacao(args.historico, args.evolucao,
                                       args.saida)
+    except ValueError as e:   # e.g. --saida over the record it reads
+        raise SystemExit(f"Refused: {e}") from None
     except OSError as e:      # e.g. --saida pointing at a directory
         raise SystemExit(
             f"Refused: could not write {args.saida} "
@@ -1001,10 +1100,14 @@ def main() -> None:
 
     p = sub.add_parser("portao-p2", help=SUBCOMANDOS["portao-p2"], parents=[comum])
     p.add_argument("--state", default="state")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable JSON only (no verdict lines)")
     p.set_defaults(func=_cmd_portao_p2)
 
     p = sub.add_parser("funding-evidencia", help=SUBCOMANDOS["funding-evidencia"], parents=[comum])
     p.add_argument("--state", default="state")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable JSON only (no verdict lines)")
     p.set_defaults(func=_cmd_funding_evidencia)
 
     p = sub.add_parser("funding-coletar", help=SUBCOMANDOS["funding-coletar"], parents=[comum])

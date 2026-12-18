@@ -48,7 +48,7 @@ from pathlib import Path
 
 from .autoavaliacao import (
     ACOES_DECISAO, _ler_estado, _linha_ciclos, _problema_ultima_linha,
-    _resumo_caixa, _shorts_abertos)
+    _recusar_saida_sobre_entrada, _resumo_caixa, _shorts_abertos)
 from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 
@@ -300,10 +300,17 @@ def gerar_relatorio_financeiro(
     estado_path: str | Path | None = None,
 ) -> Path:
     historico_path, evolucao_path = Path(historico_path), Path(evolucao_path)
-    historico = _ler_csv(historico_path, ("quando", "acao"))
-    evolucao = _ler_csv(evolucao_path, ("quando", "valor_total_usd"))
     estado_path = (Path(estado_path) if estado_path is not None
                    else evolucao_path.parent / "estado.json")
+    # Before reading anything: --saida over the history, the
+    # evolution or the wallet used to destroy the record at exit 0
+    # (autoavaliacao._recusar_saida_sobre_entrada, 2026-12-18).
+    _recusar_saida_sobre_entrada(
+        caminho, (("history", historico_path),
+                  ("evolution", evolucao_path),
+                  ("wallet state", estado_path)), "financial report")
+    historico = _ler_csv(historico_path, ("quando", "acao"))
+    evolucao = _ler_csv(evolucao_path, ("quando", "valor_total_usd"))
     estado = _ler_estado(estado_path)
     notas = []
     if not historico_path.exists():
