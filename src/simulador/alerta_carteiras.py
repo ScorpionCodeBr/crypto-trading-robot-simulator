@@ -153,11 +153,18 @@ def _nome_seguro(nome: str) -> str:
     cannot break out of the line -- or forge this module's marker --
     through it.
     """
+    # Cut before the scan (2026-12-18): a manifesto name can run to
+    # the manifesto's 1 MiB cap and the log, issue and refusal each
+    # render it, so scanning whole what will never be shown was the
+    # pathological cost. Exact, not approximate: the mapping below
+    # is one character to one, so the kept prefix renders byte for
+    # byte as the whole-string version did (oracle in the tests).
+    cortado = len(nome) > _NOME_MAXIMO
+    if cortado:
+        nome = nome[:_NOME_MAXIMO - 3]
     limpo = "".join(c if c.isprintable() and c not in "`<>@" else "?"
                     for c in nome)
-    if len(limpo) > _NOME_MAXIMO:
-        limpo = limpo[:_NOME_MAXIMO - 3] + "..."
-    return limpo or "?"
+    return limpo + "..." if cortado else limpo or "?"
 
 
 # The chain's update comment owes a wallet name the same treatment
@@ -356,11 +363,11 @@ def _carteira_de_arquivo(carteira: str, caminho: Path, ler,
     is regular files, and a checker must not be walked out of the
     state tree by the tree it is checking.
     """
-    if caminho.is_symlink():
-        return _problema(carteira, "ilegivel",
-                         "the record is a symlink, not a committed "
-                         "regular file: refused, never followed")
     try:
+        if caminho.is_symlink():
+            return _problema(carteira, "ilegivel",
+                             "the record is a symlink, not a committed "
+                             "regular file: refused, never followed")
         instante, status, detalhe = ler(caminho)
     except FileNotFoundError:
         return _problema(carteira, "sem_dados",
@@ -370,7 +377,11 @@ def _carteira_de_arquivo(carteira: str, caminho: Path, ler,
     except (OSError, ValueError) as erro:
         # ValueError: an embedded NUL from a manifesto name crashed
         # the whole checker -- control alert included -- instead of
-        # alerting this wallet (2026-12-18).
+        # alerting this wallet (2026-12-18). The symlink probe is
+        # inside the wrap for the same reason (2026-12-18, later): a
+        # manifesto name past the filesystem's component limit
+        # raises OSError out of is_symlink itself, so the giant name
+        # crashed the checker before any alert could name it.
         return _problema(carteira, "ilegivel",
                          f"cannot read {caminho.name} "
                          f"({type(erro).__name__}): health is unknown, "

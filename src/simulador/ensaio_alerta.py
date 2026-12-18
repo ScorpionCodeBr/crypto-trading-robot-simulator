@@ -114,7 +114,9 @@ from simulador.alerta_cadeia import (
     issues_abertas,
 )
 from simulador.alerta_carteiras import (
+    PROBLEMAS_LISTADOS,
     TITULO_ISSUE_CARTEIRAS,
+    nome_seguro,
     verificar_carteiras,
 )
 from simulador.alerta_ciclo import verificar
@@ -269,9 +271,21 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
             Path(caminho_vivo).parent,
             saude_viva.get("instantes", []), agora)
         if carteiras["nao_verificado"] or carteiras["problemas"]:
-            detalhe = carteiras["nao_verificado"] or "; ".join(
-                f"[{p['status']}] {p['carteira']}"
-                for p in carteiras["problemas"])
+            # Inert names and the issue's own list cap, omitted
+            # count named (2026-12-18: raw and uncapped, this one
+            # refusal line carried terminal escapes and ran to
+            # 93,144 characters over 3,000 failing wallets; the
+            # checker log is where every wallet is named).
+            problemas = carteiras["problemas"]
+            detalhe = carteiras["nao_verificado"] or (
+                "; ".join(f"[{p['status']}] "
+                          f"{nome_seguro(p['carteira'])}"
+                          for p in problemas[:PROBLEMAS_LISTADOS])
+                + (f"; and {len(problemas) - PROBLEMAS_LISTADOS} "
+                   f"more failing wallet(s) not listed "
+                   f"(cap {PROBLEMAS_LISTADOS}); the checker log "
+                   f"names every one"
+                   if len(problemas) > PROBLEMAS_LISTADOS else ""))
             raise _Recusa(
                 f"wallets are not provably healthy ({detalhe}): "
                 f"refusing -- a rehearsal never runs beside a real "
