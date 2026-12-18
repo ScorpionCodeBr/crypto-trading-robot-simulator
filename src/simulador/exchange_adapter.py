@@ -306,19 +306,43 @@ class GatedTestnetAdapter:
 
     # -- rate limits / transport core --------------------------------------
 
-    @staticmethod
-    def _retry_after_seconds(headers):
-        for key, value in (headers or {}).items():
-            if str(key).lower() == "retry-after":
-                try:
-                    seconds = float(value)
-                except (TypeError, ValueError):
-                    return None  # HTTP-date form: fall back to backoff
+    def _retry_after_seconds(self, headers):
+        if not isinstance(headers, dict):
+            return None
+        for key, value in headers.items():
+            if str(key).lower() != "retry-after":
+                continue
+            if isinstance(value, bool) or not isinstance(
+                    value, (str, int, float)):
+                return math.nan
+            try:
                 # A numeric but impossible ask (NaN, negative) is
                 # returned as-is so the caller stops: falling back
                 # to our own backoff retried into a limit whose
                 # terms we could not read (2026-12-18).
-                return seconds
+                return float(value)
+            except ValueError:
+                pass
+            # The other legal form, an HTTP-date, used to fall back
+            # to a 1 s backoff -- retrying early into a limit that
+            # asked for two hours (2026-12-18 hidden clients). Read
+            # it against the injected clock; a header that is
+            # neither form is unreadable terms, so the caller stops
+            # (NaN fails its finite check) instead of guessing.
+            from email.utils import parsedate_to_datetime
+            try:
+                quando = parsedate_to_datetime(str(value).strip())
+            except (TypeError, ValueError):
+                return math.nan
+            if quando is None:
+                return math.nan
+            if quando.tzinfo is None:
+                quando = quando.replace(tzinfo=timezone.utc)
+            agora = datetime.fromtimestamp(self._clock_ms() / 1000,
+                                           tz=timezone.utc)
+            # A date already past is an open window, not an
+            # impossible ask; our own backoff is still the floor.
+            return max(0.0, (quando - agora).total_seconds())
         return None
 
     def _request(self, method, path, params, write=False,

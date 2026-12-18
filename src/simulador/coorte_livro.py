@@ -414,7 +414,7 @@ def _loads_finito(bruta: str):
                       parse_float=flutuante)
 
 
-def problema_linha_coorte(linha) -> str | None:
+def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     """Why this parsed line is not a committed cycle, or None.
 
     Dated tape validation (DATED_QUEUE 9/16, owner decision
@@ -432,6 +432,12 @@ def problema_linha_coorte(linha) -> str | None:
     from simulador.agente import problema_carteira
     if not isinstance(linha, dict):
         return f"not a cycle object ({type(linha).__name__})"
+    if tese is not None and linha.get("tese") != tese:
+        # Whose tape this is (2026-12-18 hidden clients): the shape
+        # check alone loaded another thesis's tape from a wallet's
+        # folder, and that wallet would have traded it as its own.
+        return (f"tese is {linha.get('tese')!r}, not this wallet "
+                f"({tese!r})")
     chave = linha.get("chave")
     if not isinstance(chave, str) or not chave:
         return f"chave is not a cycle timestamp ({chave!r})"
@@ -455,7 +461,8 @@ def problema_linha_coorte(linha) -> str | None:
     return f"carteira_depois: {problema}" if problema else None
 
 
-def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
+def ler_cauda_ciclos(caminho: Path,
+                     tese: str | None = None) -> tuple[list, list]:
     """(last cycle lines, notes). A truncated FINAL line -- a crash
     mid-append -- is cut from the file and named, so the cycle is
     redone once; corruption anywhere else raises, loudly."""
@@ -487,7 +494,15 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
             raise ErroReconciliacao(
                 f"{caminho}: non-finite number ({erro}) on the cohort "
                 "tape; this thesis stops instead of trading it") from None
-        except (ValueError, RecursionError) as erro:
+        except RecursionError:
+            # A line nested too deep to parse is whole corruption,
+            # never a crash-truncated append (the writer's lines are
+            # shallow): named and stopped, even last, instead of
+            # being cut from the file in silence (2026-12-18).
+            raise ErroReconciliacao(
+                f"{caminho}: cycle line nested too deep to read "
+                "safely; this thesis stops instead of guessing") from None
+        except ValueError as erro:
             if indice != len(uteis) - 1:
                 raise ErroReconciliacao(
                     f"{caminho}: corrupt cycle line before the end "
@@ -508,7 +523,7 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
             notas.append("linha final truncada cortada (crash no meio "
                          "do append); o ciclo e refeito uma vez")
             break
-        problema = problema_linha_coorte(linha)
+        problema = problema_linha_coorte(linha, tese)
         if problema:
             # A whole line that is not a wallet (boolean cash, text
             # quantity) is corruption by name, never cut in silence
@@ -521,27 +536,35 @@ def ler_cauda_ciclos(caminho: Path) -> tuple[list, list]:
     return linhas[-_CAUDA_LINHAS:], notas
 
 
-def ler_todos_ciclos(caminho: Path) -> list:
+def ler_todos_ciclos(caminho: Path, tese: str | None = None) -> list:
     """The whole tape, for the on-demand report only -- never a cycle."""
     caminho = Path(caminho)
     if not caminho.exists():
         return []
     linhas = []
-    with caminho.open(encoding="utf-8") as f:
-        for numero, bruta in enumerate(f, 1):
-            if not bruta.strip():
-                continue
-            try:
-                linha = _loads_finito(bruta)
-            except ValueError as erro:
-                raise ErroReconciliacao(
-                    f"{caminho}: line {numero} is not readable finite "
-                    f"JSON ({erro})") from None
-            problema = problema_linha_coorte(linha)
-            if problema:
-                raise ErroReconciliacao(
-                    f"{caminho}: line {numero}: {problema}")
-            linhas.append(linha)
+    try:
+        brutas = caminho.read_bytes().decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        raise ErroReconciliacao(
+            f"{caminho}: the tape is not UTF-8 text") from None
+    for numero, bruta in enumerate(brutas, 1):
+        if not bruta.strip():
+            continue
+        try:
+            linha = _loads_finito(bruta)
+        except RecursionError:
+            raise ErroReconciliacao(
+                f"{caminho}: line {numero} is nested too deep "
+                "to read safely") from None
+        except ValueError as erro:
+            raise ErroReconciliacao(
+                f"{caminho}: line {numero} is not readable finite "
+                f"JSON ({erro})") from None
+        problema = problema_linha_coorte(linha, tese)
+        if problema:
+            raise ErroReconciliacao(
+                f"{caminho}: line {numero}: {problema}")
+        linhas.append(linha)
     return linhas
 
 
