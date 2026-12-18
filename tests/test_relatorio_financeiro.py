@@ -9,8 +9,8 @@ def test_resumo_com_ganho_e_taxas():
         {"acao": "parado", "taxas_usd": "0.0"},
     ]
     evolucao = [
-        {"quando": "t1", "valor_total_usd": "10000.0", "retorno_pct": "0.0"},
-        {"quando": "t2", "valor_total_usd": "10200.0", "retorno_pct": "2.0"},
+        {"quando": "2026-12-06T00:00:00+00:00", "valor_total_usd": "10000.0", "retorno_pct": "0.0"},
+        {"quando": "2026-12-06T01:00:00+00:00", "valor_total_usd": "10200.0", "retorno_pct": "2.0"},
     ]
     r = resumir_financeiro(historico, evolucao)
     assert r["ciclos"] == 2

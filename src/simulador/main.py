@@ -246,8 +246,14 @@ def _cmd_backtest(args) -> None:
         # be re-run exactly. Binance only — a historical window from
         # a second source would not be comparable (P0.2).
         from datetime import datetime, timedelta, timezone
-        fim = datetime.strptime(args.ate, "%Y-%m-%d").replace(
-            tzinfo=timezone.utc)
+        try:
+            fim = datetime.strptime(args.ate, "%Y-%m-%d").replace(
+                tzinfo=timezone.utc)
+        except ValueError:
+            raise SystemExit(
+                f"Refused: --ate {args.ate!r} is not a UTC date as "
+                "YYYY-MM-DD (e.g. 2026-06-30); nothing was fetched "
+                "or recorded.") from None
         ate_ms = int((fim + timedelta(days=1)).timestamp() * 1000) - 1
         moedas = [c.strip() for c in args.coins.split(",") if c.strip()]
         print(f"Fetching {args.days} closed daily closes ending "
@@ -277,7 +283,10 @@ def _cmd_backtest(args) -> None:
             print(f"Snapshot recorded: {args.gravar_snapshot}\n")
     # Gate P0.1/P0.4: one engine (agente.rodar_ciclo), three numbers —
     # thesis vs buy-and-hold vs DCA, same period, same fees.
-    comp = rodar_comparacao(series, Config(), variante=args.variante)
+    try:
+        comp = rodar_comparacao(series, Config(), variante=args.variante)
+    except ValueError as e:   # e.g. a mistyped --variante, named
+        raise SystemExit(f"Backtest refused: {e}") from None
     resultado = comp["tese"]
     print(f"Variant: {resultado['variante']} ({resultado['versao']}) | "
           f"engine: {resultado['motor']} | period: {comp['periodo_dias']} days")
@@ -314,8 +323,8 @@ def _cmd_dex(args) -> None:
     elif args.busca:
         pares = buscar_pares_por_busca(args.busca, limite=args.limite)
     else:
-        print("Use --busca <text> or --token <address>.")
-        return
+        raise SystemExit("Refused: dex needs --busca <text> or "
+                         "--token <address>; nothing was searched.")
     if not pares:
         print("No pair found (or network unavailable).")
         return
@@ -338,10 +347,27 @@ def _cmd_dex(args) -> None:
 
 def _cmd_relatorio_financeiro(args) -> None:
     from pathlib import Path as _Path
-    caminho = gerar_relatorio_financeiro(args.historico, args.evolucao, args.saida)
-    r = resumir_financeiro(_ler_csv_fin(_Path(args.historico)),
-                           _ler_csv_fin(_Path(args.evolucao)))
+    from simulador.autoavaliacao import _ler_estado
+    historico, evolucao = _Path(args.historico), _Path(args.evolucao)
+    try:
+        caminho = gerar_relatorio_financeiro(historico, evolucao, args.saida)
+        # The terminal must tell the same story as the HTML: the old
+        # summary was recomputed WITHOUT the wallet state, so a legacy
+        # open short lost its provisional-P&L mark here while the HTML
+        # carried it, and missing files printed a calm US$ 10,000,
+        # 0.0% with no word that nothing was found.
+        r = resumir_financeiro(
+            _ler_csv_fin(historico), _ler_csv_fin(evolucao),
+            estado=_ler_estado(evolucao.parent / "estado.json"))
+    except ValueError as e:   # named refusal, never a traceback
+        raise SystemExit(f"Financial report refused: {e}") from None
     print(f"Financial report generated: {caminho}")
+    for caminho_csv, rotulo in ((historico, "history"),
+                                (evolucao, "evolution")):
+        if not caminho_csv.exists():
+            print(f"⚠️ No {rotulo} file was found at {caminho_csv}: "
+                  "the numbers below are empty/initial capital, not a "
+                  "record (the HTML says the same).")
     print(f"Cycles: {r['ciclos']} | Buys: {r['compras']} | Sells: {r['vendas']} | "
           f"Idle: {r['parado']}")
     print(f"Initial capital: US$ {r['capital_inicial']:,.2f} | "
@@ -350,6 +376,9 @@ def _cmd_relatorio_financeiro(args) -> None:
           f"Total fees: US$ {r['taxas_totais_usd']:,.2f}")
     if r.get("pnl_short_provisorio"):
         print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
+    print(r["linha_caixa"])
+    if r.get("linha_retorno_registrado"):
+        print(f"⚠️ {r['linha_retorno_registrado']}")
 
 
 def _cmd_portao_p1(args) -> None:
@@ -795,8 +824,11 @@ def main() -> None:
     parser.add_argument("--version", action="version",
                         version=f"crypto-trading-robot-simulator {__version__}")
     sub = parser.add_subparsers(dest="comando", required=True)
+    comum = argparse.ArgumentParser(add_help=False)
+    comum.add_argument("--version", action="version",
+                       version=f"crypto-trading-robot-simulator {__version__}")
 
-    p = sub.add_parser("score", help=SUBCOMANDOS["score"])
+    p = sub.add_parser("score", help=SUBCOMANDOS["score"], parents=[comum])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
@@ -806,7 +838,7 @@ def main() -> None:
                    help="machine-readable JSON only (demo label inside)")
     p.set_defaults(func=_cmd_score)
 
-    p = sub.add_parser("backtest", help=SUBCOMANDOS["backtest"])
+    p = sub.add_parser("backtest", help=SUBCOMANDOS["backtest"], parents=[comum])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
@@ -822,13 +854,13 @@ def main() -> None:
                         "(YYYY-MM-DD) of a disjoint regime (gate P1.2)")
     p.set_defaults(func=_cmd_backtest)
 
-    p = sub.add_parser("dex", help=SUBCOMANDOS["dex"])
+    p = sub.add_parser("dex", help=SUBCOMANDOS["dex"], parents=[comum])
     p.add_argument("--busca", default="")
     p.add_argument("--token", default="")
     p.add_argument("--limite", type=_dias_positivos, default=5)
     p.set_defaults(func=_cmd_dex)
 
-    p = sub.add_parser("relatorio", help=SUBCOMANDOS["relatorio"])
+    p = sub.add_parser("relatorio", help=SUBCOMANDOS["relatorio"], parents=[comum])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
@@ -836,7 +868,7 @@ def main() -> None:
     p.add_argument("--saida", default="results/relatorio.html")
     p.set_defaults(func=_cmd_relatorio)
 
-    p = sub.add_parser("ciclo", help=SUBCOMANDOS["ciclo"])
+    p = sub.add_parser("ciclo", help=SUBCOMANDOS["ciclo"], parents=[comum])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
     p.add_argument("--days", type=int, default=40)
     p.add_argument("--demo", action="store_true",
@@ -846,31 +878,31 @@ def main() -> None:
     p.add_argument("--historico", default="state/historico.csv")
     p.set_defaults(func=_cmd_ciclo)
 
-    p = sub.add_parser("autoavaliacao", help=SUBCOMANDOS["autoavaliacao"])
+    p = sub.add_parser("autoavaliacao", help=SUBCOMANDOS["autoavaliacao"], parents=[comum])
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="state/autoavaliacao.md")
     p.set_defaults(func=_cmd_autoavaliacao)
 
-    p = sub.add_parser("relatorio-financeiro", help=SUBCOMANDOS["relatorio-financeiro"])
+    p = sub.add_parser("relatorio-financeiro", help=SUBCOMANDOS["relatorio-financeiro"], parents=[comum])
     p.add_argument("--historico", default="state/historico.csv")
     p.add_argument("--evolucao", default="state/evolucao.csv")
     p.add_argument("--saida", default="results/relatorio_financeiro.html")
     p.set_defaults(func=_cmd_relatorio_financeiro)
 
-    p = sub.add_parser("portao-p1", help=SUBCOMANDOS["portao-p1"])
+    p = sub.add_parser("portao-p1", help=SUBCOMANDOS["portao-p1"], parents=[comum])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p1)
 
-    p = sub.add_parser("portao-p2", help=SUBCOMANDOS["portao-p2"])
+    p = sub.add_parser("portao-p2", help=SUBCOMANDOS["portao-p2"], parents=[comum])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_portao_p2)
 
-    p = sub.add_parser("funding-evidencia", help=SUBCOMANDOS["funding-evidencia"])
+    p = sub.add_parser("funding-evidencia", help=SUBCOMANDOS["funding-evidencia"], parents=[comum])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_funding_evidencia)
 
-    p = sub.add_parser("funding-coletar", help=SUBCOMANDOS["funding-coletar"])
+    p = sub.add_parser("funding-coletar", help=SUBCOMANDOS["funding-coletar"], parents=[comum])
     p.add_argument("--state", default="state")
     p.set_defaults(func=_cmd_funding_coletar)
 

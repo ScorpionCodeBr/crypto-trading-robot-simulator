@@ -26,11 +26,21 @@ TESE = (
 )
 
 
-def _ler_csv(caminho: Path) -> list[dict]:
+def _ler_csv_nomeado(caminho: Path, rotulo: str) -> tuple[list[dict], str]:
+    """(rows, problem).  This report runs inside the live cycle, so a
+    missing or unreadable file must degrade to a named problem --
+    never end the cycle (a non-UTF-8 byte raised UnicodeDecodeError
+    out of here before 2026-12-18), and never read as a quiet wallet
+    either: a mistyped path used to report "stayed idle, return
+    0.0%, reserve preserved" about files that do not exist."""
     if not caminho.exists():
-        return []
-    with caminho.open(encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        return [], f"no {rotulo} file was found at {caminho}"
+    try:
+        with caminho.open(newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f)), ""
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        return [], (f"the {rotulo} file at {caminho} could not be read "
+                    f"as UTF-8 CSV ({type(e).__name__}); it looks corrupt")
 
 
 def _num(linha: dict, campo: str) -> float:
@@ -38,6 +48,62 @@ def _num(linha: dict, campo: str) -> float:
         return float(linha.get(campo) or 0)
     except ValueError:
         return 0.0
+
+
+def _dinheiro(linha: dict, campo: str) -> float | None:
+    """A finite recorded number, or None.  Blank, text, NaN and
+    infinity are not money: the old ``_num`` read text as 0.0 (a
+    corrupt total became "-100.0%, CRITICAL ERROR") and passed NaN
+    through (``nan < 0`` is False, so "Return so far: nan%" landed
+    under Wins)."""
+    bruto = linha.get(campo)
+    if bruto is None or isinstance(bruto, bool) or (
+            isinstance(bruto, str) and not bruto.strip()):
+        return None
+    try:
+        valor = float(bruto)
+    except (TypeError, ValueError):
+        return None
+    return valor if math.isfinite(valor) else None
+
+
+def _instante(texto) -> datetime | None:
+    """An ISO timestamp as an aware datetime, or None.  Naive stamps
+    are read as UTC, as everywhere in the committed record."""
+    if not isinstance(texto, str) or not texto.strip():
+        return None
+    try:
+        quando = datetime.fromisoformat(texto.strip().replace("Z", "+00:00")
+                                        if texto.strip().endswith("Z")
+                                        else texto.strip())
+    except ValueError:
+        return None
+    return quando if quando.tzinfo else quando.replace(tzinfo=timezone.utc)
+
+
+def _problema_ultima_linha(evolucao: list[dict]) -> str:
+    """Why the last evolution row cannot be taken as the final state,
+    or "".  Rows are appended per cycle, so an unreadable timestamp,
+    a later cycle sitting above the last row, or the final instant
+    recorded twice means "the last row" is ambiguous -- the old code
+    printed an out-of-order file's older US$ 12,000 as the current
+    value over a newer US$ 8,000.  An earlier duplicated instant is
+    already named by ``_linha_ciclos`` and does not cloud a unique
+    final row."""
+    instantes = [_instante(e.get("quando")) for e in evolucao]
+    ilegiveis = sum(1 for i in instantes if i is None)
+    if ilegiveis:
+        return (f"{ilegiveis} evolution row(s) have no readable "
+                "timestamp, so which row is the final state cannot "
+                "be verified")
+    if instantes[-1] != max(instantes):
+        return ("the evolution is out of order (a later cycle sits "
+                "above the last row), so the last row is not the "
+                "final state")
+    if instantes.count(instantes[-1]) > 1:
+        return ("the final evolution instant is recorded more than "
+                "once, so the final state is ambiguous")
+    return ""
 
 
 # A history row is not automatically a decision.  Funding rows and
@@ -75,10 +141,15 @@ def _linha_ciclos(historico: list[dict], evolucao: list[dict],
     sem_evolucao = sorted(ciclos - conjunto)
     sem_historico = sorted(conjunto - ciclos)
     duplicadas = len(gravados) - len(conjunto)
+    # A row with no timestamp is not agreement: one blank evolution
+    # row used to read "Cycles recorded: 1 (history and evolution
+    # agree)" over an empty history.
+    sem_instante = len(evolucao) - len(gravados)
     contador = (estado or {}).get("ciclos")
     contador = contador if isinstance(contador, int) and not isinstance(contador, bool) else None
     diverge_contador = contador is not None and contador != len(ciclos)
-    if not (sem_evolucao or sem_historico or duplicadas or diverge_contador):
+    if not (sem_evolucao or sem_historico or duplicadas or sem_instante
+            or diverge_contador):
         return f"Cycles recorded: {len(evolucao)} (history and evolution agree)"
     partes = [f"{len(ciclos)} cycle(s) with decisions in the history",
               f"{len(evolucao)} evolution row(s)"]
@@ -92,6 +163,8 @@ def _linha_ciclos(historico: list[dict], evolucao: list[dict],
             f"rows in the history ({_lista_curta(sem_historico)})")
     if duplicadas:
         partes.append(f"{duplicadas} duplicated evolution timestamp(s)")
+    if sem_instante:
+        partes.append(f"{sem_instante} evolution row(s) with no timestamp")
     if diverge_contador:
         # Legacy wallets carry a counter above every row they kept
         # (cycles counted before these files, or rows never written);
@@ -167,6 +240,7 @@ def _resumo_caixa(caixa: float, historico: list[dict], evolucao: list[dict],
         return f"Cash in USDC: US$ {caixa:,.2f}", caixa
     caixa_estado = estado.get("caixa_usd")
     if (isinstance(caixa_estado, (int, float))
+            and not isinstance(caixa_estado, bool)
             and math.isfinite(caixa_estado)
             and abs(caixa_estado - caixa) > 0.01):
         return (f"Cash in USDC: US$ {caixa:,.2f} in the evolution, but the "
@@ -183,7 +257,9 @@ def _resumo_caixa(caixa: float, historico: list[dict], evolucao: list[dict],
     for moeda, pos in shorts.items():
         qtd = abs(pos["qtd"])
         medio = pos.get("preco_medio")
-        medio = medio if isinstance(medio, (int, float)) and math.isfinite(medio) else 0.0
+        medio = medio if (isinstance(medio, (int, float))
+                          and not isinstance(medio, bool)
+                          and math.isfinite(medio)) else 0.0
         entrada += qtd * medio
         if moeda in precos:
             quando, preco = precos[moeda]
@@ -194,6 +270,12 @@ def _resumo_caixa(caixa: float, historico: list[dict], evolucao: list[dict],
             sem_preco.append(moeda)
         devido += qtd * preco
     livre = caixa - devido
+    if not (math.isfinite(devido) and math.isfinite(entrada)
+            and math.isfinite(livre)):
+        return (f"Cash in USDC: US$ {caixa:,.2f} gross -- the open "
+                "shorts' buyback value is not a finite number "
+                "(quantity x price overflowed), so free cash is not "
+                "verified and the wallet state looks corrupt", None)
     notas = ""
     if sem_preco:
         notas += (f"; no recorded price for {', '.join(sorted(sem_preco))}, "
@@ -215,8 +297,17 @@ def gerar_autoavaliacao(
     capital_inicial: float = 10_000.0,
     estado_path: str | Path | None = None,
 ) -> Path:
-    historico = _ler_csv(Path(historico_path))
-    evolucao = _ler_csv(Path(evolucao_path))
+    historico, problema_historico = _ler_csv_nomeado(
+        Path(historico_path), "history")
+    evolucao, problema_evolucao = _ler_csv_nomeado(
+        Path(evolucao_path), "evolution")
+    problemas = [x for x in (problema_historico, problema_evolucao) if x]
+    if not historico and not problema_historico:
+        problemas.append("the history file has no rows, so there is no "
+                         "record of any decision -- or of staying idle")
+    if not evolucao and not problema_evolucao:
+        problemas.append("the evolution file has no rows, so no value, "
+                         "return or cash was ever recorded")
     compras = [d for d in historico if d.get("acao") == "compra"]
     vendas = [d for d in historico if d.get("acao") == "venda"]
     shorts = [d for d in historico if d.get("acao") == "short"]
@@ -234,10 +325,59 @@ def gerar_autoavaliacao(
     linha_marca = (f"- ⚠️ {MARCA_PNL_SHORT_PROVISORIO}\n"
                    if pnl_short_provisorio else "")
     parado = [d for d in historico if d.get("acao") == "parado"]
-    taxas = sum(_num(d, "taxas_usd") for d in historico)
-    valor_final = _num(evolucao[-1], "valor_total_usd") if evolucao else capital_inicial
-    retorno = round((valor_final - capital_inicial) / capital_inicial * 100, 2)
-    caixa = _num(evolucao[-1], "caixa_usd") if evolucao else capital_inicial
+    # Money is verified or named unverified, never repaired: this
+    # file is what the agent reads to judge itself, and a corrupt
+    # number read as 0/NaN/inf taught it a false lesson (see
+    # _dinheiro).  The cycle still finishes either way.
+    capital_ok = (isinstance(capital_inicial, (int, float))
+                  and not isinstance(capital_inicial, bool)
+                  and math.isfinite(capital_inicial)
+                  and capital_inicial > 0)
+    if not capital_ok:
+        problemas.append("the initial capital handed to this report is "
+                         "not a positive finite number")
+    taxas, problema_taxas = 0.0, ""
+    if not historico:
+        taxas, problema_taxas = None, "no history rows to add up"
+    else:
+        for d in historico:
+            bruto = d.get("taxas_usd")
+            taxa = (0.0 if bruto is None or (isinstance(bruto, str)
+                                             and not bruto.strip())
+                    else _dinheiro(d, "taxas_usd"))
+            if taxa is None or taxa < 0:
+                taxas = None
+                problema_taxas = (
+                    "a history fee at "
+                    f"{d.get('quando') or 'a row with no timestamp'} is "
+                    "not a finite, non-negative number, so no fee "
+                    "total is printed")
+                break
+            taxas += taxa
+        if taxas is not None and not math.isfinite(taxas):
+            taxas, problema_taxas = None, (
+                "the history fees add up past every finite number")
+    problema_ordem = _problema_ultima_linha(evolucao) if evolucao else ""
+    if problema_ordem:
+        problemas.append(problema_ordem)
+    ultima = evolucao[-1] if evolucao and not problema_ordem else None
+    valor_final = _dinheiro(ultima, "valor_total_usd") if ultima else None
+    caixa = _dinheiro(ultima, "caixa_usd") if ultima else None
+    if ultima is not None and valor_final is None:
+        problemas.append(
+            "the last evolution row "
+            f"({ultima.get('quando')}) records no finite total value")
+    if ultima is not None and caixa is None:
+        problemas.append(
+            "the last evolution row "
+            f"({ultima.get('quando')}) records no finite cash figure")
+    retorno = (round((valor_final - capital_inicial)
+                     / capital_inicial * 100, 2)
+               if valor_final is not None and capital_ok else None)
+    if retorno is not None and not math.isfinite(retorno):
+        retorno = None
+        problemas.append("the recorded total value is so large the "
+                         "return is not a finite number")
     decisoes = len(compras) + len(vendas) + len(shorts) + len(parado)
     livro = Counter(str(d.get("acao") or "(blank)") for d in historico
                     if d.get("acao") not in ACOES_DECISAO)
@@ -248,11 +388,19 @@ def gerar_autoavaliacao(
                        f"({detalhe}) -- funding and corrections the cycle "
                        f"wrote; decisions + ledger = {len(historico)} "
                        "history rows\n")
-    linha_caixa, caixa_livre = _resumo_caixa(caixa, historico, evolucao, estado)
+    if caixa is None:
+        linha_caixa, caixa_livre = (
+            "Cash in USDC: not verified (see the evidence problems "
+            "above) -- no cash figure is invented here", None)
+    else:
+        linha_caixa, caixa_livre = _resumo_caixa(
+            caixa, historico, evolucao, estado)
 
     acertos: list[str] = []
     erros: list[str] = []
-    if not compras and not vendas and not shorts:
+    # Only recorded idle decisions prove staying idle: an empty,
+    # missing or ledger-only history proves nothing of the kind.
+    if parado and not compras and not vendas and not shorts:
         acertos.append("The agent stayed idle with no strong signal — it did not buy just to buy.")
     if compras:
         acertos.append(f"{len(compras)} buy(s) opened under the thesis rules in force at the time; the score and reason of each are in the history.")
@@ -261,22 +409,34 @@ def gerar_autoavaliacao(
     # A take-profit sale is a win, not a broken thesis; only the other
     # sales (score fell, stop) count as mistakes. The thresholds vary by
     # thesis and over time, so the history's reasons are the record.
-    vendas_tp = [v for v in vendas if "take-profit" in (v.get("motivo") or "")]
-    vendas_outras = [v for v in vendas if v not in vendas_tp]
+    # One linear partition: ``v not in vendas_tp`` compared every
+    # sale dict against every take-profit dict -- quadratic in a
+    # history meant to grow for years, inside the live cycle
+    # (measured 2026-12-18: 8,000 sales cost ~1.7 s of CPU, four
+    # times the 4,000-sale cost).
+    vendas_tp, vendas_outras = [], []
+    for v in vendas:
+        (vendas_tp if "take-profit" in (v.get("motivo") or "")
+         else vendas_outras).append(v)
     if vendas_tp:
         acertos.append(f"{len(vendas_tp)} sell(s) by take-profit — the target gain was reached. See the reasons in the history.")
     if vendas_outras:
         erros.append(f"{len(vendas_outras)} sell(s) — each is a thesis that broke (score fell or stop). See the reasons in the history.")
-    if retorno < 0:
+    if retorno is None:
+        erros.append("Return NOT verified: the evidence problems above "
+                     "mean no return can be read from these files, and "
+                     "none is invented -- this cycle teaches nothing "
+                     "about the thesis until the record is corrected.")
+    elif retorno < 0:
         erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.")
     else:
         acertos.append(f"Return so far: {retorno}%.")
-    if taxas > 0 and not vendas:
+    if taxas is not None and taxas > 0 and not vendas:
         erros.append("Fees were paid and no trade has closed yet — open positions still have to earn them back.")
-    if caixa_livre is None:
+    if caixa_livre is None or not capital_ok:
         erros.append("USDC reserve NOT verified: free cash could not be "
-                     "separated from short sale proceeds (see the cash "
-                     "line above) -- gross cash is not a reserve.")
+                     "verified (see the cash line and the evidence "
+                     "problems above) -- gross cash is not a reserve.")
     elif caixa_livre < capital_inicial * 0.20:
         erros.append(f"CRITICAL ERROR: free USDC cash of US$ {caixa_livre:,.2f} "
                      "is below the 20% minimum reserve (gross cash includes "
@@ -290,6 +450,18 @@ def gerar_autoavaliacao(
     if not erros:
         erros.append("No visible error in this cycle's numbers — which does not prove the thesis is right.")
 
+    linhas_problemas = "".join(
+        f"- ⚠️ Evidence problem: {x}.\n" for x in problemas)
+    capital_txt = (f"US$ {capital_inicial:,.2f}" if capital_ok
+                   else "not a positive finite number")
+    valor_txt = (f"US$ {valor_final:,.2f}" if valor_final is not None
+                 else "not verified")
+    retorno_txt = (f"{retorno}% | Gain/loss: "
+                   f"US$ {valor_final - capital_inicial:,.2f}"
+                   if retorno is not None
+                   else "not verified | Gain/loss: not verified")
+    taxas_txt = (f"US$ {taxas:,.2f}" if taxas is not None
+                 else f"not verified ({problema_taxas})")
     texto = f"""# Agent self-assessment — a report to itself
 
 Updated at: {datetime.now(timezone.utc).isoformat()}
@@ -301,11 +473,11 @@ Fictitious money. Not investment advice.
 
 ## Numbers so far
 
-- {_linha_ciclos(historico, evolucao, estado)}
+{linhas_problemas}- {_linha_ciclos(historico, evolucao, estado)}
 - Decisions: {decisoes} (buys: {len(compras)}, sells: {len(vendas)}, shorts: {len(shorts)}, idle: {len(parado)})
-{linha_livro}- Initial capital: US$ {capital_inicial:,.2f} | Total value: US$ {valor_final:,.2f}
-- Return: {retorno}% | Gain/loss: US$ {valor_final - capital_inicial:,.2f}
-{linha_marca}- Accumulated fees (fictitious): US$ {taxas:,.2f}
+{linha_livro}- Initial capital: {capital_txt} | Total value: {valor_txt}
+- Return: {retorno_txt}
+{linha_marca}- Accumulated fees (fictitious): {taxas_txt}
 - {linha_caixa}
 
 ## Wins
