@@ -282,6 +282,51 @@ record growth, and the only smaller wastes sit inside frozen
 evidence or tape code, where a constant-factor gain is not worth
 touching a running sample's definitions.
 
+### Re-measured 2026-12-18 21:51-21:53 UTC (0.7.7, cohort in the self-assessment)
+
+The one genuinely new path since the 0.7.5 reading is the
+self-assessment carrying the cohort section, and it runs inside the
+hourly live cycle, so it is measured here rather than assumed.
+Shared VM, 4 CPUs, 1-minute load average 3.7 rising to 10.7 across
+the runs, so wall time is load, not code: CPU medians (5 reps,
+in-process, imports already loaded) are the comparable number, with
+the cold subprocess wall median (5 reps, same window) beside them.
+Real state only, read-only (the self-assessment written to a
+temporary file): 20 models, cohort 14 wallets x 4 cycles, control
+history 5,190 lines, last cycle 2026-12-18T21:02:32Z.
+
+| Path | CPU median, in-process | Wall median, subprocess |
+|---|---|---|
+| Panel, 20 models + clocks + cohort | 815 ms | 5,116 ms (min 3,396) |
+| Cohort report | 18 ms | 816 ms (min 521) |
+| Self-assessment, now with cohort section | 42 ms | 613 ms (min 483) |
+| State reconciliation, 20 models | 223 ms | 1,307 ms (min 1,034) |
+| Tournament judgement | 79 ms | 812 ms (min 509) |
+
+No regression is separable from the load, and the panel's CPU is
+below the ~1.01 s single run at 0.7.5. The reconciliation timing is
+the full path including its honest exit 1 on the known, named
+legacy divergence -- a checker that diverges does not exit 0, and
+the timing does not hide that. Subprocess walls are mostly the
+shared machine plus interpreter and imports; nobody should quote
+them as the code's cost.
+
+The limit that does move: the cohort tape's linear, uncapped read
+(365 hourly days x 14 wallets measured above at 11.37 s CPU /
+884 MB) is no longer only a panel and report cost. The
+self-assessment reuses the same collector, so the hourly live
+cycle now re-reads and replays the whole tape every cycle too --
+trivial at 4 cycles (the whole self-assessment is 42 ms CPU),
+roughly eleven seconds and most of a gigabyte inside every hourly
+cycle at one year, by construction from the measurement above, not
+re-measured on a second synthetic copy. That still sets no cap
+here: refusing the project's own record inside its own cycle would
+be worse, and rotation, an index or aggregates belong with the
+dated tape slice (DATED_QUEUE.md items 9/16/18), which now has a
+live-cycle reason, not only a reader's. No other third-party entry
+point opened since 0.7.5: the new code reads the project's own
+record through readers already measured hostile above.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |
