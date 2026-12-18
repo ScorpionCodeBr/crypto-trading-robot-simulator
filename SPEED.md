@@ -402,6 +402,83 @@ tree:
 No optimisation landed in this round; the new code measured clean
 at the real size and its two growth terms are named with numbers.
 
+### Re-measured 2026-12-18 22:48-22:54 UTC (0.7.10, tournament at scale)
+
+Measurement round only; no code changed. The committed state is the
+same one the 0.7.9 reading above measured -- last cycle
+2026-12-18T22:04:13Z, 20 models, 335 control instants, cohort 14
+wallets x 5 cycles -- so nothing below is record growth. Shared VM,
+4 CPUs, 1-minute load average 0.8 rising to 17.2 across the runs and
+heavy CPU throttling (the panel's wall median was 7.0 s against ~1.0 s
+of CPU), so CPU medians (`time.process_time`, in-process, imports
+loaded, one warm-up) are the comparable number and walls are not
+quoted as code cost. Real state read-only; the self-assessment was
+written to a temporary file.
+
+| Path | CPU median | Min | Reps |
+|---|---|---|---|
+| Panel collect + format, 20 models + clocks + cohort | 1,003 ms | 922 ms | 5 |
+| Cohort report + text | 18 ms | 16 ms | 11 |
+| Self-assessment, with cohort section | 55 ms | 47 ms | 11 |
+| Wallet alert, real tree (33 verified, 0 problems) | 5.2 ms | 4.4 ms | 21 |
+| State reconciliation, 20 models (honest divergence kept) | 252 ms | 236 ms | 11 |
+| Tournament judgement + format, 9 theses | 79 ms | 73 ms | 5 |
+
+The panel is the only path that moved against 0.7.9 (851 ms), and the
+move was tested rather than excused: the 0.7.9 code and this code ran
+alternately on the same machine, same state, same fixed instant, six
+timed panels each -- 0.7.9 920-987 ms CPU, 0.7.10 846-976 ms. The
+ranges overlap, so that rise is this machine, not a regression. That
+evidence is the panel's alone; the other paths sit within a few
+milliseconds of their 0.7.7/0.7.9 readings (cohort 16-18 ms,
+self-assessment 42-47 ms, alert 4.0 ms, reconciliation 223 ms,
+tournament 79 ms) under a machine that was visibly slower per CPU
+second, which is consistent with no change but is not an A/B proof.
+
+Two costs never measured at scale before, synthetic and labelled, in
+a temporary tree:
+
+- **The tournament is linear per piece, with a product term nobody
+  had priced.** The price tape (`fita_de_precos`, both ruler histories
+  merged and conflict-checked) is read once per judgement -- and once
+  per panel call, which shares the reader: 2,160 hourly cycles x 20
+  coins x 2 rulers (86,400 rows, 4.8 MB) 391 ms CPU; 8,760 cycles
+  (350,400 rows, 19.6 MB) 1,674 ms, 179 MB RSS -- 4.1x the cycles,
+  4.3x the CPU, no quadratic. But each thesis then re-runs both
+  rulers through the live engine over its own window
+  (`recomputar_regua`, measured per ruler over a full synthetic tape,
+  20 coins, one price per coin per cycle): 720 cycles ~30 ms CPU,
+  2,160 ~90-97 ms, 8,760 ~362-371 ms, buy-and-hold and DCA alike.
+  By construction from those pieces -- the full judgement at one year
+  was NOT timed end to end -- nine theses whose windows all spanned
+  an hourly year would pay ~6.6 s CPU of ruler replay plus the single
+  ~1.7 s tape read, and every thesis added multiplies the replay
+  again: theses x modes x cycles x coins, uncapped, the project's own
+  record. Trivial today (the whole judgement is 79 ms at 135 tape
+  cycles); the honest fix, when it stops being trivial, is replaying
+  each distinct window once and sharing it, or aggregates beside the
+  tape with the dated rotation slice (items 9/16/18) -- named here,
+  not patched in a measurement round, and no ceiling invented on the
+  record.
+- **Reconciliation is linear in CPU and unbounded in output.** One
+  wallet whose history is nothing but non-finite rows: 50,000 rows
+  (2.8 MB) 242 ms CPU, 200,000 rows (11.2 MB) 1,056 ms, 281 MB RSS --
+  linear, and it refuses honestly (`ok` false) at every size. But
+  every bad row appends a full divergence string and a second
+  unreproducible string, with no ceiling on either list: the 200,000
+  row result serialises to 48.0 MB of JSON, 4.3x the corrupt input,
+  and the CLI prints every divergence in text mode too. Nothing caps
+  it today, so a sufficiently corrupt record makes the checker's own
+  output the largest artefact in the room -- the same shape as the
+  wallet alert's issue body fixed in 0.7.10, one checker over. Named
+  for the queue with this reproduction: cap the listed divergences
+  with the omitted count named, keep the verdict and the counts over
+  the whole record, never truncate in silence.
+
+No optimisation landed in this round; the panel's apparent regression
+was disproved by A/B, and the two growth terms above are named with
+numbers instead of capped by invention.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |
