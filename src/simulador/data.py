@@ -453,15 +453,32 @@ def carregar_snapshot(caminho) -> list[SeriePrecos]:
     brutas = dados.get("series") if isinstance(dados, dict) else None
     if not brutas:
         raise ValueError(f"{caminho}: snapshot without series")
+    if not isinstance(brutas, list):
+        raise ValueError(f"{caminho}: 'series' is not a list")
     series = []
     for item in brutas:
-        precos = [float(p) for p in item["precos"]]
+        # Named refusals, never a raw TypeError/KeyError traceback
+        # for whoever typed the path (hidden clients, 2026-12-18):
+        # a string item, a missing coin, a numeric coin name and a
+        # boolean price (True == 1.0) all used to crash or pass.
+        if not isinstance(item, dict):
+            raise ValueError(f"{caminho}: a series entry is not a map")
+        moeda = item.get("moeda")
+        if not isinstance(moeda, str) or not moeda.strip():
+            raise ValueError(f"{caminho}: a series has no coin name")
+        brutos = item.get("precos")
+        if not isinstance(brutos, list) or any(
+                isinstance(p, bool) or not isinstance(p, (int, float))
+                for p in brutos):
+            raise ValueError(
+                f"{caminho}: {moeda} prices are not a list of numbers")
+        precos = [float(p) for p in brutos]
         if any(not (p > 0) or p != p or p == float("inf") for p in precos):
             raise ValueError(
-                f"{caminho}: non-positive/non-finite price in {item['moeda']}")
-        if not item.get("fonte"):
-            raise ValueError(f"{caminho}: {item['moeda']} without source")
-        series.append(SeriePrecos(moeda=item["moeda"], precos=precos,
+                f"{caminho}: non-positive/non-finite price in {moeda}")
+        if not isinstance(item.get("fonte"), str) or not item["fonte"]:
+            raise ValueError(f"{caminho}: {moeda} without source")
+        series.append(SeriePrecos(moeda=moeda, precos=precos,
                                   fonte=item["fonte"]))
     tamanhos = {len(s.precos) for s in series}
     if len(tamanhos) != 1 or tamanhos == {0}:

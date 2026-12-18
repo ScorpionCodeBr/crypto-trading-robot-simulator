@@ -37,6 +37,7 @@ from simulador.data import (buscar_precos_binance, buscar_precos_coingecko,
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import FRASE_DEMO, MARCA_DEMO, gerar_relatorio
 from simulador.scoring import pontuar
+from simulador import __version__
 
 # One line per subcommand, the single source for the top-level
 # --help, the unknown-subcommand error and the subparsers themselves.
@@ -71,13 +72,47 @@ def _epilogo_subcomandos() -> str:
 MOEDAS_PADRAO = "bitcoin,ethereum,solana,cardano,chainlink,binancecoin,ripple,dogecoin,avalanche-2,polkadot,tron,litecoin,near,sui,uniswap,aptos,arbitrum,stellar,hedera-hashgraph,cosmos"
 
 
+def _dias_positivos(texto: str) -> int:
+    """--days for the reading commands: 0 or negative used to exit 0
+    with a table of 0.0 scores (hidden clients, 2026-12-18). No
+    upper ceiling is invented -- long windows are legitimate
+    research and their measured cost is in SPEED.md (a 100,000-day
+    demo backtest did not finish in 60 s; that is the caller's
+    declared choice, not a silent truncation). The live cycle's
+    own --days is deliberately untouched."""
+    dias = int(texto)
+    if dias < 1:
+        raise argparse.ArgumentTypeError(
+            f"must be at least 1, got {dias}")
+    return dias
+
+
+def _moedas_da_linha(coins: str) -> list[str]:
+    """Coins for the reading commands, refused by name when empty
+    or duplicated: '--coins bitcoin,bitcoin' printed bitcoin twice
+    with two DIFFERENT synthetic scores, and an empty list exited 0
+    (hidden clients, 2026-12-18). The live cycle does not pass
+    through here."""
+    moedas = [c.strip() for c in coins.split(",") if c.strip()]
+    if not moedas:
+        raise SystemExit("Refused: --coins is empty; name at least "
+                         "one coin, e.g. --coins bitcoin,ethereum.")
+    repetidas = sorted({m for m in moedas if moedas.count(m) > 1})
+    if repetidas:
+        raise SystemExit(
+            f"Refused: --coins repeats {repetidas}; one coin, one "
+            "series -- a duplicate would be scored and sized twice.")
+    return moedas
+
+
 def _carregar_series(coins: str, days: int, demo: bool,
-                     silencioso: bool = False):
+                     silencioso: bool = False, validar_moedas: bool = False):
     # silencioso is for the named machine path (score --json): the
     # JSON itself carries the demo label, so chatter on stdout would
     # only break the parser.
     diz = (lambda *a, **k: None) if silencioso else print
-    moedas = [c.strip() for c in coins.split(",") if c.strip()]
+    moedas = (_moedas_da_linha(coins) if validar_moedas
+              else [c.strip() for c in coins.split(",") if c.strip()])
     if demo:
         diz(f"{MARCA_DEMO}. No internet, no real money.\n"
             f"{FRASE_DEMO}\n")
@@ -179,7 +214,8 @@ def _mostrar_backtest(resultado: dict) -> None:
 
 def _cmd_score(args) -> None:
     series, _ = _carregar_series(args.coins, args.days, args.demo,
-                                 silencioso=getattr(args, "json", False))
+                                 silencioso=getattr(args, "json", False),
+                                 validar_moedas=True)
     if getattr(args, "json", False):
         import json as _json
         print(_json.dumps({
@@ -196,7 +232,12 @@ def _cmd_score(args) -> None:
 def _cmd_backtest(args) -> None:
     if args.snapshot:
         # Gate P0.1: re-run on the recorded closes, exactly as published.
-        series = carregar_snapshot(args.snapshot)
+        try:
+            series = carregar_snapshot(args.snapshot)
+        except (OSError, ValueError) as e:
+            # A mistyped path or a malformed snapshot is a named
+            # refusal, not a traceback (hidden clients, 2026-12-18).
+            raise SystemExit(f"Snapshot refused: {e}") from None
         print(f"Recorded snapshot: {args.snapshot} "
               f"({len(series)} coins, {len(series[0].precos)} closed "
               f"daily closes each)\n")
@@ -228,7 +269,7 @@ def _cmd_backtest(args) -> None:
                         f"{args.days} closed daily closes, Binance"))
             print(f"Snapshot recorded: {args.gravar_snapshot}\n")
     else:
-        series, _ = _carregar_series(args.coins, args.days, args.demo)
+        series, _ = _carregar_series(args.coins, args.days, args.demo, validar_moedas=True)
         if args.gravar_snapshot:
             from datetime import datetime, timezone
             salvar_snapshot(series, args.gravar_snapshot,
@@ -706,7 +747,7 @@ def _cmd_autoavaliacao(args) -> None:
 
 
 def _cmd_relatorio(args) -> None:
-    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    series, _ = _carregar_series(args.coins, args.days, args.demo, validar_moedas=True)
     scores = [pontuar(s) for s in series]
     resultado = rodar_backtest(series, Config())
     wf = rodar_walk_forward(series, Config()) if args.walk_forward else None
@@ -718,7 +759,7 @@ def _cmd_relatorio(args) -> None:
 
 def _legado(args) -> None:
     """v0.1 behavior: scores + backtest, no subcommand."""
-    series, _ = _carregar_series(args.coins, args.days, args.demo)
+    series, _ = _carregar_series(args.coins, args.days, args.demo, validar_moedas=True)
     _mostrar_scores(series, detalhe=getattr(args, "detalhe", False))
     _mostrar_backtest(rodar_backtest(series, Config()))
     print("\n⚠️ Simulation. Not a forecast or investment advice.")
@@ -734,11 +775,13 @@ def main() -> None:
             epilog=_epilogo_subcomandos(),
             formatter_class=argparse.RawTextHelpFormatter)
         parser.add_argument("--coins", default=MOEDAS_PADRAO)
-        parser.add_argument("--days", type=int, default=90)
+        parser.add_argument("--days", type=_dias_positivos, default=90)
         parser.add_argument("--demo", action="store_true",
                             help="labelled synthetic data, no internet")
         parser.add_argument("--detalhe", action="store_true",
                             help="show each score's components")
+        parser.add_argument("--version", action="version",
+                            version=f"crypto-trading-robot-simulator {__version__}")
         if len(sys.argv) >= 2 and not sys.argv[1].startswith("-"):
             parser.error(
                 f"unknown subcommand {sys.argv[1]!r}. Valid subcommands: "
@@ -749,11 +792,13 @@ def main() -> None:
         return
 
     parser = argparse.ArgumentParser(description="Trader simulator — paper trading")
+    parser.add_argument("--version", action="version",
+                        version=f"crypto-trading-robot-simulator {__version__}")
     sub = parser.add_subparsers(dest="comando", required=True)
 
     p = sub.add_parser("score", help=SUBCOMANDOS["score"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
-    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--detalhe", action="store_true",
                    help="show each score's components")
@@ -763,7 +808,7 @@ def main() -> None:
 
     p = sub.add_parser("backtest", help=SUBCOMANDOS["backtest"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
-    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
     p.add_argument("--variante", default="controle",
@@ -780,12 +825,12 @@ def main() -> None:
     p = sub.add_parser("dex", help=SUBCOMANDOS["dex"])
     p.add_argument("--busca", default="")
     p.add_argument("--token", default="")
-    p.add_argument("--limite", type=int, default=5)
+    p.add_argument("--limite", type=_dias_positivos, default=5)
     p.set_defaults(func=_cmd_dex)
 
     p = sub.add_parser("relatorio", help=SUBCOMANDOS["relatorio"])
     p.add_argument("--coins", default=MOEDAS_PADRAO)
-    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--walk-forward", action="store_true")
     p.add_argument("--saida", default="results/relatorio.html")

@@ -373,7 +373,7 @@ def _pp(valor) -> str:
 def texto(r: dict) -> str:
     if not r["nascida"]:
         return ("COORTE DO ROBÔ SIMULADO\n"
-                "Ainda não nasceu. " + r["nota"] + "\n"
+                "Ainda não nasceu: " + r["nota"] + "\n"
                 "Dinheiro fictício apenas. Não é previsão nem promessa "
                 "de lucro.")
     l = [f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "

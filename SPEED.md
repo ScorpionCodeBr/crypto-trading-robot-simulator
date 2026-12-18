@@ -193,9 +193,22 @@ same names and zero differences outside `atualizado_em` timestamps.
   csv module's 131,072-byte field limit in under a second.
 - **Absurd numbers are fast but not honest** (correctness, not speed,
   named here because the hostile run found it): a state with
-  `qtd=1e308` and an `inf` recorded price makes the panel print
-  `inf` values instead of refusing. For the hardening queue; no
-  speed fix should smuggle a validation design in.
+  `qtd=1e308` and an `inf` recorded price made the panel print
+  `inf` values instead of refusing. **Closed later on 2026-12-18**
+  (re-verified by the 0.5.0 hidden clients on a mutated state copy:
+  `qtd=1e308`, infinite cash and NaN cash each exit 1 with a named
+  refusal, no traceback). The same review found the remaining
+  non-finite door elsewhere — NaN liquidity/volume/age passed the
+  DEX anti-scam filter approved, because every comparison with NaN
+  is False — and closed it there too, with malformed DEX pairs
+  skipped instead of killing the search and snapshot shape refused
+  by name. Measured hostile costs that day, shared VM: 20,000
+  hostile anti-scam evaluations 2.0 s; a 20,000-coin snapshot loads
+  in 4.3 s and a 200,000-close series in 0.6 s (loading is linear;
+  the quadratic backtest cost above is the real ceiling, still
+  deliberately not capped); a 100,000-day demo backtest did not
+  finish in 60 s, which is the caller's declared choice, never a
+  silent truncation.
 
 ## Ceilings at a glance
 

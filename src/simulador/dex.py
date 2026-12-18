@@ -10,6 +10,7 @@ a transaction, never asks for a key. If the network fails, it returns an empty l
 from __future__ import annotations
 
 import time
+from urllib.parse import quote
 from dataclasses import dataclass, field
 
 BASE_URL = "https://api.dexscreener.com/latest/dex"
@@ -96,18 +97,32 @@ def _buscar(url: str, limite: int) -> list[ParDEX]:
         pares = resp.json().get("pairs") or []
     except Exception:
         return []
-    return [_par_de_json(p) for p in pares[:limite]]
+    if not isinstance(pares, list) or limite < 1:
+        return []
+    # One malformed pair (text where a number belongs, a string
+    # where a map belongs) must not kill the whole search with a
+    # traceback: it is skipped, the readable pairs still answer.
+    # Non-finite numbers that DO parse (NaN/Infinity) are kept, so
+    # the anti-scam filter can reject them by name instead of the
+    # pair silently vanishing.
+    lidos = []
+    for item in pares[:limite]:
+        try:
+            lidos.append(_par_de_json(item))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+    return lidos
 
 
 def buscar_pares_por_busca(consulta: str, limite: int = 5) -> list[ParDEX]:
     """Searches pairs by name, symbol or address. E.g. 'SOL', 'PEPE'."""
     if not consulta or not consulta.strip():
         return []
-    return _buscar(f"{BASE_URL}/search?q={consulta.strip()}", limite)
+    return _buscar(f"{BASE_URL}/search?q={quote(consulta.strip())}", limite)
 
 
 def buscar_pares_por_token(endereco: str, limite: int = 5) -> list[ParDEX]:
     """Searches pairs for a token address. E.g. the token's address on Solana."""
     if not endereco or not endereco.strip():
         return []
-    return _buscar(f"{BASE_URL}/tokens/{endereco.strip()}", limite)
+    return _buscar(f"{BASE_URL}/tokens/{quote(endereco.strip(), safe='')}", limite)
