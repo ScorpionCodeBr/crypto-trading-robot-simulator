@@ -158,7 +158,7 @@ class InMemoryExchangeTransport:
 
     def _cancel(self, params):
         record = self.orders.get(params.get("origClientOrderId"))
-        if record is None:
+        if record is None or record["symbol"] != params.get("symbol"):
             return TransportResponse(404, {}, {"code": "ORDER_NOT_FOUND"})
         if record["status"] in ("FILLED", "CANCELED", "REJECTED",
                                 "EXPIRED"):

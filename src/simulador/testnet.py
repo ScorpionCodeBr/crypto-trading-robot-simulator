@@ -40,7 +40,8 @@ import hashlib
 import math
 import re
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+from decimal import Decimal, InvalidOperation, localcontext
+from fractions import Fraction
 from urllib.parse import urlsplit
 
 from .config import Config
@@ -70,9 +71,16 @@ SHORTABLE_SYMBOLS = {
     "solana": "SOLUSDT",
 }
 
-_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,12}(USDT|USDC)$")
-_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/-]*$")
+# \Z, never $: $ also matches before a trailing newline, which let
+# "BTCUSDT\n" and "ref\n" through the guard (2026-12-18 hunt).
+_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,12}(USDT|USDC)\Z")
+_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/-]*\Z")
+
+
+def is_valid_symbol(value) -> bool:
+    """The guard's symbol shape, for layers that must re-check it."""
+    return isinstance(value, str) and bool(_SYMBOL_RE.match(value))
 _EPS = 1e-9  # float dust on dollar boundaries, never a real cent
 
 
@@ -206,9 +214,12 @@ _INTENT_FIELDS = {"side", "symbol", "notional_usd", "reference",
 
 
 def _is_number(value) -> bool:
-    return (isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(value))
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:      # 10**400: finite in theory, unusable here
+        return False
 
 
 def _coerce_intent(intent, reasons):
@@ -466,12 +477,22 @@ def build_unsigned_order_payload(intent, context, endpoint_url) -> dict:
                if intent.short else
                "long-book orders belong on the spot testnet"))
 
+    # Exact, never cent-rounded: f"{399.999:.2f}" is "400.00", an
+    # order larger than the guard approved -- and flooring to cents
+    # would leave dust behind on a reduce-only close (2026-12-18
+    # hunt). Exact cents keep the familiar two-decimal spelling.
+    approved = Decimal(str(float(intent.notional_usd)))
+    scaled = approved * 100
+    cents = int(scaled) if scaled == scaled.to_integral_value() else None
+    notional_text = (f"{cents // 100}.{cents % 100:02d}"
+                     if cents is not None
+                     else format(approved.normalize(), "f"))
     payload = {
         "environment": endpoint.environment,
         "symbol": intent.symbol,
         "side": intent.side.strip().upper(),
         "type": "MARKET",
-        "notionalUsd": f"{float(intent.notional_usd):.2f}",
+        "notionalUsd": notional_text,
         "reduceOnly": intent.reduce_only,
         "newClientOrderId": client_order_id(intent),
         "unsigned": True,
@@ -517,9 +538,25 @@ def _as_decimal(name, value):
         dec = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
     except (InvalidOperation, ValueError, TypeError):
         raise ValueError(f"{name}_invalid: must be a finite decimal number")
-    if not dec.is_finite():
-        raise ValueError(f"{name}_invalid: must be a finite decimal number")
+    if not dec.is_finite() or not _decimal_in_bounds(dec):
+        raise ValueError(f"{name}_invalid: must be a finite decimal "
+                         "number of sane magnitude")
     return dec
+
+
+def _decimal_in_bounds(dec) -> bool:
+    """Refuse absurd exponents/digit counts from external documents.
+
+    ``1E+999999`` is a finite Decimal whose fixed-point spelling is a
+    megabyte, and ``1E+1000000`` overflows the default context on
+    first arithmetic (2026-12-18 hunt). Real prices, quantities and
+    filters live far inside these bounds.
+    """
+    if dec == 0:
+        return True
+    tup = dec.as_tuple()
+    return (len(tup.digits) <= 40 and tup.exponent >= -40
+            and -30 <= dec.adjusted() <= 30)
 
 
 def convert_notional_to_quantity(notional_usd, price_usd, step_size,
@@ -552,9 +589,14 @@ def convert_notional_to_quantity(notional_usd, price_usd, step_size,
     if min_n < 0:
         raise ValueError("min_notional_usd_invalid: must be >= 0")
 
-    steps = (notional / price / step).to_integral_value(rounding=ROUND_FLOOR)
-    quantity = steps * step
-    effective = quantity * price
+    # Exact rational floor: Decimal division rounds to the context's
+    # 28 digits first, so 2.999...9 floored to 3 -- larger than the
+    # approved notional, with a negative remainder (2026-12-18 hunt).
+    steps = int(Fraction(notional) // (Fraction(price) * Fraction(step)))
+    with localcontext() as ctx:
+        ctx.prec = 200
+        quantity = Decimal(steps) * step
+        effective = quantity * price
     if quantity <= 0 or quantity < min_q:
         raise ValueError(
             "quantity_below_min_qty: floored quantity is below min_qty "
@@ -563,11 +605,13 @@ def convert_notional_to_quantity(notional_usd, price_usd, step_size,
         raise ValueError(
             "quantity_below_min_notional: floored quantity is worth "
             "less than min_notional_usd at the supplied price")
-    return QuantityConversion(
-        quantity=format(quantity.normalize(), "f"),
-        effective_notional_usd=format(effective.normalize(), "f"),
-        remainder_usd=format((notional - effective).normalize(), "f"),
-    )
+    with localcontext() as ctx:
+        ctx.prec = 200
+        return QuantityConversion(
+            quantity=format(quantity.normalize(), "f"),
+            effective_notional_usd=format(effective.normalize(), "f"),
+            remainder_usd=format((notional - effective).normalize(), "f"),
+        )
 
 
 def build_unsigned_quantity_payload(intent, context, endpoint_url,
@@ -861,14 +905,17 @@ def validate_price_against_filter(price_usd, price_filter) -> str:
     price = _as_decimal("price_usd", price_usd)
     if price <= 0:
         raise ValueError("price_usd_invalid: must be positive")
-    if price < Decimal(price_filter.min_price):
+    if price < _as_decimal("min_price", price_filter.min_price):
         raise ValueError("price_below_min_price: supplied price is below "
                          "the entry's minPrice")
     if price_filter.max_price is not None and \
-            price > Decimal(price_filter.max_price):
+            price > _as_decimal("max_price", price_filter.max_price):
         raise ValueError("price_above_max_price: supplied price is above "
                          "the entry's maxPrice")
-    if price % Decimal(price_filter.tick_size) != 0:
+    tick = _as_decimal("tick_size", price_filter.tick_size)
+    if tick <= 0 or (Fraction(price) / Fraction(tick)).denominator != 1:
+        # Fraction, not Decimal %: a quotient wider than the context
+        # raises InvalidOperation instead of answering.
         raise ValueError("price_off_tick: supplied price is not a whole "
                          "multiple of the entry's tickSize (refused, "
                          "never rounded)")
@@ -925,9 +972,9 @@ def validate_symbol_assets(symbol_entry) -> tuple:
     symbol, _by_type = _filters_by_type(symbol_entry)
     base = symbol_entry.get("baseAsset")
     quote = symbol_entry.get("quoteAsset")
-    if not isinstance(base, str) or not re.match(r"^[A-Z0-9]{2,12}$", base) \
+    if not isinstance(base, str) or not re.match(r"^[A-Z0-9]{2,12}\Z", base) \
             or not isinstance(quote, str) \
-            or not re.match(r"^[A-Z0-9]{2,12}$", quote):
+            or not re.match(r"^[A-Z0-9]{2,12}\Z", quote):
         raise ValueError("exchange_info_assets_invalid: baseAsset and "
                          "quoteAsset must be uppercase asset codes; "
                          "they are never assumed from the symbol")
@@ -1275,7 +1322,11 @@ def _exact_decimal(value):
         number = Decimal(value.strip()) if isinstance(value, str) else Decimal(value)
     except (InvalidOperation, ValueError):
         return None
-    return number if number.is_finite() else None
+    return number if number.is_finite() and _decimal_in_bounds(number) \
+        else None
+
+
+exact_decimal = _exact_decimal  # for layers re-checking wire shapes
 
 
 def reconcile_execution_response(payload, response, expected_price_usd,
@@ -1311,10 +1362,24 @@ def reconcile_execution_response(payload, response, expected_price_usd,
     if quantity is None or quantity <= 0:
         reasons.append("execution_quantity_invalid: payload carries "
                        "no positive quantity to reconcile against")
+    if not is_valid_symbol(payload.get("symbol")) \
+            or payload.get("side") not in ("BUY", "SELL") \
+            or not isinstance(payload.get("newClientOrderId"), str) \
+            or not payload["newClientOrderId"].strip() \
+            or payload["newClientOrderId"] \
+            != payload["newClientOrderId"].strip():
+        # Missing identity used to "match" missing identity and file
+        # a clean fill tied to no decision at all (2026-12-18 hunt).
+        reasons.append("execution_payload_identity_invalid: payload "
+                       "needs a valid symbol, BUY/SELL side and client "
+                       "order id to reconcile against")
     if reasons:
         return unexplained(reasons)
 
     status = response.get("status")
+    if not isinstance(status, str):   # a list crashed the set lookup
+        return unexplained([f"execution_status_unknown: {status!r} is "
+                            "not a documented order status"])
     terminal = status in _TERMINAL_STATUSES
     if status not in _EXECUTION_STATUSES:
         return unexplained([f"execution_status_unknown: {status!r} is "
@@ -1358,7 +1423,9 @@ def reconcile_execution_response(payload, response, expected_price_usd,
         "PARTIALLY_FILLED": 0 < executed < quantity,
         "NEW": executed == 0,
         "REJECTED": executed == 0,
-    }.get(status, True)  # canceled/expired may carry any partial
+    }.get(status, executed < quantity)
+    # canceled/expired may carry any partial -- but a FULLY executed
+    # order reported canceled contradicts itself and is investigated
     if not coherent:
         reasons.append(f"execution_status_incoherent: status {status} "
                        "contradicts the executed quantity")
