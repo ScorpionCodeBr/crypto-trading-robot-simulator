@@ -61,7 +61,8 @@ chain, with two things the cycle did not need:
 Declared bound, derived from the constants below (``limite_declarado``):
 thresholds 2.5h (late) and 6h (dead), one check per
 ``INTERVALO_SEGUNDOS`` of sleep plus the run's own work (measured
-under a minute: checkout, one CSV read, at most two API calls), so
+under a minute: checkout, one CSV read plus a bounded tail per
+wallet, and the issue calls), so
 silence is reported within about 3.5h (late) / 7h (dead) of the
 last recorded cycle, PLUS whatever delay the host adds allocating
 a runner -- that part is not ours and is not guaranteed, and this
@@ -71,10 +72,19 @@ nobody until the kept hourly schedule bootstraps it again; that
 residual risk is declared in OPERACAO.md, not hidden. R12 does not
 close on this code: closing needs the chain observed live.
 
+The same check also judges every recorded wallet against the
+control's cycles (``alerta_carteiras``, DATED_QUEUE.md item 17): a
+corrupt sleeve or a silent cohort behind a fresh control used to
+have no human alert at all. That slice has its own issue, title,
+marker and cycle-counted bound, declared in its module; the
+control thresholds and the bound above are not moved by it, and a
+check where every wallet is healthy prints and writes exactly
+what the control-only checker did.
+
 Read-only toward the sample, always: this module never writes
 ``state/``, never runs a cycle, never touches a thesis, a fee or a
 sample (P1 or the robot cohort). Its only writes are the alert
-issue and the successor dispatch. Standard library only, and the
+issues and the successor dispatch. Standard library only, and the
 health import is lazy, so a broken monitoring import cannot kill
 the chain step that keeps the checker alive. Paper trading only.
 """
@@ -88,7 +98,7 @@ import re
 import sys
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 # One check per hour of sleep: enough for the declared bound above
@@ -345,8 +355,29 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
     alerting (or re-arming) raises ``ErroApi``: the caller turns it
     into a loud non-zero exit, because a silent alert channel is
     the failure this module exists to prevent.
+
+    The control is judged and acted on exactly as before, then
+    every recorded wallet against the control's cycles
+    (``alerta_carteiras``; the state tree is the control record's
+    own directory, so the workflow needs no new path, permission
+    or step). Both alerts share the one bounded issue listing and
+    the bot-authorship rule, and nothing else: separate titles and
+    markers, so neither can mute, escalate or close the other, and
+    the rehearsal's title is a third. A check where every wallet
+    is healthy and no wallet issue is open prints and writes
+    exactly what the control-only checker did -- pinned by test on
+    a copy of the live tree, not merely intended. The exit code is
+    the worse of the two: a fresh control never greens a dead
+    wallet, and a wallet failure never softens the control's code.
     """
+    from simulador.alerta_carteiras import (
+        TITULO_ISSUE_CARTEIRAS,
+        acao_carteiras,
+        corpo_da_issue_carteiras,
+        verificar_carteiras,
+    )
     from simulador.alerta_ciclo import verificar
+    agora = agora or datetime.now(timezone.utc)
     saude = verificar(caminho_evolucao, agora)
     rotulo = "OK" if saude["codigo"] == 0 else "ALERT"
     print(f"{rotulo} [{saude['status']}] {saude['leitura']}")
@@ -369,6 +400,10 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
               f"open; the bounded listing did not see the whole "
               f"list, so dedup/re-arming past the bound is "
               f"unverified this check", file=sys.stderr)
+    carteiras = verificar_carteiras(
+        Path(caminho_evolucao).parent, saude.get("instantes", []), agora)
+    issue_carteiras = issue_do_bot(abertas, TITULO_ISSUE_CARTEIRAS)
+    acao_das_carteiras = acao_carteiras(carteiras, issue_carteiras)
     acao = acao_de_alerta(saude, issue)
     if acao == "criar":
         criada = cliente.pedir("POST", "/issues", {
@@ -394,13 +429,61 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
                       f"switch is re-armed."})
         cliente.pedir("PATCH", f"/issues/{numero}", {"state": "closed"})
         print(f"alert issue #{numero} closed on recovery")
-    else:
+    elif acao_das_carteiras == "nada" \
+            and not carteiras["problemas"] \
+            and not carteiras["nao_verificado"]:
+        # The control-only line, only while it is still the whole
+        # truth: beside a wallet write it would say "no issue write
+        # needed" one line before an issue is opened.
         print("no issue write needed "
               f"({'alert already open' if issue else 'healthy'})")
+    if carteiras["nao_verificado"]:
+        print(f"WARNING: wallets not checked: "
+              f"{carteiras['nao_verificado']}; no wallet alert was "
+              f"invented and none was closed as recovered",
+              file=sys.stderr)
+    problemas = carteiras["problemas"]
+    for problema in problemas:
+        print(f"ALERT [{problema['status']}] "
+              f"{problema['carteira']}: {problema['leitura']}")
+    if acao_das_carteiras == "criar":
+        criada = cliente.pedir("POST", "/issues", {
+            "title": TITULO_ISSUE_CARTEIRAS,
+            "body": corpo_da_issue_carteiras(
+                problemas, dono, INTERVALO_SEGUNDOS / 3600,
+                lista_nao_vista_inteira=not lista_inteira,
+                issues_sem_verificacao=ISSUES_SEM_VERIFICACAO)})
+        numero = criada.get("number") if isinstance(criada, dict) else None
+        print(f"wallet alert issue opened: #{numero}")
+    elif acao_das_carteiras == "atualizar":
+        numero = issue_carteiras["number"]
+        # Body first (the fingerprint is what stops hourly repeats),
+        # then the mentioning comment that actually notifies: the
+        # set of failing wallets or a wallet's state changed.
+        cliente.pedir("PATCH", f"/issues/{numero}", {"body":
+                      corpo_da_issue_carteiras(
+                          problemas, dono, INTERVALO_SEGUNDOS / 3600)})
+        cliente.pedir("POST", f"/issues/{numero}/comments", {"body":
+                      f"@{dono} wallet failure changed: "
+                      + "; ".join(f"[{p['status']}] {p['carteira']}"
+                                  for p in problemas)})
+        print(f"wallet alert issue #{numero} updated")
+    elif acao_das_carteiras == "fechar":
+        numero = issue_carteiras["number"]
+        cliente.pedir("POST", f"/issues/{numero}/comments", {"body":
+                      f"Recovered: every recorded wallet "
+                      f"({carteiras['verificadas']} checked) is "
+                      f"recording cycles again. Closing; the wallet "
+                      f"switch is re-armed."})
+        cliente.pedir("PATCH", f"/issues/{numero}", {"state": "closed"})
+        print(f"wallet alert issue #{numero} closed on recovery")
+    elif problemas:
+        print("wallet alert already open and unchanged; no write")
     if saude["codigo"]:
         print(saude.get("conferir", ""))
     print("Paper trading only; no real money is at stake in this alert.")
-    return saude["codigo"]
+    return max([saude["codigo"]]
+               + [p["codigo"] for p in problemas])
 
 
 def agendar_proximo(cliente, meu_id: int, dormir=time.sleep,

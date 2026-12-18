@@ -25,8 +25,12 @@ The safety design, in order:
    record is read first (read-only, the same ``alerta_ciclo.verificar``
    the checker runs). Anything other than healthy -- late, dead,
    future clock, no data, unreadable or malformed -- refuses the
-   rehearsal with a non-zero exit and no issue at all. An open real
-   alert issue also refuses: that issue belongs to the checker chain,
+   rehearsal with a non-zero exit and no issue at all. A wallet
+   down behind a fresh control (``alerta_carteiras``) refuses the
+   same way, before the API is asked: healthy means the whole tree,
+   not the one wallet this rehearsal was first built beside. An open
+   real alert issue -- control or wallet -- also refuses: that
+   issue belongs to the checker chain,
    this module never closes, edits or comments on it, and a rehearsal
    beside it could only confuse whoever is reading. An already-open
    rehearsal issue refuses too (a previous run whose closure
@@ -108,6 +112,10 @@ from simulador.alerta_cadeia import (
     issue_de_alerta,
     issue_do_bot,
     issues_abertas,
+)
+from simulador.alerta_carteiras import (
+    TITULO_ISSUE_CARTEIRAS,
+    verificar_carteiras,
 )
 from simulador.alerta_ciclo import verificar
 from simulador.monitoramento import MORTO_HORAS
@@ -257,6 +265,17 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
                 f"([{saude_viva['status']}] {saude_viva['leitura']}): "
                 f"refusing -- a rehearsal never runs beside a real "
                 f"silence, and no issue was written")
+        carteiras = verificar_carteiras(
+            Path(caminho_vivo).parent,
+            saude_viva.get("instantes", []), agora)
+        if carteiras["nao_verificado"] or carteiras["problemas"]:
+            detalhe = carteiras["nao_verificado"] or "; ".join(
+                f"[{p['status']}] {p['carteira']}"
+                for p in carteiras["problemas"])
+            raise _Recusa(
+                f"wallets are not provably healthy ({detalhe}): "
+                f"refusing -- a rehearsal never runs beside a real "
+                f"wallet failure, and no issue was written")
         abertas, lista_inteira = issues_abertas(cliente)
         if not lista_inteira:
             raise _Recusa(
@@ -270,6 +289,13 @@ def ensaiar(cliente, dono: str, caminho_vivo: Path,
                 f"refusing -- that issue belongs to the checker "
                 f"chain, this rehearsal never touches it, and no "
                 f"issue was written")
+        das_carteiras = issue_do_bot(abertas, TITULO_ISSUE_CARTEIRAS)
+        if das_carteiras is not None:
+            raise _Recusa(
+                f"wallet alert issue #{das_carteiras.get('number')} "
+                f"is open: refusing -- that issue belongs to the "
+                f"checker chain, this rehearsal never touches it, "
+                f"and no issue was written")
         anterior = issue_de_ensaio(abertas)
         if anterior is not None:
             raise _Recusa(
