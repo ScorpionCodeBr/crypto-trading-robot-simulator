@@ -77,7 +77,12 @@ SIMULADOR_V1 = (
        "fail-closed, real-hours funding and exact-quantity buy-back "
        "for a NEW sample, take_profit birth manifest; nothing "
        "wired, shorts stay suspended, completing the clock opens "
-       "nothing"),
+       "nothing. Hidden clients of 0.6.0 closed a grave hole in "
+       "that offline design the same day: rehearsal funding must "
+       "tile exactly [open, close] from the verified source, or "
+       "the result is funding-pending with no P&L (duplicated, "
+       "empty, partial, foreign-source and bool-price cases "
+       "tested); still shadow, shorts still suspended"),
     _f("S05", "Frozen, versioned theses and swap rule",
        "Theses immutable per version; swap only under the "
        "pre-registered criterion, in code.", "closed",
@@ -133,7 +138,17 @@ SIMULADOR_V1 = (
        "depth None and assumed volume declared, ATIVO_NO_VIVO still "
        "False about P1, cycle with/without proven identical outside "
        "state/coorte_robo/). It is not P1 or P2 evidence and closes "
-       "no ruler by itself"),
+       "no ruler by itself. Observed live 2026-12-18: the cohort "
+       "was born at 17:57:23 UTC (state aa18273, manifest with 12 "
+       "theses plus buy_and_hold/dca, US$ 10,000 fictitious each, "
+       "funding_verificado false, no shorts), US$ 139,955.39 of "
+       "140,000 after 78 buy fills against the real book, 0 "
+       "refusals, replay checking and reconciliation exact; every "
+       "verdict too early. Its report now names the "
+       "mid-versus-reference parcel so the execution account "
+       "closes to the cent on that real state (44.61 = fees 28.74 "
+       "+ spread 5.17 + impact 1.38 + latency 5.50 + mid-reference "
+       "3.81 + rounding 0.01)"),
     _f("S15", "Advanced validation",
        "Rolling walk-forward, bootstrap/Monte Carlo, cost sensitivity "
        "1x/2x/5x, multiple-comparison correction in code; diagnosis "
@@ -241,6 +256,15 @@ SIMULADOR_V1 = (
        "on 2026-12-17/18); a self-dispatch checker chain with an "
        "issue alert is built (see R12) but its cadence, duplicate "
        "collapse and issue delivery are not yet observed live. "
+       "Later 2026-12-18: a manual issue-alert rehearsal was built "
+       "separate from the checker chain (ensaio-alerta.yml, "
+       "workflow_dispatch only, contents:read + issues:write, "
+       "guards refusing an unhealthy live state, a real issue or an "
+       "open rehearsal, non-collision dedup tested both ways, closes "
+       "in the same run) and NOT dispatched; at the 18:10 UTC "
+       "reading the checker was still its single run 50348233141, "
+       "in progress, so cadence, collapse and issue delivery remain "
+       "unobserved and S20 stays open. "
        "v1.0 is NOT declared while S20 is open"),
     _f("S21", "Denominators, roadmap and version",
        "Closed rulers in code, roadmap current in English and "
@@ -383,7 +407,17 @@ ROBO_PRONTO_PARA_PORTAO = (
        "exercised), no successor, duplicate or issue yet -- six "
        "minutes of chain, cadence/collapse/delivery all still to "
        "observe; the local issue rehearsal was judged to prove the "
-       "wrong channel and redesigned in OPERACAO.md, not run"),
+       "wrong channel and redesigned in OPERACAO.md, not run. "
+       "That redesigned rehearsal is now built (2026-12-18, "
+       "ensaio_alerta.py + ensaio-alerta.yml, manual dispatch only, "
+       "least permissions, health/real-issue/open-rehearsal guards, "
+       "dedup non-collision tested both ways, closes itself in the "
+       "same run) and deliberately NOT dispatched -- building it "
+       "observes nothing. At 18:10 UTC the checker was still the "
+       "single run 50348233141 in progress, no successor yet; the "
+       "cycle chain meanwhile kept 61.08-61.70 minute dispatch "
+       "intervals (51 observed), which is cycle evidence, not "
+       "checker cadence. R12 stays open"),
     _f("R13", "Faithful simulated execution",
        "Same criterion as S14, so paper fills stop flattering the "
        "robot.", "closed", "shared with S14, same evidence and limits"),

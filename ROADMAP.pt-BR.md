@@ -26,6 +26,21 @@
 > clientes ocultos (NaN não passa mais no filtro anti-golpe). Réguas
 > inalteradas; evidência de calendário nunca é fingida.
 
+> **Atualização 2026-12-18, depois (0.7.0).** A coorte do robô simulado
+> nasceu viva às 17:57:23 UTC (manifesto no estado aa18273: 12 teses mais
+> buy_and_hold/dca, US$ 10.000 fictícios cada, sem shorts, funding não
+> verificado), 78 fills de compra contra o livro real, reconciliação
+> exata, todo veredito cedo demais; o relatório dela agora nomeia a
+> parcela mid-versus-referência e a conta de execução fecha ao centavo.
+> Um ensaio manual do alerta por issue existe separado da cadeia do
+> checador (`ensaio-alerta.yml`, só disparo manual, com guardas) e NÃO foi
+> disparado; o checador ainda era um único run na leitura das 18:10 UTC,
+> então R12/S20 continuam abertos. Os clientes ocultos da 0.6.0 fecharam
+> um furo grave offline: o funding do ensaio tem de ladrilhar exatamente
+> [abertura, fechamento] da fonte verificada, ou não há P&L. Réguas
+> inalteradas: simulador 21/22, engenharia do robô 17/20. Nenhum modelo
+> provou nada.
+
 ## Onde as coisas estão de fato
 
 - **Medição (portão P0): fechado em 2026-12-15.** Motor de decisão único

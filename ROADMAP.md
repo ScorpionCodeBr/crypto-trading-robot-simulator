@@ -25,6 +25,20 @@
 > anti-scam filter). Rulers unchanged. No model has proved anything;
 > calendar evidence is never faked.
 
+> **Update 2026-12-18, later (0.7.0).** The simulated robot cohort was
+> born live at 17:57:23 UTC (manifest in state aa18273: 12 theses plus
+> buy_and_hold/dca, US$ 10,000 fictitious each, no shorts, funding not
+> verified), 78 buy fills against the real book, reconciliation exact,
+> every verdict too early; its report now names the mid-versus-reference
+> parcel so the execution account closes to the cent. A manual
+> issue-alert rehearsal exists separate from the checker chain
+> (`ensaio-alerta.yml`, dispatch only, guarded) and was NOT dispatched;
+> the checker was still a single run at the 18:10 UTC reading, so R12/S20
+> stay open. Hidden clients of 0.6.0 closed a grave offline hole:
+> rehearsal funding must tile exactly [open, close] from the verified
+> source or there is no P&L. Rulers unchanged: simulator 21/22, robot
+> engineering 17/20. No model has proved anything.
+
 ## Where things actually stand
 
 - **Measurement (gate P0): closed 2026-12-15.** One decision engine for
