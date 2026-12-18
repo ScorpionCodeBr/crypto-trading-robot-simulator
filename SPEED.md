@@ -327,6 +327,79 @@ live-cycle reason, not only a reader's. No other third-party entry
 point opened since 0.7.5: the new code reads the project's own
 record through readers already measured hostile above.
 
+### Re-measured 2026-12-18 22:30 UTC (0.7.9, wallet alert + tape validation)
+
+The genuinely new paths are the per-wallet silence alert
+(`alerta_carteiras`, run by the checker every check) and validation
+by name at every cohort tape load. Shared VM, 4 CPUs, 1-minute load
+average 2.0-4.2 across the runs (5-minute up to 6.3), so wall time
+is load, not code: CPU medians (`time.process_time`, in-process,
+imports loaded, one warm-up) are the comparable number. Real state
+read-only, self-assessment to a temporary file, the tape tail on a
+temporary copy (its reader may cut a truncated final line, so it
+never ran on the live record): 20 models, 19 sleeves + 14 cohort
+wallets x 5 cycles, 335 control instants, control history 5,212
+lines, last cycle 2026-12-18T22:04:13Z.
+
+| Path | CPU median | Reps |
+|---|---|---|
+| Wallet alert, real tree (33 wallets, control instants preloaded; 33 verified, 0 problems) | 4.0 ms | 21 |
+| Control check feeding it (whole `evolucao.csv`, 335 rows) | 1.3 ms | 11 |
+| Panel collect + format, 20 models + clocks + cohort | 851 ms | 5 |
+| Cohort report + text | 16 ms | 11 |
+| Self-assessment, with cohort section | 47 ms | 11 |
+| Validated whole-tape load, 14 wallets x 5 lines (`ler_todos_ciclos`) | 4.9 ms | 21 |
+| Validated tape tail, 14 wallets (temporary copy) | 5.5 ms | 21 |
+
+Against 0.7.7 above (panel 815 ms, cohort 18 ms, self-assessment
+42 ms) no regression is separable from the load and one more cycle
+of record; nobody should quote the walls (panel median 2,593 ms
+here) as the code's cost.
+
+The new surfaces at scale, synthetic and labelled, in a temporary
+tree:
+
+- **The wallet alert is linear in wallets, and its tail is really
+  bounded.** 1,000 sleeves 71 ms CPU, 10,000 sleeves 772 ms (3 reps
+  each, real 335-instant control). One wallet with a 500,001-row,
+  28,500,174-byte evolution answers in 0.34 ms -- kilobytes read,
+  not the record -- and a 3 MiB last line, past the declared 1 MiB
+  window, alerts `ilegivel` by name in 0.39 ms. The one product
+  term is honest: missed cycles are counted by scanning the control
+  instants per wallet, so 33 wallets x 43,800 instants (five hourly
+  years) is 70 ms and 1,000 x 43,800 is 1.43 s. At the real wallet
+  count that is years of headroom; a bisect would erase the term,
+  and it is named here rather than patched in a measurement round.
+  The control read feeding it stays whole-file and unbounded:
+  43,800 rows (2,496,710 bytes) 158 ms CPU, linear, the project's
+  own record again -- no cap invented. Fingerprint + issue body for
+  1,000 problems: 2.5 ms, but the body is 212,905 characters with
+  no bound in the module; the real tree can name at most 33 wallets
+  today, so this is a named limit if sleeves ever grow by orders of
+  magnitude, not a defect at this size.
+- **Validated tape load is linear, still uncapped, and the tail is
+  constant but not free.** One wallet, last real `buy_and_hold` line
+  (2,816 bytes) repeated with hourly keys: 2,160 cycles 278 ms CPU,
+  8,760 cycles (24,640,773 bytes) 1,344 ms whole-tape and 1,315 ms
+  through the report's reader (3 reps each) -- validation by name
+  did not change the shape, and these lines are larger than the
+  0.7.5 synthetic, so the absolutes are not a regression pair.
+  Fourteen such wallets by construction put ~19 s CPU of tape
+  reading alone inside every panel, cohort report and hourly
+  self-assessment at one hourly year, which is the same dated
+  rotation/index item (9/16/18), now with validation included. The
+  cycle's own tail reader is flat -- 39 ms at 2,160 cycles, 40 ms
+  at 8,760 -- because the 1 MiB window still parses and validates
+  every whole line inside it (~370 lines at this size) before
+  keeping the last 300: bounded, honest, and roughly half a second
+  per live cycle across 14 wallets once every tape passes 1 MiB.
+  No ceiling was set here: refusing the project's own record is
+  worse than reading it slowly, and the fix belongs to that dated
+  slice, not a speed drive-by.
+
+No optimisation landed in this round; the new code measured clean
+at the real size and its two growth terms are named with numbers.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |
