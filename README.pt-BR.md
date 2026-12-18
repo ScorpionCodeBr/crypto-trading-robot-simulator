@@ -30,7 +30,25 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    em `STRATEGY.md` (tendência, momentum, volume, volatilidade,
    estabilidade e ajuste de liquidez). Não é previsão mágica.
 5. **Monta uma carteira fictícia** — capital inicial fictício de
-   US$ 10.000, no máximo 10% por moeda, com stop e rebalanceamento.
+   US$ 10.000 por modelo, 20 moedas monitoradas, com stop e
+   rebalanceamento. **Não existe um teto global único por moeda**: o
+   tamanho é congelado por tese, no código (`agente.VARIANTES`,
+   `teses_torneio.VARIANTES_TORNEIO`, derivado e conferido em
+   `limites_pre_trade.py`). As teses de score compram 4% do capital
+   inicial por moeda por padrão (`config.max_por_moeda_pct`); o
+   candidato de saída por regime registra 8%; as teses do torneio
+   registram as próprias formas (fatias de 3,75% a 12%, teto de 10%
+   do valor atual na paridade de risco, até 4 × 4% em tranches na
+   queda, e a tese de volatilidade-alvo, só de bitcoin, pode chegar
+   a 80% do valor atual nessa única moeda); a régua DCA não registra
+   teto por moeda nenhum. O que é comum é o piso de reserva nas
+   compras novas: pelo menos 20% ficam em USDC
+   (`config.reserva_minima_stablecoin_pct`, do valor atual nas teses,
+   do capital inicial nas réguas) — piso conferido na hora de
+   comprar, não garantia contra movimentos de preço depois. O tamanho
+   fictício replica cada tese para ela poder ser medida; isso não é
+   afirmação de que todo envelope acima seria prudente com dinheiro
+   real (ver `PRE_TRADE_LIMITS.md`).
 6. **Shorts sem alavancagem — novos shorts SUSPENSOS (portão P0.3)** —
    só BTC, ETH, BNB e SOL, e só nas sleeves que shortam, sob regra
    restrita (score ≤ 35 e momentum de 7 dias abaixo de −10%, stop de
@@ -60,7 +78,10 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    rodam em sombra todo ciclo: registram o que teriam feito, bloqueiam
    nada.
 
-**Números honestos:** no re-run de 2026-12-15 com o motor unificado
+**Números honestos:** **em 2026-12-18, nenhum modelo provou nada
+ainda** — a amostra viva P1 continua em curso, nenhuma tese atingiu
+o piso pré-registrado, e nada abaixo é promessa de ganho. No re-run
+de 2026-12-15 com o motor unificado
 sobre dados gravados (portão P0.1 em `PORTAO.md`), a controle-v2 fez
 **+5,82% em 90 dias** — e ela nunca shorta (`permitir_short=False`),
 então esse número **não contém P&L de short**. Uma segunda janela
@@ -101,26 +122,27 @@ O relatório financeiro (`results/relatorio_financeiro.html`, comando
 taxas totais, compras, vendas e evolução por ciclo. O workflow commita
 os arquivos de `state/` de volta no repositório a cada ciclo.
 
-Para ver: abre o repositório no GitHub, clica na aba **Actions**, abre a
+Para ver: abra o repositório no GitHub, clique na aba **Actions** e abra a
 execução mais recente de **Scheduled simulator**. Se uma execução ficar
 vermelha, o log mostra o erro — é assim que os erros são observados e
 corrigidos. O relatório HTML também fica como artefato por 30 dias.
 
-## Como rodar
+## Como rodar — em menos de 5 minutos
 
 ```bash
-python3 -m venv /tmp/venv-simulador
-source /tmp/venv-simulador/bin/activate
+git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
+cd crypto-trading-robot-simulator
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e .[dev]
 
-# Demonstração rápida, com dados sintéticos (sem internet)
+# Demonstração com dados sintéticos (sem internet) — medida em
+# ~1 segundo numa máquina já aquecida (2026-12-18); a primeira
+# execução fria pode demorar mais
 python3 -m simulador.main --demo
 
-# Subcomandos
+# Pontuar moedas, backtest e relatório (tudo em modo demo)
 PYTHONPATH=src python3 -m simulador.main score --demo
 PYTHONPATH=src python3 -m simulador.main backtest --demo --walk-forward
-PYTHONPATH=src python3 -m simulador.main dex --busca SOL
-PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
 PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
 
 # Ler o registro vivo (só leitura, sem rede): painel único com todos
@@ -129,13 +151,54 @@ PYTHONPATH=src python3 -m simulador.main relatorio --demo --walk-forward
 PYTHONPATH=src python3 -m simulador.painel
 PYTHONPATH=src python3 -m simulador.julgamento_torneio
 PYTHONPATH=src python3 -m simulador.reconciliacao_estado
+```
 
-# Com preços reais da CoinGecko (sem chave)
+Com preços reais (Binance; CoinGecko só se ela não devolver nada —
+sem chave, sem login). Estes comandos **exigem internet**, e o
+segundo bloco de DEX usa um endereço de exemplo que você precisa
+trocar pelo seu:
+
+```bash
 PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+PYTHONPATH=src python3 -m simulador.main dex --busca SOL
+# troque o placeholder por um endereço real de token:
+PYTHONPATH=src python3 -m simulador.main dex --token <endereco-do-token>
 ```
 
 > Rode os comandos a partir da raiz do repositório, com `PYTHONPATH=src`.
 > O modo antigo (`python3 -m simulador.main --demo`) continua funcionando.
+> Exige Python 3.10+. A suíte completa de testes (offline, dados mockados):
+
+```bash
+python3 -m pytest tests/ -q
+```
+
+### Windows (PowerShell)
+
+O bloco bash acima não roda como está escrito no Windows: não existe
+`source`, `python3` pode não existir, e `PYTHONPATH=src comando` não
+é sintaxe do PowerShell. O mesmo passo a passo, traduzido (acrescentado
+em 2026-12-18 depois que uma revisão de cliente oculto encontrou o
+Windows fora do manual; **ainda não retestado num Windows real** — se
+algum comando for diferente no seu, esse relato é justamente a prova
+que esta seção ainda deve):
+
+```powershell
+git clone https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator.git
+cd crypto-trading-robot-simulator
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+$env:PYTHONPATH = "src"
+python -m simulador.main --demo
+python -m simulador.painel
+python -m simulador.reconciliacao_estado
+```
+
+Se o PowerShell recusar o script de ativação, rode antes
+`Set-ExecutionPolicy -Scope Process RemoteSigned`, ou pule a ativação
+e chame `.\.venv\Scripts\python` direto. Tudo acima é só leitura ou
+sintético; nada opera, e a demonstração não precisa de internet.
 
 Saída esperada: carteira final fictícia, score de cada moeda, trades
 executados e o relatório do backtest.
@@ -165,6 +228,7 @@ tests/           # pytest, com dados mockados (sem internet)
 - `CONTRIBUTING.md` — como contribuir
 - `THESES.pt-BR.md` — cada tese viva, régua e critério pré-registrado
 - `REGUAS.md` — denominadores fechados por trás de cada porcentagem
+- `SPEED.md` — rapidez de resposta medida em dados reais e hostis, tetos declarados
 - `RUNBOOK_TESTNET.pt-BR.md` — preparação de testnet travada por portão
   (não começou; sem chave, sem transporte de rede)
 

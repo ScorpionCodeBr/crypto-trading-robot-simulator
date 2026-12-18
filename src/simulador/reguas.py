@@ -235,12 +235,15 @@ ROBO_PRONTO_PARA_PORTAO = (
        "state identical in 8,862/9,000 and cents apart in the rest "
        "(worst US$ 0.04, live branches that commit unrounded "
        "dollars); the live tape reproduces exactly. NOT closed: "
-       "the live cycle still trades directly. What remains is one "
-       "dated owner decision -- switch mid-P1-sample, or at the "
-       "next sample (recommended), deciding the tournament dust "
-       "rule with it (a trim remainder under US$ 25 is deleted "
-       "unpaid live, never observed in 9,000 cycles; the new path "
-       "refuses such a plan whole)"),
+       "the live cycle still trades directly. Dated decision "
+       "2026-12-18: intent-first goes live only at the NEXT "
+       "sample, together with the tournament dust rule (a trim "
+       "remainder under US$ 25 is deleted unpaid live, never "
+       "observed in 9,000 cycles; the new path refuses such a "
+       "plan whole) and faithful execution; the live cycle is "
+       "never switched mid-P1-sample. R02 therefore stays open "
+       "until that sample by dated decision -- it is not waiting "
+       "on anyone, and no code round may close it early"),
     _f("R03", "Pre-trade risk",
        "Per-asset/total/direction exposure, max order size, deviation "
        "vs reference price (fat-finger), daily loss limit; numbers "

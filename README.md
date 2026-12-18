@@ -36,6 +36,10 @@ opinions, decide which idea survives.
 
 ## The honest numbers so far
 
+**As of 2026-12-18, no model has proved anything yet:** the live P1
+sample is still running, no thesis has met its pre-registered floor,
+and nothing below is a promise of profit.
+
 Re-run 2026-12-15 on recorded data with the unified engine (the exact
 live cycle function, gate P0.1 in `PORTAO.md`): **controle-v2 +5.82%
 over 90 days** (118 trades, max drawdown 7.88%, fees US$ 71.70), vs
@@ -89,7 +93,8 @@ cd crypto-trading-robot-simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .[dev]
 
-# Demo with synthetic data (no internet needed) — about 30 seconds
+# Demo with synthetic data (no internet needed) — measured ~1 second
+# on a warm machine (2026-12-18); a cold first run can take longer
 python3 -m simulador.main --demo
 
 # Score coins, backtest, and report (all demo mode)
@@ -113,7 +118,11 @@ PYTHONPATH=src python3 -m simulador.main backtest --coins bitcoin,ethereum,solan
 
 Run every command from the repository root, with `PYTHONPATH=src`.
 The old mode (`python3 -m simulador.main --demo`) still works.
-Requires Python 3.10+.
+Requires Python 3.10+. The full test suite (offline, mocked data):
+
+```bash
+python3 -m pytest tests/ -q
+```
 
 ### Windows (PowerShell)
 
@@ -189,8 +198,24 @@ profits in the real market. It only shows that the code runs.
    documented in `STRATEGY.md` (trend, momentum, volume, volatility,
    stability, and liquidity adjustment). It is not magic forecasting.
 5. **Builds a paper portfolio** — fictitious initial capital of
-   US$ 10,000, at most 4% per coin (20 coins), at least 20% held in USDC
-   (the stablecoin cash reserve), with stops and rebalancing.
+   US$ 10,000 per model, 20 monitored coins, with stops and
+   rebalancing. There is **no single global per-coin cap**: sizing is
+   frozen per thesis, in code (`agente.VARIANTES`,
+   `teses_torneio.VARIANTES_TORNEIO`, derived and checked in
+   `limites_pre_trade.py`). The score theses buy 4% of initial
+   capital per coin by default (`config.max_por_moeda_pct`); the
+   regime-exit candidate registers 8%; the tournament theses register
+   their own shapes (3.75%–12% slices, a 10%-of-current-value cap for
+   risk parity, up to 4 × 4% dip tranches, and the bitcoin-only
+   volatility-target thesis may reach 80% of current value in that
+   one coin); the DCA ruler registers no per-coin cap at all. What is
+   common is the reserve floor on new buys: at least 20% stays in
+   USDC (`config.reserva_minima_stablecoin_pct`, of current value for
+   the theses, of initial capital for the rulers) — a floor checked
+   when buying, not a guarantee against later price moves. Paper
+   sizing replicates each thesis so it can be measured; it is not a
+   claim that every envelope above would be prudent with real money
+   (see `PRE_TRADE_LIMITS.md`).
 6. **Shorts, no leverage — new shorts SUSPENDED (gate P0.3)** —
    BTC, ETH, BNB, and SOL only, and only in the shorting sleeves
    under a restricted rule (score ≤ 35 and 7-day momentum below
@@ -284,6 +309,7 @@ tests/           # pytest, with mocked data (no internet)
 - `GOOD_FIRST_ISSUES.md` — small starter tasks for new contributors
 - `THESES.md` — every live thesis, ruler and pre-registered criterion
 - `REGUAS.md` — closed denominators behind every percentage (generated)
+- `SPEED.md` — response speed measured on real and hostile inputs, declared ceilings
 - `EXECUCAO_FIEL.md`, `VALIDATION_AND_SHADOW_RISK.md` — faithful shadow
   execution, data breakers, honest validation, shadow risk
 - `RUNBOOK_TESTNET.md` — gated testnet preparation (not started; no key,
