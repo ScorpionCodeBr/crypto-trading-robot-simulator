@@ -40,6 +40,7 @@ timestamps raise: corrupt evidence must fail loudly. Paper only.
 from __future__ import annotations
 
 import csv
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -99,6 +100,15 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
     ciclos: list[datetime] = []
     with evolucao.open(encoding="utf-8", newline="") as f:
         for linha in csv.DictReader(f):
+            if linha.get("valor_total_usd") not in (None, ""):
+                try:
+                    _v = float(linha["valor_total_usd"])
+                except (TypeError, ValueError):
+                    _v = math.nan
+                if not math.isfinite(_v):
+                    raise ValueError("non-finite valor_total_usd in "
+                                     f"{evolucao}: a corrupt cycle "
+                                     "cannot carry the funding clock")
             ciclos.append(_parse_quando(linha["quando"]))
     ciclos = sorted(set(ciclos))
     resultado["ciclos_registrados"] = len(ciclos)
@@ -115,6 +125,13 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
                 continue
             quando = _parse_quando(linha["quando"])
             fonte = _fonte_aplicada(linha.get("motivo") or "")
+            for _campo in ("preco", "taxas_usd", "valor_usd"):
+                if linha.get(_campo) not in (None, ""):
+                    try:
+                        if not math.isfinite(float(linha[_campo])):
+                            fonte = None  # NaN money is not applied funding
+                    except (TypeError, ValueError):
+                        fonte = None
             if fonte is None:
                 nao_calculadas.add(quando)
                 resultado["linhas_funding_nao_calculadas"] += 1
@@ -127,6 +144,8 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
     from simulador.funding_liquidado import (MOEDAS as _MOEDAS_FUNDING,
                                              TAXA_MAX_ABS)
     observacoes: dict[datetime, set] = {}
+    _obs_vistas: dict = {}
+    _obs_conflitos: set = set()
     _obs = base / "funding_observacoes.csv"
     if _obs.exists():
         with _obs.open(encoding="utf-8", newline="") as f:
@@ -141,15 +160,28 @@ def coletar_evidencia_funding(state_dir: str | Path) -> dict:
                     _taxa = float(linha.get("taxa_8h"))
                 except (TypeError, ValueError):
                     pass
-                if (linha.get("status") == "ok" and linha.get("fonte")
-                        and _taxa is not None
-                        and abs(_taxa) <= TAXA_MAX_ABS):
-                    observacoes.setdefault(
-                        _parse_quando(linha["quando"]), set()).add(
-                            linha["moeda"])
-                else:
-                    observacoes.setdefault(
-                        _parse_quando(linha["quando"]), set())
+                _quando_obs = _parse_quando(linha["quando"])
+                _moeda = linha.get("moeda")
+                _ok = (linha.get("status") == "ok"
+                       # The only sources the fetcher can name
+                       # (data.buscar_funding_rates_com_fonte); an
+                       # invented string used to cover a cycle.
+                       and linha.get("fonte") in ("okx", "binance")
+                       and _taxa is not None and math.isfinite(_taxa)
+                       and abs(_taxa) <= TAXA_MAX_ABS and bool(_moeda))
+                _assinatura = (_ok, linha.get("fonte"), linha.get("taxa_8h"))
+                _anterior = _obs_vistas.setdefault(
+                    (_quando_obs, _moeda), _assinatura)
+                if _anterior != _assinatura:
+                    # Same coin/cycle both ok and failed (or two
+                    # rates): the ok row used to win. Exact retries
+                    # stay ok; a conflict covers nothing.
+                    _obs_conflitos.add((_quando_obs, _moeda))
+                observacoes.setdefault(_quando_obs, set())
+                if _ok:
+                    observacoes[_quando_obs].add(_moeda)
+    for _q, _m in _obs_conflitos:
+        observacoes.get(_q, set()).discard(_m)
     primeira_obs = min(observacoes) if observacoes else None
 
     def _coberto(ciclo: datetime) -> bool:
