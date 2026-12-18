@@ -92,6 +92,7 @@ from simulador import __version__
 from simulador import coorte_livro
 from simulador.config import DEFAULT_CONFIG
 from simulador.coorte_robo import CRITERIOS_COORTE, REGUAS_COORTE
+from simulador.estado_atomico import nome_de_pasta_seguro
 from simulador.metricas import drawdown_maximo_pct
 
 _SPREAD_SUPOSTO = 0.0004   # CondicoesMercado default, labelled when used
@@ -705,6 +706,18 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
                            "congelados; declarado, nunca em silêncio)")
     fitas, resumos, ilegiveis = {}, {}, []
     for nome in nomes:
+        if not nome_de_pasta_seguro(nome):
+            # ``../``, absolute or a separator in a manifest name
+            # would point this reader outside the cohort directory
+            # (dated queue item 13): refused by name, never read,
+            # and the valid wallets keep their numbers.
+            ilegiveis.append(nome)
+            problemas.append(
+                f"{nome}: ilegível -- o nome no manifesto sairia da "
+                "pasta da coorte; recusado, nunca lido, e fora dos "
+                "números medidos")
+            fitas[nome] = []
+            continue
         try:
             linhas, bloqueios, avisos = _ler_fita(
                 pasta / nome / "ciclos.jsonl")

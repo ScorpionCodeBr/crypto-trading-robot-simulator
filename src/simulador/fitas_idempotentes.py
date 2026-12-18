@@ -79,6 +79,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from simulador.ciclo_idempotente import INTERVALO_MINIMO_MINUTOS, NOME_JOURNAL
+from simulador.estado_atomico import nome_de_pasta_seguro
 
 # ~60 cycles of the widest tape (the book, 20 rows a cycle): far more
 # than a retry can be old, never years of file.
@@ -200,7 +201,13 @@ def _referencias(state_dir: Path) -> list[datetime | None]:
     if manifesto.exists():
         dados = json.loads(manifesto.read_text(encoding="utf-8"))
         nomes = list(dados.get("teses", [])) + list(dados.get("reguas", []))
+        # A manifest name that would escape the cohort directory
+        # (``../``, absolute, a separator) is never read (dated
+        # queue item 13); it reads as doubt, and doubt records the
+        # observation -- the safe direction this module already
+        # takes for a wallet behind, missing or unreadable.
         referencias += [_ultimo_tese_coorte(state_dir / "coorte_robo" / n)
+                        if nome_de_pasta_seguro(n) else None
                         for n in nomes]
     return referencias
 

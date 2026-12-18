@@ -69,7 +69,7 @@ money only.
 from __future__ import annotations
 
 import csv
-from collections import Counter
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,15 +159,29 @@ def _linhas_que_faltam(historico_path: Path, decisoes: list,
         return list(decisoes)
     if not existentes:
         return list(decisoes)
-    faltam = []
+    # Same multiset difference, indexed (dated queue item 13): the
+    # base rebuilt a Counter over every existing row AND rescanned
+    # them for every decision -- quadratic in a hostile same-instant
+    # file (n=1,000 1.3 s CPU, n=2,000 5.2 s, 2026-12-18; the live
+    # instant is ~22 rows). One index per distinct decision schema,
+    # rows in file order, consumption marked rather than popped, so
+    # a row taken under one schema is gone under every other and the
+    # row taken is always the first match the base popped. Linear
+    # per distinct schema; a file inventing a new schema per row is
+    # still schema-count times rows, declared, not hidden.
+    faltam, consumidas, indices = [], set(), {}
     for decisao in decisoes:
         chaves = tuple(decisao.keys())
-        presentes = Counter(_chave_linha(r, chaves) for r in existentes)
-        chave = _chave_linha(decisao, chaves)
-        if presentes[chave] > 0:
-            existentes.pop(next(
-                i for i, r in enumerate(existentes)
-                if _chave_linha(r, chaves) == chave))
+        if chaves not in indices:
+            indice: dict = {}
+            for i, r in enumerate(existentes):
+                indice.setdefault(_chave_linha(r, chaves), deque()).append(i)
+            indices[chaves] = indice
+        candidatos = indices[chaves].get(_chave_linha(decisao, chaves), [])
+        while candidatos and candidatos[0] in consumidas:
+            candidatos.popleft()
+        if candidatos:
+            consumidas.add(candidatos.popleft())
         else:
             faltam.append(decisao)
     return faltam

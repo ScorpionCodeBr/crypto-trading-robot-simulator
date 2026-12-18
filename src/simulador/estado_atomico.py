@@ -40,7 +40,7 @@ import math
 import os
 import tempfile
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 try:                                   # POSIX lock; absent on some platforms
     import fcntl
@@ -50,6 +50,26 @@ except ImportError:                    # pragma: no cover
 
 class EstadoIlegivel(RuntimeError):
     """Main file and every backup are unreadable. Never invent a wallet."""
+
+
+def nome_de_pasta_seguro(nome) -> bool:
+    """True only for a plain directory name read from a registry.
+
+    A manifest is a file, and a file can be edited: ``../x``, an
+    absolute path, either separator, a Windows drive (``C:x`` is
+    relative on POSIX and drive-bound on Windows) or a NUL would
+    let a registry entry point a reader outside the directory the
+    registry lives in (dated queue item 13, 2026-12-18). The
+    wallet alert already refused these by name; this is the same
+    predicate, shared, so no reader invents a weaker one. Every
+    name the cohort writes is a plain identifier, so nothing
+    legitimate is refused.
+    """
+    return (isinstance(nome, str)
+            and nome not in ("", ".", "..")
+            and "/" not in nome and "\\" not in nome
+            and "\x00" not in nome
+            and not PureWindowsPath(nome).drive)
 
 
 # A live state file is a few KB (largest measured 2026-12-18:
@@ -228,6 +248,31 @@ def carregar_com_recuperacao(caminho: Path,
 
 # --- hash-chained checkpoint journal -------------------------------------
 
+# In-process memory of a journal THIS process already verified:
+# path -> (sha256 of the exact file bytes, replay report). Every
+# append used to replay the whole chain -- parse and re-hash every
+# line -- so a journal's life cost the square of its checkpoints
+# (dated queue item 13: 300 appends 5.2 s CPU, 600 appends 19.7 s,
+# measured 2026-12-18). The refusal that replay buys cannot be
+# dropped: a tampered chain must never accept a checkpoint, and
+# detecting tampering anywhere means reading the bytes. What can
+# go is re-deriving a verdict about bytes already verified: an
+# append whose file hashes to the remembered digest IS the file
+# that was verified (the same sha256 assumption the chain itself
+# rests on), so its report is the replay's, byte for byte. One
+# changed byte -- tamper, torn tail, another writer, a restored
+# copy -- misses and replays in full, exactly as before. Honest
+# limits: the memory dies with the process, so the first append
+# of a fresh process still verifies the whole chain once (linear
+# in the journal, and the only way a fresh process can refuse a
+# tampered one); and each append still reads and hashes the file
+# twice, which is linear bytes at sha256 speed, never JSON. A
+# sidecar file remembering the digest across processes was
+# rejected: whoever can edit the journal can edit the sidecar,
+# and a tampered chain would then verify itself.
+_JOURNAL_VERIFICADO: dict = {}
+
+
 def _hash_linha(anterior: str, corpo: dict) -> str:
     canonico = json.dumps(corpo, sort_keys=True, ensure_ascii=False,
                           allow_nan=False)
@@ -252,10 +297,20 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
     journal.parent.mkdir(parents=True, exist_ok=True)
     with _trava(journal):
         anterior, seq = "0" * 64, 0
-        brutas = _linhas_journal(journal)
+        chave = os.path.abspath(journal)
+        brutos = journal.read_bytes() if journal.exists() else b""
+        brutas = [l for l in brutos.split(b"\n") if l.strip()]
+        resumo = hashlib.sha256(brutos)
         if brutas:
+            lembrado = _JOURNAL_VERIFICADO.get(chave)
             try:
-                _estado, relatorio = replay_journal(journal)
+                if lembrado is not None and lembrado[0] == \
+                        resumo.hexdigest():
+                    # The exact bytes this process verified: the
+                    # replay's verdict, without re-deriving it.
+                    relatorio = dict(lembrado[1])
+                else:
+                    _estado, relatorio = replay_journal(journal)
             except EstadoIlegivel:
                 if len(brutas) > 1:
                     raise
@@ -266,6 +321,7 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
                     loads_finito(brutas[0].decode("utf-8"))
                 except (ValueError, UnicodeDecodeError, RecursionError):
                     journal.write_bytes(b"")
+                    resumo = hashlib.sha256()
                     brutas, relatorio = [], {"checkpoints_verificados": 0,
                                              "problema": ""}
                 else:
@@ -280,8 +336,9 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
                         "sobre uma cadeia quebrada/adulterada")
                 # Crash mid-append: keep the verified prefix only,
                 # byte for byte (the torn tail may not even decode).
-                journal.write_bytes(
-                    b"\n".join(brutas[:verificadas]) + b"\n")
+                prefixo = b"\n".join(brutas[:verificadas]) + b"\n"
+                journal.write_bytes(prefixo)
+                resumo = hashlib.sha256(prefixo)
                 brutas = brutas[:verificadas]
             if brutas:
                 ultima = loads_finito(brutas[-1].decode("utf-8"))
@@ -289,11 +346,22 @@ def registrar_checkpoint(journal: Path, estado: dict, quando: str) -> dict:
         corpo = {"seq": seq + 1, "quando": quando, "estado": estado}
         linha = {**corpo, "anterior": anterior,
                  "hash": _hash_linha(anterior, corpo)}
+        texto = json.dumps(linha, ensure_ascii=False,
+                           allow_nan=False) + "\n"
         with open(journal, "a", encoding="utf-8") as f:
-            f.write(json.dumps(linha, ensure_ascii=False,
-                               allow_nan=False) + "\n")
+            f.write(texto)
             f.flush()
             os.fsync(f.fileno())
+        # The verified prefix plus this checkpoint, intact. Text
+        # mode translates the one newline to the platform's; if
+        # that prediction were ever wrong the next append's digest
+        # simply misses and replays in full -- never a wrong answer.
+        resumo.update(texto.replace("\n", os.linesep).encode("utf-8"))
+        _JOURNAL_VERIFICADO[chave] = (
+            resumo.hexdigest(),
+            {"checkpoints_verificados": len(brutas) + 1,
+             "linhas_totais": len(brutas) + 1,
+             "problema": "", "integro": True})
         return linha
 
 
