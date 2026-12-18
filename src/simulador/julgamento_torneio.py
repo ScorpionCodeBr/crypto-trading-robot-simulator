@@ -23,6 +23,21 @@ How the same-window rulers are computed, without inventing data:
   restarts at 1 at the birth, exactly as a ruler born that cycle
   would have numbered its cycles (so DCA buys on cycles 1, 169, ...
   of the window). There is no second implementation of the rulers.
+- Within one judgement, theses whose window is exactly the same
+  share one replay per ruler mode instead of re-running the engine
+  per thesis (SPEED.md priced the product term: about 6.6 s of CPU
+  by construction for nine theses over an hourly year, and the nine
+  live sleeves were in fact born in the same cycle). The sharing key
+  is everything that determines the replay -- the tape object
+  itself, the mode, the exact window, every config field and the
+  ruler's engine parameters, snapshotted at call time because all
+  of them are mutable -- and each thesis receives its own copy, so
+  no mutation can leak from one thesis into another. Nothing is
+  persisted and nothing survives the judgement: a new judgement
+  re-reads the tape and replays from the record again. The replay
+  itself, the criteria, the floors and every judged number are
+  untouched; a thesis judged alone, without the shared cache, takes
+  exactly the path it always did.
 - Thesis and rulers are all read NET: every fee already paid is inside
   the wallet value, and the hypothetical closing fee on open
   positions (last recorded price at or before the window end) is
@@ -67,10 +82,12 @@ Paper trading only. Nothing here is a forecast or a promise of profit.
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import json
 import math
 import sys
+from dataclasses import fields, is_dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -222,6 +239,82 @@ def recomputar_regua(modo: str, fita, inicio: datetime, fim: datetime,
     }
 
 
+def _congelar(valor):
+    """A hashable snapshot of a mutable value, else TypeError."""
+    if isinstance(valor, dict):
+        return tuple(sorted((k, _congelar(v)) for k, v in valor.items()))
+    if isinstance(valor, (list, tuple)):
+        return tuple(_congelar(v) for v in valor)
+    if isinstance(valor, (set, frozenset)):
+        return frozenset(_congelar(v) for v in valor)
+    hash(valor)  # anything else must already be hashable
+    return valor
+
+
+def _chave_regua(modo: str, fita, inicio: datetime, fim: datetime,
+                 config: Config):
+    """Everything that determines one ruler replay, or None.
+
+    The tape enters by identity (the caller keeps a strong reference
+    beside the result, so the id can never be recycled under a live
+    cache, and the tape is read-only for the length of a judgement:
+    nothing in this module mutates it). Hashing the tape's contents
+    would cost what the sharing saves. The rest is snapshotted by
+    value at call time because all of it is mutable: `Config` is not
+    a frozen dataclass (capital, fees, reserve, caps all live
+    there), and the engine reads its ruler parameters from the
+    module-level `agente.VARIANTES` plus the two DCA constants. If
+    any of it cannot be frozen, there is no key and no sharing --
+    the replay simply runs, as it always did.
+    """
+    try:
+        from simulador import agente
+
+        if not is_dataclass(config):
+            return None
+        params = agente.VARIANTES.get(modo, agente.VARIANTES["controle"])
+        chave = (
+            id(fita), modo, inicio, fim,
+            tuple((campo.name, _congelar(getattr(config, campo.name)))
+                  for campo in fields(config)),
+            _congelar(params),
+            agente.DCA_CICLOS_ENTRE_COMPRAS, agente.DCA_PCT_POR_MOEDA,
+        )
+        hash(chave)
+        return chave
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return None
+
+
+def _regua_da_janela(modo: str, fita, inicio: datetime, fim: datetime,
+                     config: Config, compartilhadas: dict | None) -> dict:
+    """One ruler over one window, replayed once per distinct window.
+
+    `compartilhadas` is the cache of a single judgement (created by
+    `coletar_julgamento`, dropped with it) or None, which replays
+    unconditionally -- the original path, kept for a thesis judged
+    alone. Every caller receives a deep copy, the first one
+    included, so the cached dict (its `sem_preco` list and all) is
+    never the object a thesis holds and no mutation can leak from
+    one thesis into the next. A replay that raises is not cached:
+    the next thesis on the same window meets the same refusal from
+    the engine itself, not a remembered one.
+    """
+    if compartilhadas is None:
+        return recomputar_regua(modo, fita, inicio, fim, config)
+    chave = _chave_regua(modo, fita, inicio, fim, config)
+    if chave is None:
+        return recomputar_regua(modo, fita, inicio, fim, config)
+    guardada = compartilhadas.get(chave)
+    if guardada is not None and guardada[0] is fita:
+        return copy.deepcopy(guardada[1])
+    regua = recomputar_regua(modo, fita, inicio, fim, config)
+    # The tape rides beside the result: a live cache keeps it alive,
+    # so id(fita) in the key can never name a different tape.
+    compartilhadas[chave] = (fita, regua)
+    return copy.deepcopy(regua)
+
+
 def contar_fechados_e_eventos(historico: list[dict], tese: str) -> dict:
     """Closed positions and events, reconstructed -- not raw rows.
 
@@ -302,7 +395,14 @@ def _drawdown_max_pct(valores: list[float]) -> float:
 
 
 def julgar_tese(nome: str, pasta: Path, fita,
-                config: Config = DEFAULT_CONFIG) -> dict:
+                config: Config = DEFAULT_CONFIG,
+                reguas_compartilhadas: dict | None = None) -> dict:
+    """One thesis against both rulers of its exact window.
+
+    `reguas_compartilhadas` is one judgement's ruler cache (see
+    `_regua_da_janela`); without it both rulers replay here, exactly
+    as before the cache existed.
+    """
     criterio = VARIANTES_TORNEIO[nome]["criterio"]
     base = {"tese": nome, "versao": VARIANTES_TORNEIO[nome]["versao"],
             "criterio": dict(criterio)}
@@ -383,7 +483,8 @@ def julgar_tese(nome: str, pasta: Path, fita,
     # tape used to be judged against rulers truncated earlier.
     _instantes = {t for t, _ in fita}
     janela_exata = inicio in _instantes and fim in _instantes
-    reguas = {modo: recomputar_regua(modo, fita, inicio, fim, config)
+    reguas = {modo: _regua_da_janela(modo, fita, inicio, fim, config,
+                                     reguas_compartilhadas)
               for modo in ("buy_and_hold", "dca")}
 
     bloqueios = []
@@ -448,7 +549,12 @@ def julgar_tese(nome: str, pasta: Path, fita,
 def coletar_julgamento(state_dir: Path = Path("state"),
                        config: Config = DEFAULT_CONFIG) -> dict:
     fita = fita_de_precos(state_dir)
-    teses = {nome: julgar_tese(nome, state_dir / "sleeves" / nome, fita, config)
+    # One cache for this judgement only: theses on the exact same
+    # window share each ruler replay, and the cache dies with the
+    # call -- nothing persisted, nothing carried between judgements.
+    compartilhadas: dict = {}
+    teses = {nome: julgar_tese(nome, state_dir / "sleeves" / nome, fita,
+                               config, compartilhadas)
              for nome in VARIANTES_TORNEIO}
     return {
         "fita_de_precos": {
