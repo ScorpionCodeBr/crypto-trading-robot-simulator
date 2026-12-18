@@ -75,6 +75,7 @@ here reopens them.
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import dataclass, field
 
 from simulador import agente
@@ -208,10 +209,51 @@ def _executar_intencao(carteira: Carteira, config: Config,
     moeda, preco = intencao.moeda, intencao.preco_referencia
     if intencao.reduzir_apenas is None:
         raise PlanoRecusado(f"{moeda}: reduzir_apenas nao declarado")
+    # The contract's numbers and shape, before any money moves. The
+    # plan was judged by the strategy, but until 2026-12-18 this
+    # executor trusted the SHAPE blindly (all measured): a NaN
+    # notional booked a NaN wallet, -US$ 400 credited cash and
+    # opened a negative "long", a zero price crashed, a long opening
+    # marked "vender" bought anyway, a long close over a SHORT
+    # position credited sale proceeds for coins never held, and a
+    # buy whose quantity rounds to zero at 6 decimals debited the
+    # cash into a 0.0 position. Valid plans -- the equivalence
+    # oracle's included -- carry none of these shapes.
+    def _finito(v):
+        try:
+            return not isinstance(v, bool) \
+                and isinstance(v, (int, float)) and math.isfinite(v)
+        except OverflowError:
+            return False
+    if not (_finito(preco) and preco > 0):
+        raise PlanoRecusado(f"{moeda}: preco de referencia invalido "
+                            f"({preco!r})")
+    if not (_finito(intencao.valor_usd)
+            and (intencao.valor_usd > 0 or intencao.reduzir_apenas
+                 and intencao.valor_usd >= 0)):
+        raise PlanoRecusado(f"{moeda}: valor_usd invalido "
+                            f"({intencao.valor_usd!r})")
+    esperado = {("long", False): "comprar", ("short", False): "vender",
+                ("long", True): "vender", ("short", True): "comprar"}[
+                    (intencao.tipo, intencao.reduzir_apenas)]
+    if intencao.lado != esperado:
+        raise PlanoRecusado(
+            f"{moeda}: lado {intencao.lado!r} incompativel com "
+            f"{intencao.tipo}/reduzir_apenas={intencao.reduzir_apenas} "
+            f"(esperado {esperado!r}); forma nao registrada")
+    pos_atual = carteira.posicoes.get(moeda)
+    if pos_atual and not _finito(pos_atual.get("qtd")):
+        raise PlanoRecusado(f"{moeda}: posicao corrompida (quantidade "
+                            "nao finita); nada e executado sobre ela")
     if not intencao.reduzir_apenas and intencao.tipo == "long":
         valor = float(intencao.valor_usd)
         taxa = config.custo_trade(valor, "long")
         qtd_nova = (valor - taxa) / preco
+        if round(qtd_nova, 6) <= 0:
+            raise PlanoRecusado(
+                f"{moeda}: compra abaixo de um micro-coin no livro de "
+                "6 casas; debitar o caixa numa posicao 0.0 seria "
+                "dinheiro sumindo")
         carteira.caixa_usd -= valor
         pos = carteira.posicoes.get(moeda)
         if pos and pos["qtd"] > 0:
@@ -231,6 +273,11 @@ def _executar_intencao(carteira: Carteira, config: Config,
         taxa = config.custo_trade(valor, "short")
         if moeda in carteira.posicoes:
             raise PlanoRecusado(f"{moeda}: short sobre posicao aberta")
+        if round((valor - taxa) / preco, 6) <= 0:
+            raise PlanoRecusado(
+                f"{moeda}: short abaixo de um micro-coin no livro de "
+                "6 casas; creditar o caixa numa posicao 0.0 seria "
+                "dinheiro inventado")
         carteira.caixa_usd += valor - taxa
         carteira.posicoes[moeda] = {
             "qtd": round(-(valor - taxa) / preco, 6),
@@ -242,6 +289,10 @@ def _executar_intencao(carteira: Carteira, config: Config,
     if alvo is None or not pos:
         raise PlanoRecusado(
             f"{moeda}: fechamento sem quantidade_alvo ou sem posicao")
+    if (pos["qtd"] > 0) != (intencao.tipo == "long") or not pos["qtd"]:
+        raise PlanoRecusado(
+            f"{moeda}: fechamento {intencao.tipo} sobre posicao de "
+            f"sinal contrario ({pos['qtd']:g}); nao e um fechamento")
     if alvo > abs(pos["qtd"]) + 1e-9:
         raise PlanoRecusado(
             f"{moeda}: fechamento {alvo:g} maior que a posicao "
@@ -275,12 +326,30 @@ def executar_plano_paper(plano: PlanoCiclo, carteira: Carteira,
     # the position, say) must not leave half a cycle executed.
     destino, carteira = carteira, _copia(carteira)
     fills = []
+    vistos = set()
     for tipo, item, _evidencia in plano.eventos:
         if tipo == "funding":
-            carteira.caixa_usd += float(item["valor_usd"])
+            bruto = item.get("valor_usd") if isinstance(item, dict) else None
+            if isinstance(bruto, bool) \
+                    or not isinstance(bruto, (int, float)) \
+                    or not math.isfinite(bruto):
+                # NaN/infinite funding booked a NaN/infinite wallet
+                # (measured 2026-12-18); the whole plan refuses.
+                raise PlanoRecusado(
+                    f"funding invalido ({bruto!r}); plano recusado inteiro")
+            carteira.caixa_usd += float(bruto)
             carteira.funding_acumulado_usd = round(
-                carteira.funding_acumulado_usd + float(item["valor_usd"]), 4)
+                carteira.funding_acumulado_usd + float(bruto), 4)
         else:
+            if item.id_cliente in vistos:
+                # The same intent twice in one plan debited the cash
+                # twice (measured 2026-12-18); ids are deterministic
+                # per cycle+model+coin, so a repeat is never two
+                # trades.
+                raise PlanoRecusado(
+                    f"id_cliente repetido no plano ({item.id_cliente!r}); "
+                    "a mesma intencao nao executa duas vezes")
+            vistos.add(item.id_cliente)
             fills.append({"id_cliente": item.id_cliente,
                           "moeda": item.moeda,
                           **_executar_intencao(carteira, config, item)})
