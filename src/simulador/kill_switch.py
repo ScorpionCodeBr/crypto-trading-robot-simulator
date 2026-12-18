@@ -67,8 +67,19 @@ class KillSwitch:
     def status(self) -> KillSwitchStatus:
         if self._path is None:
             return self._memory
-        if not self._path.exists():
+        try:
+            self._path.lstat()
+        except FileNotFoundError:
             return KillSwitchStatus(active=False, source="file")
+        except OSError:
+            # Cannot even stat the flag: unknown is stopped.
+            return KillSwitchStatus(
+                active=True,
+                reason="flag file cannot be inspected (fail closed)",
+                source="file_unreadable")
+        # lstat, not exists(): a dangling symlink flag (target cleaned
+        # up, link left) read as "off" (2026-12-18 hunt). Anything
+        # present at the path is a stop until deliberately released.
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             reason = data["reason"]

@@ -44,10 +44,12 @@ import logging
 import os
 import re
 import stat
+import traceback
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import quote, quote_plus
 
 ENV_API_KEY = "EXCHANGE_TESTNET_API_KEY"
 ENV_API_SECRET = "EXCHANGE_TESTNET_API_SECRET"
@@ -131,6 +133,10 @@ def _default_repo_root() -> Path:
 
 
 def _algorithm(raw):
+    if raw is not None and not isinstance(raw, str):
+        raise CredentialError(
+            "key_algorithm_invalid: algorithm must be one of "
+            + ", ".join(ALGORITHMS))
     algorithm = (raw or "ed25519").strip().lower()
     if algorithm not in ALGORITHMS:
         raise CredentialError(
@@ -215,12 +221,16 @@ def load_credentials(environ=None, repo_root=None) -> Credentials:
 _PATTERNS = [
     # signature=..., apiKey=..., secret=..., api_secret=... (query/form)
     re.compile(r"(?i)\b(signature|api[_-]?key|api[_-]?secret|secret|"
-               r"password|token)=([^&\s\"']+)"),
+               r"password|token)\s*=\s*([^&\s\"']+)"),
     # "api_secret": "...", 'signature': '...'
     re.compile(r"(?i)([\"'](?:signature|api[_-]?key|api[_-]?secret|"
                r"secret|password|token)[\"']\s*:\s*[\"'])([^\"']+)([\"'])"),
     # Header shapes: X-Api-Key: ..., Authorization: Bearer ...
     re.compile(r"(?i)\b(x-[\w-]*api[_-]?key|authorization)(\s*:\s*)(\S+(?:\s+\S+)?)"),
+    # Bare colon shapes: apiKey: ..., signature: ... (2026-12-18 hunt:
+    # only =-shapes, quoted JSON and X-*-Api-Key were scrubbed).
+    re.compile(r"(?i)\b(signature|api[_-]?key|api[_-]?secret|secret|"
+               r"password|token)(\s*:\s*)(\S+)"),
 ]
 
 
@@ -236,10 +246,14 @@ def redact(text, secrets=()) -> str:
         value = (secret.reveal_for_signing()
                  if isinstance(secret, SecretValue) else secret)
         if isinstance(value, str) and value:
-            out = out.replace(value, MASK)
+            # The URL-quoted spellings leak exactly as much.
+            for spelling in {value, quote(value, safe=""),
+                             quote_plus(value, safe="")}:
+                out = out.replace(spelling, MASK)
     out = _PATTERNS[0].sub(lambda m: f"{m.group(1)}={MASK}", out)
     out = _PATTERNS[1].sub(lambda m: f"{m.group(1)}{MASK}{m.group(3)}", out)
     out = _PATTERNS[2].sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK}", out)
+    out = _PATTERNS[3].sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK}", out)
     return out
 
 
@@ -253,6 +267,13 @@ class RedactingLogFilter(logging.Filter):
     def filter(self, record):
         record.msg = redact(record.getMessage(), self._secrets)
         record.args = ()
+        if record.exc_info:
+            # The formatter appends the traceback AFTER filters run;
+            # a secret in the exception message leaked verbatim
+            # (2026-12-18 hunt). Pre-format it, scrubbed.
+            record.exc_text = redact(
+                "".join(traceback.format_exception(*record.exc_info)),
+                self._secrets).rstrip("\n")
         return True
 
 
@@ -300,10 +321,19 @@ def validate_key_permissions(permissions) -> PermissionVerdict:
                 f"permission_{name}_refused: must be {wanted} for this "
                 "project (trade-only key, withdrawals off, IP allowlist)")
     for name in _DANGEROUS_IF_TRUE:
-        if permissions.get(name) is True:
+        if name in permissions and permissions[name] is not False:
+            # 1 / "true" / None are not "off" (2026-12-18 hunt: only
+            # the literal True was refused).
             reasons.append(
                 f"permission_{name}_refused: powers beyond plain "
-                "trading are refused")
+                "trading must be explicitly False when reported")
+    unknown = set(permissions) - set(required) - set(_DANGEROUS_IF_TRUE)
+    if unknown:
+        reasons.append(
+            "permission_unknown_fields: unmapped field(s) "
+            + ", ".join(sorted(str(k) for k in unknown))
+            + " (a surprising power is refused, never ignored; the "
+            "P2 mapping extends this list in a dated change)")
     return PermissionVerdict(ok=not reasons, reasons=tuple(reasons))
 
 

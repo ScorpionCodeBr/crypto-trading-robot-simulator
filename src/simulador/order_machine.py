@@ -58,7 +58,7 @@ from pathlib import Path
 from .exchange_adapter import (AmbiguousExecution, ClockSkewError,
                                ExchangeRejected, KillSwitchEngaged,
                                RateLimitBan, RateLimitExhausted)
-from .testnet import (GuardContext, OrderIntent,
+from .testnet import (GuardContext, OrderIntent, exact_decimal,
                       build_unsigned_quantity_payload_from_exchange_info_document,
                       client_order_id, reconcile_execution_response,
                       validate_order_intent)
@@ -95,6 +95,15 @@ _ALLOWED = {
 
 # --- Pre-trade risk ------------------------------------------------------------
 
+def _positive(value):
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except OverflowError:      # 10**400 crashed math.isfinite (hunt)
+        return False
+
+
 @dataclass(frozen=True)
 class PreTradeLimits:
     """Required, caller-owned numbers. No defaults: a risk limit
@@ -110,9 +119,7 @@ class PreTradeLimits:
         for name in ("max_order_notional_usd", "max_total_exposure_usd",
                      "max_mid_deviation_fraction"):
             value = getattr(self, name)
-            if isinstance(value, bool) \
-                    or not isinstance(value, (int, float)) \
-                    or not math.isfinite(value) or value <= 0:
+            if not _positive(value):
                 raise ValueError(f"pre_trade_limit_invalid: {name} must "
                                  "be a positive finite number")
 
@@ -126,11 +133,6 @@ class PreTradeVerdict:
     @property
     def codes(self) -> tuple:
         return tuple(r.split(":", 1)[0] for r in self.reasons)
-
-
-def _positive(value):
-    return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value) and value > 0)
 
 
 def pre_trade_check(intent, context, limits, *, decision_price_usd,
@@ -179,10 +181,10 @@ def pre_trade_check(intent, context, limits, *, decision_price_usd,
         refuse_or_warn(
             "pre_trade_order_too_large: notional exceeds the maximum "
             "single-order size")
-    if isinstance(current_total_exposure_usd, bool) \
-            or not isinstance(current_total_exposure_usd, (int, float)) \
-            or not math.isfinite(current_total_exposure_usd) \
-            or current_total_exposure_usd < 0:
+    if not (_positive(current_total_exposure_usd)
+            or current_total_exposure_usd == 0
+            and isinstance(current_total_exposure_usd, (int, float))
+            and not isinstance(current_total_exposure_usd, bool)):
         reasons.append(
             "pre_trade_exposure_invalid: current total exposure must "
             "be a finite number >= 0 (unknown exposure fails closed)")
@@ -285,6 +287,21 @@ class OrderManager:
             self._note(existing, "duplicate_submission_ignored",
                        "same client order id; nothing re-sent")
             return existing
+        if any(r.intent.reference == intent.reference
+               for r in self.records.values()):
+            # The reference IS the decision (2026-12-18 hunt: the same
+            # reference recomputed at a slightly different size had a
+            # different client id and sent a SECOND order). A new
+            # decision needs a new reference, refused orders included.
+            record = OrderRecord(cid, intent, str(decision_price_usd))
+            self.records[cid] = record
+            record.reasons.append(
+                "reference_reused: this decision reference already "
+                "has a record with different fields; refusing to send "
+                "a second order for one decision")
+            self._transition(record, OrderState.REFUSED_BEFORE_SEND,
+                             "reference reused; nothing was sent")
+            return record
 
         context = replace(context,
                           kill_switch_active=self.kill_switch.is_active())
@@ -484,8 +501,23 @@ class OrderManager:
         closes keep working and only a deliberate release re-arms.
         """
         divergences = []
-        remote_open = {r.get("clientOrderId"): r
-                       for r in self.adapter.open_orders()}
+        # Corrupt remote data used to crash here WITHOUT engaging the
+        # kill switch (2026-12-18 hunt): unreadable truth is itself a
+        # divergence, named and halting, never an exception.
+        remote_open = {}
+        for entry in self.adapter.open_orders():
+            cid = entry.get("clientOrderId") \
+                if isinstance(entry, dict) else None
+            if not isinstance(cid, str) or not cid:
+                divergences.append(
+                    "open_order_unreadable: an exchange open order "
+                    f"has no usable client order id ({entry!r:.120})")
+            elif cid in remote_open:
+                divergences.append(
+                    f"open_order_duplicated_on_exchange: {cid} is "
+                    "listed open more than once")
+            else:
+                remote_open[cid] = entry
         local_live = {cid: r for cid, r in self.records.items()
                       if r.state in _LIVE}
         for cid in sorted(set(remote_open) - set(local_live)):
@@ -498,24 +530,39 @@ class OrderManager:
                 f"open_order_missing_on_exchange: {cid} is live "
                 "locally and not open on the exchange")
         for cid in sorted(set(local_live) & set(remote_open)):
-            remote_qty = remote_open[cid].get("executedQty")
-            if remote_qty is None or Decimal(str(remote_qty)) \
+            remote_qty = exact_decimal(
+                remote_open[cid].get("executedQty"))
+            if remote_qty is None or remote_qty \
                     != Decimal(local_live[cid].executed_qty):
                 divergences.append(
                     f"executed_qty_diverges: {cid} local "
                     f"{local_live[cid].executed_qty} x exchange "
-                    f"{remote_qty}")
+                    f"{remote_open[cid].get('executedQty')!r}")
         remote_positions = self.adapter.account_snapshot() \
             .get("positions", {})
+        if not isinstance(remote_positions, dict):
+            divergences.append(
+                "positions_unreadable: account positions are not a "
+                "record; exposure is unknown, so trading halts")
+            remote_positions = {}
         local_positions = self.local_positions()
         for symbol in sorted(set(local_positions)
-                             | set(remote_positions)):
+                             | {k for k in remote_positions
+                                if isinstance(k, str)}):
             local = Decimal(local_positions.get(symbol, "0"))
-            remote = Decimal(str(remote_positions.get(symbol, "0")))
-            if local != remote:
+            remote = exact_decimal(remote_positions.get(symbol, "0"))
+            if remote is None:
+                divergences.append(
+                    f"position_unreadable: {symbol} exchange "
+                    f"position {remote_positions.get(symbol)!r} is "
+                    "not an exact decimal")
+            elif local != remote:
                 divergences.append(
                     f"position_diverges: {symbol} local {local} x "
                     f"exchange {remote}")
+        if any(not isinstance(k, str) for k in remote_positions):
+            divergences.append(
+                "positions_unreadable: a position symbol is not a string")
         if divergences and not self.kill_switch.is_active():
             self.kill_switch.engage(
                 "reconciliation divergence, new opening orders halted: "
@@ -549,19 +596,74 @@ class OrderManager:
         os.replace(tmp, path)
 
     def load(self, path):
-        for item in json.loads(Path(path).read_text(encoding="utf-8")):
+        """Load a snapshot whole or refuse it whole (2026-12-18 hunt:
+        a duplicated id silently overwrote the first record, a forged
+        id / NaN quantity loaded cleanly, and PENDING_NEW -- the
+        crash-mid-write state -- came back as if nothing may have
+        been sent, so it was never queried). PENDING_NEW therefore
+        revives as UNKNOWN: the write may have happened.
+        """
+        def corrupt(detail):
+            raise ValueError(f"order_records_corrupt: {detail}; "
+                             "refusing the whole file, keeping nothing")
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except Exception:
+            corrupt("not readable JSON")
+        if not isinstance(data, list):
+            corrupt("top level is not a list of records")
+        loaded = {}
+        references = set()
+        for item in data:
+            if not isinstance(item, dict) \
+                    or not isinstance(item.get("intent"), dict):
+                corrupt("a record is not an object with an intent")
+            try:
+                intent = OrderIntent(**item["intent"])
+                cid = client_order_id(intent)
+                state = OrderState(item["state"])
+            except Exception:
+                corrupt("an intent or state does not validate")
+            if item.get("client_order_id") != cid:
+                corrupt("a client order id does not derive from its "
+                        "intent (forged or spliced record)")
+            if cid in loaded or intent.reference in references:
+                corrupt("a client order id or decision reference "
+                        "appears twice")
+            references.add(intent.reference)
+            executed = exact_decimal(item.get("executed_qty"))
+            quote = item.get("quote_qty")
+            price = exact_decimal(item.get("decision_price_usd"))
+            if executed is None or executed < 0 \
+                    or (quote is not None
+                        and (exact_decimal(quote) is None
+                             or exact_decimal(quote) < 0)) \
+                    or price is None or price <= 0 \
+                    or not isinstance(item.get("needs_investigation"),
+                                      bool) \
+                    or item.get("payload") is not None \
+                    and not isinstance(item.get("payload"), dict) \
+                    or not isinstance(item.get("reasons"), list) \
+                    or not isinstance(item.get("history"), list):
+                corrupt("a record carries unusable amounts or flags")
             record = OrderRecord(
-                item["client_order_id"], OrderIntent(**item["intent"]),
-                item["decision_price_usd"],
-                state=OrderState(item["state"]), payload=item["payload"],
+                cid, intent, item["decision_price_usd"], state=state,
+                payload=item["payload"],
                 executed_qty=item["executed_qty"],
-                quote_qty=item["quote_qty"],
+                quote_qty=quote,
                 needs_investigation=item["needs_investigation"],
                 reasons=list(item["reasons"]),
                 history=list(item["history"]))
-            self.records[record.client_order_id] = record
+            if state == OrderState.PENDING_NEW:
+                record.state = OrderState.UNKNOWN
+                self._note(record, "pending_new_revived_as_unknown",
+                           "restart after a possible mid-write crash; "
+                           "resolve by query, never assume unsent")
+            loaded[cid] = record
+        if set(loaded) & set(self.records):
+            corrupt("a record already exists in this manager")
+        self.records.update(loaded)
         return self
-
 
 def reduce_only_intent_for(record, reference, price_usd) -> OrderIntent:
     """The closing order a cancel never was: reduce-only, opposite

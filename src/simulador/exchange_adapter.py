@@ -48,6 +48,7 @@ time, in a dated change, before any transport is written.
 """
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -55,8 +56,8 @@ from typing import Protocol
 
 from .kill_switch import KillSwitch
 from .portao import ResultadoPortao
-from .testnet import (ValidationResult, validate_endpoint,
-                      validate_request_timing)
+from .testnet import (ValidationResult, exact_decimal, is_valid_symbol,
+                      validate_endpoint, validate_request_timing)
 
 
 # --- Errors ------------------------------------------------------------------
@@ -183,7 +184,10 @@ def authorize_testnet(authorization) -> ValidationResult:
         reasons.append(
             "gate_p1_absent: a P1 gate result is required; testnet "
             "never starts on an assertion")
-    elif p1.aprovado is not True or p1.bloqueios:
+    elif p1.aprovado is not True \
+            or not isinstance(p1.bloqueios, (list, tuple)) \
+            or p1.bloqueios:
+        # bloqueios=None/""/0 are falsy, not "no blockers" (hunt).
         reasons.append(
             "gate_p1_not_passed: P1 (thesis evidence) has not passed "
             "cleanly; P2 preparation is not P2 (PORTAO.md)")
@@ -304,8 +308,31 @@ class GatedTestnetAdapter:
                                   self._base_backoff * 2 ** read_retries))
                 continue
             status = response.status
+            if isinstance(status, bool) or not isinstance(status, int):
+                if write:
+                    raise AmbiguousExecution(
+                        f"execution_unknown_status: HTTP status "
+                        f"{status!r} is not an integer; the order may "
+                        "exist. Query the client order id")
+                raise ExchangeError(
+                    f"exchange_status_invalid: HTTP status {status!r} "
+                    "is not an integer")
             if status in allow_statuses or 200 <= status < 300:
                 return response
+            if status < 400 or status == 408:
+                # Redirects are never followed and 408 means the
+                # server gave up waiting: neither is an explicit
+                # refusal, so a write is UNKNOWN, never "rejected --
+                # the order was not accepted" (2026-12-18 hunt).
+                if write:
+                    raise AmbiguousExecution(
+                        f"execution_unknown_http_{status}: HTTP "
+                        f"{status} on a write is not an explicit "
+                        "refusal; the order may exist. Query the "
+                        "client order id")
+                raise ExchangeError(
+                    f"exchange_unexpected_http_{status}: redirects "
+                    "and timeouts on reads are refused, never followed")
             if status == 418:
                 self._ban_halt = "HTTP 418"
                 self.kill_switch.engage(
@@ -323,6 +350,15 @@ class GatedTestnetAdapter:
                         f"{self._max_429} bounded retries; pause "
                         "non-critical work and alert the operator")
                 delay = self._retry_after_seconds(response.headers)
+                if delay is not None and delay > self._max_backoff:
+                    # Retry-After: inf / 999999999 slept for years
+                    # (2026-12-18 hunt). Never retry early either:
+                    # stop and alert instead of sleeping or guessing.
+                    raise RateLimitExhausted(
+                        "rate_limit_retry_after_beyond_bound: the "
+                        "exchange asked for a wait beyond the bounded "
+                        f"{self._max_backoff}s; pause and alert the "
+                        "operator, never sleep it out or retry early")
                 if delay is None:
                     delay = min(self._max_backoff,
                                 self._base_backoff * 2 ** rate_retries)
@@ -381,7 +417,8 @@ class GatedTestnetAdapter:
     def exchange_info(self, force=False) -> dict:
         now = int(self._clock_ms())
         if not force and self._info_cache is not None \
-                and now - self._info_cache[0] < self._info_ttl_ms:
+                and 0 <= now - self._info_cache[0] < self._info_ttl_ms:
+            # Negative age (clock jumped backwards) is stale, not fresh.
             return self._info_cache[1]
         body = self._request("GET", self._paths.exchange_info, {}).body
         if not isinstance(body, dict):
@@ -418,14 +455,26 @@ class GatedTestnetAdapter:
         """Send one guard-shaped payload. Unsigned rehearsal shape:
         signing is wired at P2 with a real transport, neither of
         which exists in this repository."""
+        quantity = exact_decimal(payload.get("quantity")) \
+            if isinstance(payload, dict) else None
         if not isinstance(payload, dict) \
-                or not payload.get("newClientOrderId") \
-                or not payload.get("symbol") \
-                or not payload.get("quantity"):
+                or not is_valid_symbol(payload.get("symbol")) \
+                or payload.get("side") not in ("BUY", "SELL") \
+                or payload.get("type") != "MARKET" \
+                or quantity is None or quantity <= 0 \
+                or not isinstance(payload.get("newClientOrderId"), str) \
+                or not re.match(r"^[A-Za-z0-9._-]{1,64}\Z",
+                                payload["newClientOrderId"]) \
+                or ("reduceOnly" in payload
+                    and not isinstance(payload["reduceOnly"], bool)):
+            # Truthiness was the whole check (2026-12-18 hunt):
+            # reduceOnly="false" bypassed the kill switch, and
+            # quantity "-5"/"NaN", side "HOLD" all "executed".
             raise ValueError(
-                "payload_unshaped: only a guard-shaped payload (symbol, "
-                "quantity, idempotency id) may be placed; build it "
-                "through testnet.py, never by hand")
+                "payload_unshaped: only a guard-shaped payload (valid "
+                "symbol, BUY/SELL MARKET, positive exact quantity, "
+                "idempotency id, bool reduceOnly) may be placed; "
+                "build it through testnet.py, never by hand")
         if payload.get("environment") not in (None, self.environment):
             raise ValueError(
                 "payload_environment_mismatch: the payload was shaped "
