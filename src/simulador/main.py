@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from simulador.agente import (
-    carregar_estado, registrar_evolucao, registrar_historico, rodar_ciclo, salvar_estado,
+    carregar_estado, rodar_ciclo,
 )
 from simulador.autoavaliacao import gerar_autoavaliacao
 from simulador.antigolpe import avaliar_risco
@@ -291,7 +291,33 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     Each thesis has its own virtual wallet and its own
     state/history/evolution files — the theses never mix.
     """
+    # Idempotency (ciclo_idempotente.py, 2026-12-18): a journal left
+    # by a crash mid-persistence is finished exactly once before
+    # anything new is decided, and the same hourly cycle arriving
+    # twice is refused below instead of charging funding again and
+    # shifting DCA's clock. A normal cycle writes what it always
+    # wrote, plus the ultimo_ciclo_em marker (equivalence tested).
+    from simulador.ciclo_idempotente import (
+        INTERVALO_MINIMO_MINUTOS, aplicar_journal, ciclo_duplicado,
+        gravar_journal, recuperar_ciclo_pendente, ultimo_ciclo_em)
+    _recuperado = recuperar_ciclo_pendente(
+        estado_path, historico_path, evolucao_path, config)
+    if _recuperado is not None:
+        print(f"ALERT: [{variante}] a crashed cycle "
+              f"({_recuperado['quando']}) was finished exactly once "
+              "from its journal; no buy or funding was duplicated")
     estado = carregar_estado(estado_path)
+    _historico_antes = (_ler_csv_fin(historico_path)
+                        if historico_path.exists() else [])
+    _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
+    _ultimo = ultimo_ciclo_em(estado, _linhas_evolucao, _historico_antes)
+    if ciclo_duplicado(agora, _ultimo):
+        print(f"ALERT: [{variante}] duplicate cycle refused: last cycle "
+              f"{_ultimo.isoformat()}, this one {agora}, under the "
+              f"{INTERVALO_MINIMO_MINUTOS}-minute minimum for an hourly "
+              "cycle; nothing was decided, charged or written")
+        return {"quando": agora, "duplicado_ignorado": True,
+                "ultimo_ciclo_em": _ultimo.isoformat(), "variante": variante}
     carteira = Carteira(config)
     if estado.get("caixa_usd") is not None:
         carteira.caixa_usd = estado["caixa_usd"]
@@ -302,8 +328,6 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
                       if p.get("qtd", 0) < 0]
     _posicoes_antes = {m: dict(p) for m, p in carteira.posicoes.items()}
     _caixa_inicio = carteira.caixa_usd
-    _historico_antes = (_ler_csv_fin(historico_path)
-                        if historico_path.exists() else [])
     ciclo_atual = estado.get("ciclos", 0) + 1
     # Risk governor (gate P0.5): judge this wallet's value history
     # before deciding. Ruler sleeves ignore the verdict inside
@@ -312,7 +336,6 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     from simulador.governador import avaliar_governador, pontos_da_evolucao
     _precos_antes = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
     _valor_inicio = carteira.valor_total(_precos_antes)
-    _linhas_evolucao = _ler_csv_fin(evolucao_path) if evolucao_path.exists() else []
     governador = avaliar_governador(
         pontos_da_evolucao(_linhas_evolucao),
         carteira.valor_total(_precos_antes),
@@ -359,38 +382,44 @@ def _rodar_uma_tese(series, config, estado_path, historico_path, evolucao_path,
     for d in decisoes:
         print(f"[{variante}] {d['quando']} | {d['moeda']} | {d['acao']} | score {d['score']} | "
               f"price US$ {d['preco']} | fees US$ {d['taxas_usd']} | {d['motivo']}")
-        registrar_historico(historico_path, d)
-    # Accumulated trades (not just this cycle's): counts the
-    # buy/sell/short decisions from the whole history, so the state and the
-    # evolution show the real total, not just the current cycle's.
-    trades_total = len(carteira.trades)
-    if historico_path.exists():
-        import csv as _csv2
-        with historico_path.open(encoding="utf-8") as _f:
-            trades_total = sum(
-                1 for _linha in _csv2.DictReader(_f)
-                if _linha.get("acao") in ("compra", "venda", "short"))
-    salvar_estado(estado_path, carteira, estado.get("ciclos", 0) + 1,
-                  trades_total=trades_total)
-    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
-    # Economic history: accumulated fees = sum of the fees of all
-    # decisions recorded in the history so far.
-    import csv as _csv
+    # Accumulated trades and fees over the whole history, from the
+    # copy already read this cycle plus this cycle's rows -- the same
+    # sums the old code got by re-reading the file twice after
+    # appending (CSV round-trips Python floats exactly).
+    _todas = _historico_antes + decisoes
+    trades_total = (sum(1 for _l in _todas
+                        if _l.get("acao") in ("compra", "venda", "short"))
+                    if _todas or historico_path.exists()
+                    else len(carteira.trades))
     taxas_acumuladas = 0.0
     historico_tem_short = False
-    if historico_path.exists():
-        with historico_path.open(encoding="utf-8") as _f:
-            for _linha in _csv.DictReader(_f):
-                if _linha.get("acao") in ("short", "funding"):
-                    historico_tem_short = True
-                try:
-                    taxas_acumuladas += float(_linha.get("taxas_usd") or 0)
-                except ValueError:
-                    pass
-    evolucao = registrar_evolucao(
-        evolucao_path, agora,
-        carteira, precos, config.capital_inicial, taxas_acumuladas,
-        trades_total=trades_total)
+    for _linha in _todas:
+        if _linha.get("acao") in ("short", "funding"):
+            historico_tem_short = True
+        try:
+            taxas_acumuladas += float(_linha.get("taxas_usd") or 0)
+        except ValueError:
+            pass
+    precos = {s.moeda: s.preco_execucao for s in series if s.preco_execucao is not None}
+    # Journal first, files second, journal deleted last: a crash
+    # anywhere in persistence is finished exactly once next cycle,
+    # never bought or charged twice (ciclo_idempotente.py).
+    _journal = {
+        "versao": 1, "quando": agora, "ciclo": ciclo_atual,
+        "decisoes": decisoes,
+        "carteira": {"caixa_usd": carteira.caixa_usd,
+                     "posicoes": carteira.posicoes,
+                     "funding_acumulado_usd": carteira.funding_acumulado_usd,
+                     "cooldowns": carteira.cooldowns},
+        "trades_total": trades_total,
+        "taxas_acumuladas": taxas_acumuladas,
+        "precos": precos, "capital_inicial": config.capital_inicial}
+    _caminho_journal = gravar_journal(estado_path, _journal)
+    evolucao = aplicar_journal(_journal, estado_path, historico_path,
+                               evolucao_path, config,
+                               historico_antes=_historico_antes,
+                               evolucao_antes=_linhas_evolucao)
+    _caminho_journal.unlink()
     print(f"[{variante}] Fictitious stablecoin cash ({config.stablecoin.upper()}): US$ {carteira.caixa_usd:,.2f} | "
           f"Fictitious total value: US$ {carteira.valor_total(precos):,.2f} | "
           f"Return: {evolucao['retorno_pct']}% | Accumulated fees: US$ {evolucao['taxas_acumuladas_usd']:.2f} | "

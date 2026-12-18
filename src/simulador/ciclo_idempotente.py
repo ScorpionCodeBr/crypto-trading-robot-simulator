@@ -1,0 +1,224 @@
+"""Cycle idempotency guard + crash journal (2026-12-18, queue item 1).
+
+Reproduced defects, on a synthetic copy, before this module existed:
+
+- A second cycle five minutes after the first charged a full hour of
+  short funding again (accumulated funding US$ 0.10 -> US$ 0.20 on a
+  US$ 1,000 short) and advanced the cycle counter, which is DCA's
+  clock (weekly buy at cycles 1, 169, ...): every duplicate moves
+  the weekly buy one cycle earlier, forever.
+- A crash after ``historico.csv`` was appended but before
+  ``estado.json`` was saved made the rerun buy again: 2 buys became
+  4 history rows and ``trades=4`` for one cycle. A settled-funding
+  correction row written in that window was worse: corrections are
+  idempotent through the history, so the row survived, the cash did
+  not, and the correction was never applied again.
+
+Identity of a cycle. ``agora`` is a fresh timestamp per invocation,
+so an exact-timestamp check cannot see a retry, and a UTC-hour bucket
+cannot either: the live chain drifts about 61 minutes per cycle
+(measured in state/: current cadence minimum 61.1 min between cycles
+in every sleeve), so a duplicate of a 15:54 cycle can land at 16:05,
+in the next bucket. The guard is therefore a minimum interval: a
+cycle starting less than ``INTERVALO_MINIMO_MINUTOS`` after the last
+recorded cycle of the same wallet is the same hourly cycle arriving
+twice, and is refused loudly, touching nothing. 55 minutes sits
+below every measured live interval (61.1+) and below the exact-hour
+cycles the tests and a punctual scheduler produce, and far above a
+retry, a manual re-dispatch or a queued backup run released early.
+If the cadence ever stops being hourly, this constant must change
+with it -- that is a dated decision, not a silent edit.
+
+The last cycle time comes from the ``ultimo_ciclo_em`` marker this
+guard writes into ``estado.json``, falling back to the last
+evolution (then history) row, so a state written before the guard
+existed is already protected on the first guarded cycle.
+
+Crash journal. Decisions are computed in memory; before any file is
+touched, the whole cycle -- decision rows (funding corrections
+included), the resulting wallet, counters and prices -- is written
+atomically to ``ciclo_pendente.json`` beside the state. Applying the
+journal is idempotent: history rows already present (compared as a
+multiset for that timestamp) are not appended again, the state is
+rewritten whole, the evolution row is appended only if absent, and
+the journal is deleted last. A journal found at the start of a cycle
+is a crash mid-persistence: it is finished exactly once, loudly,
+before anything new is decided. A corrupt journal raises -- guessing
+what a half-persisted cycle did would fabricate a wallet.
+
+P1 gate. A normal cycle decides, charges and writes exactly what it
+wrote before; the only new bytes are the ``ultimo_ciclo_em`` marker
+(and the transient journal, deleted on success). Equivalence is
+proved in tests/test_ciclo_idempotente.py by running the pre-guard
+persistence sequence and the guarded one on identical copies.
+Funding still charges a fixed one hour per cycle: charging real
+elapsed hours would change live fees mid-sample and stays a named
+queue item for the next sample, not part of this guard.
+
+Honest limits: a crash inside a single CSV row append can leave a
+torn last line, which the multiset check cannot recognise as the row
+it was; the journal then re-appends that row beside the fragment
+(visible, never silent, and the state is still the journal's). The
+guard is per wallet: shadow tapes written before the theses in
+``_cmd_ciclo`` can still gain a duplicate observation row on a
+refused cycle -- they observe, they hold no money. Fictitious money
+only.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from simulador.estado_atomico import escrever_json_atomico
+
+INTERVALO_MINIMO_MINUTOS = 55
+NOME_JOURNAL = "ciclo_pendente.json"
+
+
+def _instante(texto: str | None) -> datetime | None:
+    if not texto:
+        return None
+    try:
+        quando = datetime.fromisoformat(str(texto).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (quando if quando.tzinfo else quando.replace(tzinfo=timezone.utc))
+
+
+def ultimo_ciclo_em(estado: dict, linhas_evolucao: list,
+                    historico: list) -> datetime | None:
+    """When this wallet last ran a cycle, marker first, then files."""
+    marcador = _instante(estado.get("ultimo_ciclo_em"))
+    if marcador is not None:
+        return marcador
+    for linhas in (linhas_evolucao, historico):
+        for linha in reversed(linhas):
+            quando = _instante(linha.get("quando"))
+            if quando is not None:
+                return quando
+    return None
+
+
+def ciclo_duplicado(agora: str, ultimo: datetime | None) -> bool:
+    """True when ``agora`` is the same hourly cycle arriving twice."""
+    atual = _instante(agora)
+    if atual is None or ultimo is None:
+        return False
+    return atual - ultimo < timedelta(minutes=INTERVALO_MINIMO_MINUTOS)
+
+
+def caminho_journal(estado_path: Path) -> Path:
+    return Path(estado_path).parent / NOME_JOURNAL
+
+
+def gravar_journal(estado_path: Path, journal: dict) -> Path:
+    alvo = caminho_journal(estado_path)
+    escrever_json_atomico(alvo, journal, backups=0)
+    return alvo
+
+
+def _chave_linha(linha: dict, chaves: tuple) -> tuple:
+    return tuple("" if linha.get(c) is None else str(linha.get(c))
+                 for c in chaves)
+
+
+def _linhas_que_faltam(historico_path: Path, decisoes: list,
+                       conhecidas: list | None = None) -> list:
+    """Decision rows not yet in the history, as a multiset difference.
+
+    Rows are compared on their own keys, as the strings CSV stores,
+    so a schema column added later (blank in old rows) does not make
+    an already-written row look new.
+    """
+    if not decisoes:
+        return []
+    quando = decisoes[0].get("quando")
+    if conhecidas is not None:
+        # The normal path already read the history once this cycle;
+        # reading the growing file again to find nothing is waste.
+        existentes = [r for r in conhecidas if r.get("quando") == quando]
+    elif historico_path.exists():
+        with historico_path.open(encoding="utf-8", newline="") as f:
+            existentes = [r for r in csv.DictReader(f)
+                          if r.get("quando") == quando]
+    else:
+        return list(decisoes)
+    if not existentes:
+        return list(decisoes)
+    faltam = []
+    for decisao in decisoes:
+        chaves = tuple(decisao.keys())
+        presentes = Counter(_chave_linha(r, chaves) for r in existentes)
+        chave = _chave_linha(decisao, chaves)
+        if presentes[chave] > 0:
+            existentes.pop(next(
+                i for i, r in enumerate(existentes)
+                if _chave_linha(r, chaves) == chave))
+        else:
+            faltam.append(decisao)
+    return faltam
+
+
+def aplicar_journal(journal: dict, estado_path: Path,
+                    historico_path: Path, evolucao_path: Path,
+                    config, historico_antes: list | None = None,
+                    evolucao_antes: list | None = None) -> dict:
+    """Persist one journaled cycle, idempotently; return its evolution.
+
+    Safe to run any number of times: history rows already present are
+    skipped, the state is rewritten whole from the journal, and the
+    evolution row is appended only when its timestamp is absent.
+    """
+    from simulador.agente import (registrar_evolucao, registrar_historico,
+                                  salvar_estado)
+    from simulador.portfolio import Carteira
+
+    carteira = Carteira(config)
+    dados = journal["carteira"]
+    carteira.caixa_usd = dados["caixa_usd"]
+    carteira.posicoes = dados["posicoes"]
+    carteira.funding_acumulado_usd = dados["funding_acumulado_usd"]
+    carteira.cooldowns = dados["cooldowns"]
+
+    for decisao in _linhas_que_faltam(historico_path, journal["decisoes"],
+                                      historico_antes):
+        registrar_historico(historico_path, decisao)
+    salvar_estado(estado_path, carteira, journal["ciclo"],
+                  trades_total=journal["trades_total"],
+                  ultimo_ciclo_em=journal["quando"])
+    linhas_evolucao = evolucao_antes
+    if linhas_evolucao is None and evolucao_path.exists():
+        with evolucao_path.open(encoding="utf-8", newline="") as f:
+            linhas_evolucao = list(csv.DictReader(f))
+    if linhas_evolucao:
+        for linha in linhas_evolucao:
+            if linha.get("quando") == journal["quando"]:
+                return {"quando": journal["quando"],
+                        "retorno_pct": float(linha.get("retorno_pct") or 0),
+                        "taxas_acumuladas_usd": float(
+                            linha.get("taxas_acumuladas_usd") or 0),
+                        "ja_registrada": True}
+    return registrar_evolucao(
+        evolucao_path, journal["quando"], carteira, journal["precos"],
+        journal["capital_inicial"], journal["taxas_acumuladas"],
+        trades_total=journal["trades_total"])
+
+
+def recuperar_ciclo_pendente(estado_path: Path, historico_path: Path,
+                             evolucao_path: Path, config) -> dict | None:
+    """Finish a crashed cycle exactly once; None when there is none."""
+    alvo = caminho_journal(estado_path)
+    if not alvo.exists():
+        return None
+    journal = json.loads(alvo.read_text(encoding="utf-8"))
+    if not isinstance(journal, dict) or "quando" not in journal:
+        raise RuntimeError(
+            f"{alvo} is not a cycle journal; refusing to guess what a "
+            "half-persisted cycle did")
+    aplicar_journal(journal, estado_path, historico_path, evolucao_path,
+                    config)
+    alvo.unlink()
+    return journal

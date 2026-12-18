@@ -331,7 +331,8 @@ def carregar_estado(caminho: Path) -> dict:
 
 
 def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
-                   trades_total: int | None = None) -> None:
+                   trades_total: int | None = None,
+                   ultimo_ciclo_em: str | None = None) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     # Persist only cooldowns still active at this cycle; expired ones
     # are history, not state.
@@ -348,6 +349,11 @@ def salvar_estado(caminho: Path, carteira: Carteira, ciclos: int,
         "cooldowns": cooldowns_ativos,
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
     }
+    if ultimo_ciclo_em is not None:
+        # Idempotency marker (ciclo_idempotente.py): when this wallet
+        # last ran a cycle, so the same hourly cycle arriving twice
+        # is refused instead of charging funding again.
+        estado["ultimo_ciclo_em"] = ultimo_ciclo_em
     escrever_json_atomico(caminho, estado)  # temp+fsync+replace, backups
 
 
