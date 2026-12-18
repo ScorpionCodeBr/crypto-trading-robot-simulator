@@ -97,7 +97,12 @@ kill switch, leverage refused, depth-capped partial). A funding
 interval that cannot be measured stops the rehearsal with the
 position open and **no P&L claimed**; in the real new sample the
 stop close is never trapped by that — what stays blocked is the
-verdict, until settled rates reconstruct the term.
+verdict, until settled rates reconstruct the term. The intervals
+must tile the position's life exactly, from the verified source
+(hidden clients, 2026-12-18: duplicated, pre-opening, partial,
+empty and foreign-source funding used to close with a claimed P&L --
+missing funding booked as zero; a close before its opening is
+refused too).
 
 ## The sequence, when the clock completes
 

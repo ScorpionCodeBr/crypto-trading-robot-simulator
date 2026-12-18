@@ -210,6 +210,33 @@ same names and zero differences outside `atualizado_em` timestamps.
   finish in 60 s, which is the caller's declared choice, never a
   silent truncation.
 
+### Hidden clients of 0.6.0 (2026-12-18): rotation + short design
+
+Shared VM under load (load average 1.1-11.4 across the pair, so
+ratios and memory, not absolutes); synthetic hostile inputs,
+declared sizes, 3 reps unless named.
+
+- **Header union was quadratic**: `ler_segmentado` tested membership
+  in the ordered list. One row under 5,001 columns: median 1,097 ms;
+  20,001 columns: 10,813 ms. A set beside the list: 7.8 ms and
+  71.1 ms, same first-seen order and rows (test-checked).
+- **"The inventory streams" did not**: `_medir` materialised every
+  timestamp first -- 22.4 MB traced peak for a 300,000-row,
+  10,988,903-byte tape. Streamed with local counters: under 0.1 MB
+  peak, identical counts, and a corrupt tape still reports the error
+  with zero counts (test-checked). Wall time under tracemalloc is
+  not quoted; the plan over the same tape is linear (~6.7 s loaded,
+  one tape in memory, declared in RECORD_ROTATION.md).
+- **Honest linear / refused, measured**: JSONL nested 200,000 deep
+  refused in ~2-5 ms; one 50,000,049-byte JSONL line plans in
+  ~1.0-1.8 s (linear, and **unbounded** -- no line ceiling is set on
+  a maintenance tool reading the owner's own record; the tape in
+  memory is the declared cost); a 5 MB CSV field is refused by the
+  csv field limit in tens of ms; 2,000-file inventory ~0.7-1.0 s;
+  the only regex in the new modules (sample id, capped, fullmatch)
+  answers a 1 MB hostile string in under a millisecond, and a 1 MB
+  timestamp refuses in ~3 ms. No ReDoS surface found.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |

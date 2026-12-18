@@ -94,6 +94,18 @@ def _instante(texto) -> datetime | None:
     return quando.astimezone(timezone.utc)
 
 
+def _agora_utc(agora: datetime | None) -> datetime:
+    """Aware or refused: a naive instant silently read as local time
+    moves a month boundary by the host's offset (hidden clients,
+    2026-12-18).  None is the real clock."""
+    if agora is None:
+        return datetime.now(timezone.utc)
+    if not isinstance(agora, datetime) or agora.tzinfo is None:
+        raise RecusaRotacao("agora must be a timezone-aware instant; "
+                            "naive time is refused, never guessed")
+    return agora.astimezone(timezone.utc)
+
+
 def _mes(quando: datetime) -> str:
     return f"{quando.year:04d}-{quando.month:02d}"
 
@@ -186,7 +198,7 @@ def _ler_fita(caminho: Path, campo: str | None = None) -> dict:
     caminho = Path(caminho)
     campo = campo or _campo_tempo(caminho)
     formato = _formato(caminho)
-    if not caminho.exists() or caminho.stat().st_size == 0:
+    if not caminho.is_file() or caminho.stat().st_size == 0:
         raise RecusaRotacao(f"{caminho}: no tape to rotate")
     with caminho.open("rb") as f:
         f.seek(-1, 2)
@@ -200,6 +212,12 @@ def _ler_fita(caminho: Path, campo: str | None = None) -> dict:
         for indice, (registro, bruto) in enumerate(_registros_csv(caminho)):
             if indice == 0:
                 cabecalho, cabecalho_bruto = registro, bruto
+                if len(set(cabecalho)) != len(cabecalho) \
+                        or not all(cabecalho):
+                    raise RecusaRotacao(
+                        f"{caminho}: header {cabecalho} repeats or "
+                        "blanks a column; rows read as dicts would "
+                        "silently drop one of them")
                 if campo not in cabecalho:
                     raise RecusaRotacao(
                         f"{caminho}: header {cabecalho} has no "
@@ -257,7 +275,7 @@ def planejar(caminho: Path, agora: datetime | None = None,
     even for a tape that stopped months ago.
     """
     caminho = Path(caminho)
-    agora = (agora or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    agora = _agora_utc(agora)
     return _plano_de(caminho, _ler_fita(caminho, campo), agora)
 
 
@@ -311,11 +329,14 @@ def ensaiar(caminho: Path, destino: Path,
         raise RecusaRotacao(
             "the rehearsal destination overlaps the source tape; "
             "this tool rotates copies only, never a live record")
+    if destino.exists() and not destino.is_dir():
+        raise RecusaRotacao(
+            f"{destino}: destination exists and is not a directory")
     if destino.exists() and any(destino.iterdir()):
         raise RecusaRotacao(
             f"{destino}: destination is not empty; a rehearsal "
             "never overwrites whatever already lives there")
-    agora = (agora or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    agora = _agora_utc(agora)
     fita = _ler_fita(caminho, campo)
     plano = _plano_de(caminho, fita, agora)
     meses_segmento = {s["mes"] for s in plano["segmentos"]}
@@ -431,8 +452,38 @@ def _ler_manifesto(quente: Path) -> dict | None:
             from None
     if not isinstance(manifesto, dict) \
             or manifesto.get("versao") != VERSAO_MANIFESTO \
-            or not isinstance(manifesto.get("segmentos"), list):
+            or not isinstance(manifesto.get("segmentos"), list) \
+            or manifesto.get("formato") not in ("csv", "jsonl") \
+            or not isinstance(manifesto.get("campo_tempo"), str):
         raise RecusaRotacao(f"{caminho}: manifest shape not recognised")
+    # Every entry, before any path is joined (hidden clients,
+    # 2026-12-18: an absolute or ../ segment name read files outside
+    # the archive, and a string entry crashed raw).  A manifest is
+    # third-party data the moment a tape is copied; it names plain
+    # files beside itself, or it is refused by name.
+    for segmento in manifesto["segmentos"]:
+        nome = segmento.get("arquivo") if isinstance(segmento, dict) \
+            else None
+        cabecalho = segmento.get("cabecalho") \
+            if isinstance(segmento, dict) else None
+        if not isinstance(segmento, dict) \
+                or not isinstance(nome, str) or not nome \
+                or Path(nome).name != nome or nome in (".", "..") \
+                or not isinstance(segmento.get("mes"), str) \
+                or len(segmento["mes"]) != 7 \
+                or not isinstance(segmento.get("linhas"), int) \
+                or isinstance(segmento.get("linhas"), bool) \
+                or segmento["linhas"] < 0 \
+                or _instante(segmento.get("primeiro")) is None \
+                or _instante(segmento.get("ultimo")) is None \
+                or not isinstance(segmento.get("sha256"), str) \
+                or not (cabecalho is None or (isinstance(cabecalho, list)
+                        and all(isinstance(c, str) for c in cabecalho))):
+            raise RecusaRotacao(
+                f"{caminho}: segment entry not recognised "
+                f"({str(segmento)[:120]!r}); a manifest names plain "
+                "segment files beside itself, with month, counts, "
+                "range and hash, or nothing is read from it")
     return manifesto
 
 
@@ -449,6 +500,15 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
     schema migration writes).  Bounds are inclusive instants.
     """
     quente = Path(quente)
+    for limite in (desde, ate):
+        if limite is not None and (not isinstance(limite, datetime)
+                                   or limite.tzinfo is None):
+            raise RecusaRotacao("window bounds must be timezone-aware "
+                                "instants; naive time is refused")
+    if desde is not None and ate is not None and desde > ate:
+        raise RecusaRotacao(f"empty window: desde {desde.isoformat()} "
+                            f"is after ate {ate.isoformat()}; swapped "
+                            "bounds are named, not an empty record")
     manifesto = _ler_manifesto(quente)
     formato = (manifesto or {}).get("formato") or _formato(quente)
     campo = campo or (manifesto or {}).get("campo_tempo") \
@@ -466,10 +526,15 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
         partes.append(arquivo / segmento["arquivo"])
     if quente.exists():
         partes.append(quente)
+    # Set beside the ordered list: membership in the list alone was
+    # quadratic in the header (20,001 columns, one row: ~10 s on a
+    # loaded VM, hidden clients 2026-12-18); same order, same rows.
     uniao: list[str] = []
+    vistas: set[str] = set()
     for segmento in (manifesto or {}).get("segmentos", []):
         for coluna in segmento.get("cabecalho") or []:
-            if coluna not in uniao:
+            if coluna not in vistas:
+                vistas.add(coluna)
                 uniao.append(coluna)
     linhas, lidos = [], 0
     for parte in partes:
@@ -483,11 +548,22 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
             for registro, _bruto in _registros_csv(parte):
                 if cabecalho is None:
                     cabecalho = registro
+                    if len(set(cabecalho)) != len(cabecalho):
+                        raise RecusaRotacao(
+                            f"{parte}: header repeats a column; rows "
+                            "read as dicts would silently drop one")
                     for coluna in cabecalho:
-                        if coluna not in uniao:
+                        if coluna not in vistas:
+                            vistas.add(coluna)
                             uniao.append(coluna)
                     continue
                 if registro:
+                    if len(registro) != len(cabecalho):
+                        raise RecusaRotacao(
+                            f"{parte}: a record has {len(registro)} "
+                            f"fields under a {len(cabecalho)}-field "
+                            "header; the reader refuses rather than "
+                            "silently truncating or blanking fields")
                     linhas.append(dict(zip(cabecalho, registro)))
         else:
             for dados, _bruto, _n in _registros_jsonl(parte):
@@ -516,6 +592,10 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
 def verificar(quente: Path) -> dict:
     """A segmented tape against its manifest: every discrepancy named."""
     quente = Path(quente)
+    if not quente.is_file():
+        raise RecusaRotacao(
+            f"{quente}: no tape there; a mistyped path is refused, "
+            "never reported as a clean unsegmented record")
     manifesto = _ler_manifesto(quente)
     if manifesto is None:
         return {"arquivo": str(quente), "segmentado": False,
@@ -601,22 +681,30 @@ def _medir(caminho: Path, agora: datetime) -> dict:
         textos = (textos_csv() if caminho.suffix == ".csv" else
                   (d.get(campo) for d, _b, _n in _registros_jsonl(caminho)
                    if d is not None))
-        textos = list(textos)
+        # Streamed, truly (hidden clients, 2026-12-18: this used to
+        # materialise every timestamp first -- 22.4 MB traced peak
+        # for 300,000 rows under a docstring that said streaming).
+        # Counters stay local until the tape reads whole, so a
+        # corrupt tape still reports the error with zero counts,
+        # exactly as before.
+        contadas = sem_instante = inversoes = 0
+        for texto in textos:
+            contadas += 1
+            quando = _instante(texto)
+            if quando is None:
+                sem_instante += 1
+                continue
+            if anterior is not None and quando < anterior:
+                inversoes += 1
+            anterior = quando
+            primeiro = primeiro or quando
+            ultimo = quando
+            meses[_mes(quando)] = meses.get(_mes(quando), 0) + 1
     except RecusaRotacao as erro:
         medida["erro"] = str(erro)
         return medida
-    for texto in textos:
-        medida["linhas"] += 1
-        quando = _instante(texto)
-        if quando is None:
-            medida["sem_instante_valido"] += 1
-            continue
-        if anterior is not None and quando < anterior:
-            medida["inversoes"] += 1
-        anterior = quando
-        primeiro = primeiro or quando
-        ultimo = quando
-        meses[_mes(quando)] = meses.get(_mes(quando), 0) + 1
+    medida.update(linhas=contadas, sem_instante_valido=sem_instante,
+                  inversoes=inversoes)
     if primeiro and ultimo:
         dias = max((ultimo - primeiro).total_seconds() / 86400, 0.0)
         medida.update(primeiro=primeiro.isoformat(),
@@ -650,7 +738,11 @@ def inventario(state_dir: Path = Path("state"),
                agora: datetime | None = None) -> dict:
     """The whole record measured, read-only, candidates named."""
     state_dir = Path(state_dir)
-    agora = (agora or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if not state_dir.is_dir():
+        raise RecusaRotacao(
+            f"{state_dir}: no state directory there; a mistyped path "
+            "is refused, never an empty record reported clean")
+    agora = _agora_utc(agora)
     fitas = [_medir(c, agora) for c in sorted(state_dir.rglob("*"))
              if c.is_file() and c.suffix in (".csv", ".jsonl")
              and ".arquivo" not in c.parts]
@@ -708,7 +800,7 @@ def main(argv=None) -> int:
             resultado = verificar(Path(args.arquivo))
         else:
             resultado = ensaiar(Path(args.arquivo), Path(args.destino))
-    except RecusaRotacao as erro:
+    except (RecusaRotacao, OSError) as erro:
         print(f"REFUSED: {erro}", file=sys.stderr)
         return 2
     print(json.dumps(resultado, ensure_ascii=False, indent=1))

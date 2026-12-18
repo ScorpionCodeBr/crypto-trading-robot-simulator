@@ -107,7 +107,9 @@ AMOSTRAS_RESERVADAS = frozenset({
 })
 
 _PERIODO_FUNDING_HORAS = 8.0
-_AMOSTRA_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+# fullmatch, not $: $ also matches before a trailing newline, and
+# "nova-v1\n" is not a plain sample id (hidden clients, 2026-12-18).
+_AMOSTRA_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,63}")
 
 
 @dataclass(frozen=True)
@@ -210,7 +212,11 @@ def avaliar_reabertura(evidencia, decisao, *, agora) -> VereditoReabertura:
             motivos.append(
                 f"sequencia_curta: {horas:.2f}h covered < "
                 f"{dias_minimos} consecutive days (gate P0.3)")
-        if elegivel != inicio + timedelta(days=dias_minimos):
+        try:
+            esperado = inicio + timedelta(days=dias_minimos)
+        except OverflowError:      # a year-9999 claim fails closed
+            esperado = None
+        if elegivel != esperado:
             motivos.append(
                 "elegibilidade_inconsistente: elegivel_em is not the "
                 "sequence start plus the registered window")
@@ -276,7 +282,7 @@ def avaliar_reabertura(evidencia, decisao, *, agora) -> VereditoReabertura:
                 f"escopo_errado: scope must be exactly "
                 f"{ESCOPO_REABERTURA!r}, not {decisao.escopo!r}")
         amostra = decisao.amostra_id
-        if not isinstance(amostra, str) or not _AMOSTRA_RE.match(amostra):
+        if not isinstance(amostra, str) or not _AMOSTRA_RE.fullmatch(amostra):
             motivos.append("amostra_invalida: the new sample needs a "
                            "plain lowercase id")
         elif amostra in AMOSTRAS_RESERVADAS or "coorte_robo" in amostra:
@@ -288,7 +294,7 @@ def avaliar_reabertura(evidencia, decisao, *, agora) -> VereditoReabertura:
         permitidas = _teses_short()
         if not isinstance(teses, (tuple, list)) or not teses \
                 or len(teses) > len(permitidas) \
-                or len(set(map(str, teses))) != len(teses) \
+                or any(not isinstance(t, str) for t in teses) or len(set(teses)) != len(teses) \
                 or any(t not in permitidas for t in teses):
             motivos.append(
                 "teses_invalidas: name each thesis once, and only "
@@ -401,7 +407,8 @@ def checar_abertura_short_sombra(
         motivos.append(
             f"tese_fora_da_decisao: {modelo!r} is not named by the "
             "dated decision; a decision for one thesis opens no other")
-    if moeda not in config.short_moedas or moeda not in SHORTABLE_SYMBOLS:
+    if not isinstance(moeda, str) or moeda not in config.short_moedas \
+            or moeda not in SHORTABLE_SYMBOLS:
         motivos.append(
             f"moeda_nao_shortavel: shorts only in "
             f"{', '.join(config.short_moedas)} (BTC/ETH/BNB/SOL)")
@@ -450,7 +457,7 @@ def checar_fechamento_short_sombra(
     a stop. Only shape binds it: a real shortable coin, 1x, and
     never more than the position that exists.
     """
-    if moeda not in SHORTABLE_SYMBOLS:
+    if not isinstance(moeda, str) or moeda not in SHORTABLE_SYMBOLS:
         return _veredito(False, [
             f"moeda_nao_shortavel: {moeda!r} has no short book"],
             etapa="desenho")
@@ -553,6 +560,18 @@ def ensaiar_short_sombra(
     ``checar_fechamento_short_sombra``); what stays blocked is the
     VERDICT, until settled rates reconstruct the term.
     """
+    abertura_em, fechamento_em = (_instante(agora_abertura),
+                                  _instante(agora_fechamento))
+    if fechamento_em is None or (abertura_em is not None
+                                 and fechamento_em <= abertura_em):
+        return {"estado": "recusado", "etapa": "tempo",
+                "motivos": ["fechamento_invalido: the close must be an "
+                            "aware instant after the opening; a close "
+                            "before its own opening claims a P&L on "
+                            "time that never passed"],
+                "caixa_usd": float(config.capital_inicial),
+                "posicao": None, "pnl_usd": None, "simulado": True,
+                "rotulo": "ensaio mock; precos sinteticos; nada provado"}
     caixa = float(config.capital_inicial)
     fonte = fonte_funding if fonte_funding is not None else (
         decisao.fonte_funding if isinstance(
@@ -587,13 +606,46 @@ def ensaiar_short_sombra(
                "preco_entrada": fill.preco_executado,
                "proventos_usd": fill.valor_executado_usd,
                "taxa_abertura_usd": fill.taxa_usd}
-    lancamentos = []
+    # The intervals must TILE the position's life exactly, from the
+    # verified source (hidden clients, 2026-12-18: duplicated,
+    # pre-opening, partial, empty and foreign-source funding all
+    # closed with a claimed P&L -- missing funding booked as zero,
+    # the very thing gate P0.3 exists to refuse).  Any hole,
+    # overlap or foreign rate leaves the position open and the
+    # verdict blocked, never a number.
+    lancamentos, cursor = [], abertura_em
+    if not isinstance(intervalos_funding, (list, tuple)):
+        intervalos_funding = [intervalos_funding]
     for intervalo in intervalos_funding:
         try:
+            if not isinstance(intervalo, dict):
+                raise ValueError("funding_intervalo_forma_errada: "
+                                 "each interval is a dict")
+            if intervalo.get("fonte") != decisao.fonte_funding:
+                raise ValueError(
+                    f"funding_fonte_nao_verificada: accrual from "
+                    f"{intervalo.get('fonte')!r}, the decision "
+                    f"verified {decisao.fonte_funding!r}")
+            if not _numero(intervalo.get("preco_posicao")) \
+                    or intervalo["preco_posicao"] <= 0:
+                raise ValueError("funding_preco_posicao_invalido: a "
+                                 "positive finite price, never a bool")
+            if _instante(intervalo.get("inicio")) != cursor:
+                raise ValueError(
+                    "funding_nao_contiguo: intervals must tile the "
+                    "position exactly (no hole, overlap, duplicate "
+                    "or time before the opening); this one starts "
+                    f"{intervalo.get('inicio')!r}, coverage is at "
+                    f"{cursor.isoformat()}")
             accrual = funding_intervalo_real(
                 valor_posicao_usd=quantidade * intervalo["preco_posicao"],
                 taxa_8h=intervalo["taxa_8h"], inicio=intervalo["inicio"],
                 fim=intervalo["fim"], fonte=intervalo["fonte"])
+            if _instante(intervalo["fim"]) > fechamento_em:
+                raise ValueError("funding_alem_do_fechamento: an "
+                                 "accrual past the buy-back charges "
+                                 "time the position did not live")
+            cursor = _instante(intervalo["fim"])
         except (ValueError, KeyError, TypeError) as erro:
             return {"estado": "funding_pendente", "etapa": "funding",
                     "motivos": [str(erro)], "caixa_usd": caixa,
@@ -603,6 +655,17 @@ def ensaiar_short_sombra(
                                "sem o termo de funding")}
         caixa = round(caixa + accrual["valor_usd"], 4)
         lancamentos.append(accrual)
+    if cursor != fechamento_em:
+        return {"estado": "funding_pendente", "etapa": "funding",
+                "motivos": ["funding_incompleto: coverage ends at "
+                            f"{cursor.isoformat()}, the position "
+                            f"lives to {fechamento_em.isoformat()}; "
+                            "unmeasured funding is never zero"],
+                "caixa_usd": caixa, "posicao": posicao,
+                "funding": lancamentos, "pnl_usd": None,
+                "simulado": True,
+                "rotulo": ("posicao aberta; nenhum PnL alegado "
+                           "sem o termo de funding")}
     if antes_do_fechamento is not None:
         antes_do_fechamento()
     existente = quantidade * mercado_fechamento.preco_medio
