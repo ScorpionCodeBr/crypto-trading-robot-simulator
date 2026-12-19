@@ -31,3 +31,8 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-18T21:02:32.650373+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-18T22:04:13.913637+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-18T23:05:48.434971+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-19T00:07:29.037939+00:00,uniswap,compra,4.364,0.0,"trend entry: close 4.36 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
+2026-12-19T00:07:29.037939+00:00,aptos,compra,0.3642,0.0,"trend entry: close 0.3635 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
+2026-12-19T00:07:29.037939+00:00,polkadot,compra,0.585,0.0,"trend entry: close 0.584 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
+2026-12-19T00:07:29.037939+00:00,avalanche-2,compra,6.072,0.0,"trend entry: close 6.06 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
+2026-12-19T00:07:29.037939+00:00,arbitrum,compra,0.1094,0.0,"trend entry: close 0.1095 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance

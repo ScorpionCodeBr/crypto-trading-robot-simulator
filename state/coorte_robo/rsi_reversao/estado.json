@@ -1,16 +1,11 @@
 {
-  "chave": "2026-12-18T23:05:48.434971+00:00",
-  "ciclo": 6,
+  "chave": "2026-12-19T00:07:29.037939+00:00",
+  "ciclo": 7,
   "tese": "rsi_reversao",
   "versao": "rsi_reversao-v1",
   "carteira": {
-    "caixa_usd": 8000.0,
+    "caixa_usd": 8500.34,
     "posicoes": {
-      "binancecoin": {
-        "preco_medio": 442.60549440795216,
-        "qtd": 1.128545,
-        "ciclo_entrada": 1
-      },
       "cosmos": {
         "preco_medio": 0.9412170582609684,
         "qtd": 530.695864,
@@ -29,8 +24,8 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10011.61,
-  "taxas_acumuladas_usd": 2.0,
-  "trades_total": 4,
+  "valor_total_usd": 10022.7,
+  "taxas_acumuladas_usd": 2.5,
+  "trades_total": 5,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
