@@ -120,6 +120,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from simulador.alerta_ciclo import CODIGOS
+from simulador.texto_recusa import texto_inerte
 
 TITULO_ISSUE_CARTEIRAS = ("Dead-man's switch: wallet silence "
                           "or failure")
@@ -162,8 +163,7 @@ def _nome_seguro(nome: str) -> str:
     cortado = len(nome) > _NOME_MAXIMO
     if cortado:
         nome = nome[:_NOME_MAXIMO - 3]
-    limpo = "".join(c if c.isprintable() and c not in "`<>@" else "?"
-                    for c in nome)
+    limpo = texto_inerte(nome)   # the shared one-to-one map
     return limpo + "..." if cortado else limpo or "?"
 
 

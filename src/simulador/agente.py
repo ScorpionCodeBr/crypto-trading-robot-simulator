@@ -44,6 +44,11 @@ from .estado_atomico import carregar_com_recuperacao, escrever_json_atomico
 from .portfolio import Carteira, numero_finito, preco_valido
 from .portao import shorts_novos_permitidos
 from .scoring import pontuar
+from .texto_recusa import (
+    TETO_MOTIVO_RECUSA,
+    nome_inerte_no_teto,
+    recusa_do_valor,
+)
 
 # Agent rules (visible and changeable here, not hidden). Buy/sell
 # score thresholds live ONLY in VARIANTES below (frozen per thesis,
@@ -321,7 +326,8 @@ def ganho_esperado_pct(score: dict) -> float:
     return score.get("momentum_7d_pct", 0.0) / 100.0
 
 
-def problema_carteira(dados: dict) -> str | None:
+def problema_carteira(dados: dict,
+                      teto: int = TETO_MOTIVO_RECUSA) -> str | None:
     """Why these parsed fields are not a wallet, or None (2026-12-18).
 
     The seam the per-area hunts missed: the panel refuses a boolean
@@ -336,19 +342,40 @@ def problema_carteira(dados: dict) -> str | None:
     position and a corrupt cooldown VALUE all pass -- the panel names
     the ghost, the tournament guards rest corrupt meta, and a corrupt
     cooldown fails closed per coin until the state is fixed.
+
+    The wording joined the refusal ceiling 2026-12-18 (named queue,
+    its own slice because one shared question moves every caller at
+    once): the base built a million-character ``caixa_usd`` repr in
+    memory before the cohort cut it to 200 -- and ran that million
+    whole on the state and journal borders, which had no ceiling at
+    all -- while a coin name carried an ESC raw into the reason.
+    Now the reason is built inside ``teto`` from the start (the
+    cohort passes the budget its own prefix leaves, so the cut still
+    names the hostile value's real size), the coin is inert, and
+    every reason that already fit and was already inert is
+    byte-identical at each caller; what is accepted or refused does
+    not move.
     """
     if not numero_finito(dados.get("caixa_usd")):
-        return f"caixa_usd is not a finite number ({dados.get('caixa_usd')!r})"
+        return recusa_do_valor("caixa_usd is not a finite number (",
+                               dados.get("caixa_usd"), teto)
     posicoes = dados.get("posicoes", {})
     if not isinstance(posicoes, dict):
         return "posicoes is not an object of coins"
+
+    def da_moeda(antes: str, moeda, depois: str) -> str:
+        return (antes + nome_inerte_no_teto(
+            moeda, teto - len(antes) - len(depois)) + depois)
+
     for moeda, pos in posicoes.items():
         if not isinstance(pos, dict):
-            return f"position of {moeda} is not a record"
+            return da_moeda("position of ", moeda, " is not a record")
         if not numero_finito(pos.get("qtd")):
-            return f"quantity of {moeda} is not a finite number"
+            return da_moeda("quantity of ", moeda,
+                            " is not a finite number")
         if not preco_valido(pos.get("preco_medio")):
-            return f"average price of {moeda} is not a positive finite number"
+            return da_moeda("average price of ", moeda,
+                            " is not a positive finite number")
     if not numero_finito(dados.get("funding_acumulado_usd", 0.0)):
         return "funding_acumulado_usd is not a finite number"
     if not isinstance(dados.get("cooldowns", {}), dict):
@@ -361,7 +388,8 @@ def _problema_estado(dados: dict) -> str | None:
     if isinstance(ciclos, bool) or not isinstance(ciclos, int) or ciclos < 0:
         # True was cycle 1 and text crashed the counter unnamed; the
         # counter is DCA's clock, never a guess.
-        return f"ciclos is not a non-negative integer ({ciclos!r})"
+        return recusa_do_valor(
+            "ciclos is not a non-negative integer (", ciclos)
     return problema_carteira(dados)
 
 

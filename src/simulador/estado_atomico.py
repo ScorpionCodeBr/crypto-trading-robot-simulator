@@ -42,6 +42,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
+from simulador.texto_recusa import TETO_MOTIVO_RECUSA, texto_no_teto
+
 try:                                   # POSIX lock; absent on some platforms
     import fcntl
 except ImportError:                    # pragma: no cover
@@ -98,7 +100,12 @@ def loads_finito(texto):
     def _flutuante(bruto):
         valor = float(bruto)
         if not math.isfinite(valor):
-            raise ValueError(f"non-finite number in JSON: {bruto}")
+            # The literal itself can be the hostile text (a million
+            # digits before the point made a million-character
+            # journal refusal, 2026-12-18); named within the refusal
+            # ceiling, its size said, as the cohort tape already did.
+            raise ValueError("non-finite number in JSON: "
+                             + texto_no_teto(bruto, TETO_MOTIVO_RECUSA))
         return valor
     return json.loads(texto, parse_float=_flutuante,
                       parse_constant=_flutuante)

@@ -75,6 +75,7 @@ from pathlib import Path
 
 from simulador.estado_atomico import (MAX_ESTADO_BYTES,
                                      escrever_json_atomico, loads_finito)
+from simulador.texto_recusa import recusa_do_valor
 
 INTERVALO_MINIMO_MINUTOS = 55
 NOME_JOURNAL = "ciclo_pendente.json"
@@ -385,7 +386,10 @@ def recuperar_ciclo_pendente(estado_path: Path, historico_path: Path,
 
     problema = problema_carteira(journal["carteira"])
     if problema is None and _instante(journal["quando"]) is None:
-        problema = f"quando is not an instant ({journal['quando']!r})"
+        # Bounded like every refusal in the family (2026-12-18): a
+        # giant quando was repr'd whole into the journal refusal.
+        problema = recusa_do_valor("quando is not an instant (",
+                                   journal["quando"])
     if problema is None and not (_inteiro(journal["ciclo"])
                                  and _inteiro(journal["trades_total"])):
         problema = "ciclo/trades_total is not a non-negative integer"

@@ -98,6 +98,11 @@ from simulador.config import DEFAULT_CONFIG
 from simulador.coorte_robo import CRITERIOS_COORTE, REGUAS_COORTE
 from simulador.estado_atomico import nome_de_pasta_seguro
 from simulador.metricas import drawdown_maximo_pct
+from simulador.texto_recusa import (
+    TETO_MOTIVO_RECUSA,
+    recusa_do_valor,
+    texto_no_teto,
+)
 
 _SPREAD_SUPOSTO = 0.0004   # CondicoesMercado default, labelled when used
 
@@ -119,7 +124,11 @@ def _constante_recusada(nome: str):
 def _float_finito(texto: str) -> float:
     valor = float(texto)
     if not math.isfinite(valor):        # 1e999 parses to inf in silence
-        raise _NaoFinito(texto)
+        # The literal itself can be the hostile text (a million
+        # digits before the point); named within the refusal
+        # ceiling, its size said, as the cycle's tape reader already
+        # did -- this reader kept the million whole (2026-12-18).
+        raise _NaoFinito(texto_no_teto(texto, TETO_MOTIVO_RECUSA))
     return valor
 
 
@@ -165,8 +174,14 @@ def _validar_linha(linha, numero: int, tese: str) -> datetime:
     try:
         instante = _instante(linha["chave"])
     except (TypeError, ValueError):
-        raise ValueError(f"linha {numero}: chave de ciclo ilegível "
-                         f"({linha['chave']!r})") from None
+        # Bounded (named queue 2026-12-18): this repr had no ceiling
+        # on the exception text -- a million-character key made a
+        # million-character refusal here while the cycle refused the
+        # same line in 200.  One budget, the cut named with its size;
+        # a key that already fit reads byte-identical.
+        raise ValueError(recusa_do_valor(
+            f"linha {numero}: chave de ciclo ilegível (",
+            linha["chave"])) from None
     for campo in ("valor_total_usd", "caixa_usd", "exposicao_long_usd",
                   "taxas_acumuladas_usd"):
         if not _numero_finito(linha[campo]):
@@ -176,12 +191,18 @@ def _validar_linha(linha, numero: int, tese: str) -> datetime:
     if not isinstance(carteira, dict):
         raise ValueError(f"linha {numero}: carteira_depois ilegível")
     from simulador.agente import problema_carteira
-    problema = problema_carteira(carteira)
+    antes = f"linha {numero}: carteira_depois: "
+    # The budget this prefix leaves in the 200 this report displays
+    # (2026-12-18), so the exception fits it whole, cut named,
+    # instead of being cut mid-name at display -- or running a
+    # million characters before that.
+    problema = problema_carteira(
+        carteira, teto=TETO_MOTIVO_RECUSA - len(antes))
     if problema:
         # The single wallet question (DATED_QUEUE 9/16): a boolean
         # quantity or text average price used to pass this reader and
         # crash or miscount downstream, unnamed.
-        raise ValueError(f"linha {numero}: carteira_depois: {problema}")
+        raise ValueError(antes + problema)
     eventos = linha.get("eventos", [])
     if not isinstance(eventos, list) \
             or not all(isinstance(e, dict) for e in eventos):

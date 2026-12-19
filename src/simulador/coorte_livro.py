@@ -66,6 +66,12 @@ from simulador.estado_atomico import escrever_json_atomico
 from simulador.execucao_simulada import PARCIAL, PREENCHIDA
 from simulador.intencao import IntencaoOrdem
 from simulador.portfolio import Carteira
+from simulador.texto_recusa import (
+    TETO_MOTIVO_RECUSA as _TETO_MOTIVO_RECUSA,
+)
+from simulador.texto_recusa import recusa_do_valor as _recusa_do_valor
+from simulador.texto_recusa import repr_no_teto as _repr_no_teto
+from simulador.texto_recusa import texto_no_teto as _texto_no_teto
 
 try:                                   # POSIX lock; absent on some platforms
     import fcntl
@@ -418,64 +424,13 @@ def _loads_finito(bruta: str):
                       parse_float=flutuante)
 
 
-# The ceiling the cohort report already puts on a wallet's error
-# (relatorio_coorte cuts at 200 characters); every reason this module
-# refuses a tape line with fits it whole, on every path, instead of
-# being cut mid-name there and running unbounded on the cycle path.
-# The identity reason first (0.7.14); the invalid ``chave``/``ciclo``
-# reprs, the nested wallet reason and a non-finite literal joined it
-# 2026-12-18 -- the same family, the same 200, no second pattern.
-_TETO_MOTIVO_RECUSA = 200
-
-
-def _texto_no_teto(texto: str, teto: int) -> str:
-    """``texto`` within ``teto``, the cut named with its size.
-
-    Anything that fits comes back byte-identical; past the ceiling
-    only the wording changes, never what is accepted or refused.
-    """
-    if len(texto) <= teto:
-        return texto
-    marca = f"...[{len(texto)} chars]"
-    return texto[:max(teto - len(marca), 0)] + marca
-
-
-def _repr_no_teto(valor, teto: int) -> str:
-    """``repr(valor)`` within ``teto``, the cut named with its size.
-
-    A long string is cut before its repr, so a hostile thesis never
-    makes this build the hundred-thousand-character text it exists
-    to refuse; anything that fits comes back byte-identical.
-    """
-    if isinstance(valor, str) and len(valor) > teto:
-        texto, tamanho, cortada = repr(valor[:teto]), len(valor), True
-    else:
-        try:
-            texto = repr(valor)
-        except ValueError:
-            # An integer past the interpreter's string-conversion
-            # limit (or a container holding one) has no repr at all:
-            # the tape parser refuses it earlier, but a refusal must
-            # never crash on the value it exists to refuse.
-            texto = f"<{type(valor).__name__} too large to render>"
-        cortada = False
-        tamanho = len(texto)
-    if not cortada and len(texto) <= teto:
-        return texto
-    marca = f"...[{tamanho} chars]"
-    return texto[:max(teto - len(marca), 0)] + marca
-
-
-def _recusa_do_valor(antes: str, valor) -> str:
-    """``antes + repr(valor) + ")"``, the whole reason in the ceiling.
-
-    One budget, not a cut after the fact: a reason that already fit
-    the 200 is byte-identical, boundary included, because its repr
-    already fit the budget the fixed words leave.
-    """
-    return (antes
-            + _repr_no_teto(valor, _TETO_MOTIVO_RECUSA - len(antes) - 1)
-            + ")")
+# The refusal ceiling and its helpers (_TETO_MOTIVO_RECUSA,
+# _texto_no_teto, _repr_no_teto, _recusa_do_valor) grew here
+# 2026-12-18 and moved the same day to texto_recusa, the leaf every
+# border can import, when the shared wallet question itself joined
+# the ceiling: agente cannot import this book, and a second copy
+# would drift.  The names above are those helpers, not a pattern of
+# this module's own.
 
 
 def problema_identidade_tese(linha: dict, tese: str) -> str | None:
@@ -597,16 +552,14 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
         # the cash kept. The writer always commits it; its shape
         # stays problema_carteira's, cooldowns stay optional.
         return "carteira_depois: posicoes is missing"
-    problema = problema_carteira(carteira)
-    if not problema:
-        return None
-    # The wallet question names the field first and the hostile text
-    # after it (a giant cash repr, a million-character coin), so the
-    # head is what a cut keeps; the shared question itself, and its
-    # other boundaries, are untouched.
     antes = "carteira_depois: "
-    return antes + _texto_no_teto(problema,
-                                  _TETO_MOTIVO_RECUSA - len(antes))
+    # The budget this prefix leaves, handed to the shared question
+    # (2026-12-18): the reason is built inside it from the start --
+    # no giant repr built only to be cut here, no ESC riding a coin
+    # name in -- and the cut still names the hostile value's size.
+    problema = problema_carteira(
+        carteira, teto=_TETO_MOTIVO_RECUSA - len(antes))
+    return antes + problema if problema else None
 
 
 def ler_cauda_ciclos(caminho: Path,

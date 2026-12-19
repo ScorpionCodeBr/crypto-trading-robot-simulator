@@ -78,6 +78,8 @@ from simulador.monitoramento import (
     instantes_de_linhas,
     saude_do_ciclo,
 )
+from simulador.texto_recusa import texto_inerte as _texto_inerte
+from simulador.texto_recusa import texto_no_teto as _cortado
 
 CODIGOS = {"ok": 0, "atrasado": 1, "relogio": 1,
            "morto": 2, "sem_dados": 2, "ilegivel": 2}
@@ -114,32 +116,12 @@ _O_QUE_CONFERIR = (
 )
 
 
-def _texto_inerte(texto: str) -> str:
-    """Text as an inert log/issue line, never markup or terminal paint.
-
-    The one-character-to-one map of ``alerta_carteiras.nome_seguro``
-    (the tests hold the two to the same answers), without its
-    80-character name ceiling: that ceiling is right for a wallet
-    name and would amputate the file off the end of a path and the
-    message off an OS error. The caller cuts before this scan, so a
-    giant path never makes the checker scan what it will not show.
-    """
-    return "".join(c if c.isprintable() and c not in "`<>@" else "?"
-                   for c in texto)
-
-
-def _cortado(texto: str, teto: int, *, cauda: bool = False) -> str:
-    """``texto`` within ``teto``, the cut named with its size.
-
-    Anything that fits comes back byte-identical. ``cauda`` keeps
-    the end -- a path's file -- instead of its start.
-    """
-    if len(texto) <= teto:
-        return texto
-    marca = f"...[{len(texto)} chars]"
-    sobra = max(teto - len(marca), 0)
-    return marca + texto[len(texto) - sobra:] if cauda \
-        else texto[:sobra] + marca
+# _texto_inerte and _cortado are texto_recusa's (2026-12-18): the
+# inert map and the named cut moved to the standard-library-only
+# leaf every border shares, so this checker still imports no
+# strategy code and the map can no longer drift from nome_seguro's.
+# The caller cuts before the scan, so a giant path never makes the
+# checker scan what it will not show.
 
 
 def _caminho_na_leitura(caminho: Path) -> str:
