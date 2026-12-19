@@ -186,21 +186,43 @@ escapes in a corrupt record printed raw, a giant `estado.json` was
 read whole, and the tournament cache key missed config class/instance
 overrides.
 
+Built 2026-12-18 (0.7.14, the four lines this queue named last):
+the chain log and the rehearsal refusal render wallet names inert
+(`nome_seguro`, which now cuts before scanning, oracle-identical; a
+3,000-wallet refusal was 93,144 characters, now the issue's own
+100-wallet cap with the omitted count named, and a manifesto name past
+the filesystem component limit alerts that wallet instead of crashing
+the checker); the cohort line question requires its counters
+(`taxas_acumuladas_usd` finite, boolean fees no longer trade as one
+dollar; `trades_total` under `ciclo`'s counter rule; the nested
+`carteira_depois.posicoes` must exist, so a line without it no longer
+trades on with every position silently gone; report-only fields stay
+the report reader's refusal) and the thesis-identity reason fits the
+report's 200 characters whole (100,040 to 200, every reason that
+already fit byte-identical); the atomic state read itself is capped at
+the ceiling plus one byte in rotation and recovery alike, a refusal
+and never a cut (a 128 MiB synthetic file answers in 2.0 ms CPU
+against 93.2 ms and the whole file in memory; normal verdicts,
+wording and backup bytes are the base's); and a future record is no
+longer `duplicado_ignorado` anywhere — every consumer was read first,
+nothing in production decides from the field, a real duplicate keeps
+it exactly, and both refusals carry the guard's own code
+(`duplicado`/`registro_futuro`), never parsed from the message.
+Equivalence over frozen copies of the real state throughout: tape
+loads, replays, cohort report and accepted/refused sets byte-identical.
+One justified non-cap, recorded so it is not reopened as a find: the
+chain log still names every problem wallet, one bounded line each, as
+the issue promises — the count is uncapped there on purpose; the
+issue and the refusal are the capped surfaces.
+
 Still named, no dated decision needed:
 
-- The chain log prints `problema['carteira']` raw and the rehearsal
-  refusal joins raw wallet names without a cap (`alerta_cadeia.py`,
-  `ensaio_alerta.py`); `nome_seguro` already exists there. Small
-  slices, equivalence for normal names.
-- A cohort line valid by `problema_linha_coorte` but missing
-  `taxas_acumuladas_usd`/`trades_total` dies in `KeyError` per thesis
-  (fail-safe, no wrong money); requiring the fields in the line
-  question is a slice with equivalence.
-- The thesis-identity refusal reason is uncapped on the cycle path (a
-  100,000-character thesis makes a 100,036-character reason; the
-  report already cuts at 200), and `.bak1` stats before reading, so a
-  file growing between stat and read is read uncapped. Live-path
-  wording/guard slices with equivalence.
-- `duplicado_ignorado: True` is still returned for a future record in
-  the shadows (the `motivo` is honest); renaming the field is its own
-  slice.
+- The last unbounded refusal text, one small wording slice with
+  equivalence: `problema_linha_coorte` still reprs an invalid `chave`
+  or `ciclo` whole (control-safe, but a giant value makes a giant
+  cycle refusal, the same family as the identity reason capped in
+  0.7.14), and `alerta_ciclo.verificar`'s unreadable reading carries
+  the evolution path and the OS error raw into the log and the issue
+  body. The path is operator- or workflow-fixed, not tree text, so
+  that half is diagnostics hygiene, not an injection door; bound and
+  render inert without losing the named file or the error.
