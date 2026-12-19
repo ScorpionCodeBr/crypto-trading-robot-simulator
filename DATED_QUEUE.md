@@ -146,9 +146,8 @@ gate. Paper trading only; no model has proven anything.
    a directory deleted whole, are not detectable) and a retirement
    registry (a retired or switched-off wallet reads as silence on
    purpose). Live delivery to a human remains unobserved. The
-   2026-12-18 21:02 (-03) attempt at the two registries stopped
-   before editing anything, on an execution-risk check over its
-   worktree; no file, no test, the item stands wholly open.
+   The two registries were built later 2026-12-18 (0.7.16; see the
+   named queue below). Live delivery to a human remains unobserved.
 
 18. **Cohort tape growth is linear and uncapped, and every reader
     inherits it.** Measured 2026-12-18 (SPEED.md): 90 hourly days x 14
@@ -260,29 +259,37 @@ reason that already fit (40, boundaries included) byte-identical,
 the giant reasons 200 at most with the cut named, and giant but
 valid values still valid.
 
-Still named, no dated decision needed:
+Built 2026-12-18 (0.7.16, the three lines this queue still named):
+(1) The shared wallet question: `texto_recusa.py` renders a refusal
+in parts and abandons past the 200-character ceiling, so no giant
+cash/key repr is built whole (a million-character cash value:
+1,000,037 characters in 1.74 ms CPU to 200 in 0.003 ms), coin names
+are inert inside the ceiling, and state, journal and the cohort
+report reader share the same ceiling; a 119-case table keeps
+accepted/refused identical and every fitting inert reason
+byte-identical at each caller, live frozen state byte-identical.
+(2) The pinned actions left deprecated Node 20: checkout v7.0.1,
+setup-python v7.1.0, upload-artifact v7.0.2, `using: node24` read
+at each candidate SHA, SHAs verified two ways at the official
+source, read-only CI proof runs 50419603574 and 50419849793
+success before landing (OPERACAO.md). The first write-token cycle
+on pinned actions is still an observation to read, not a claim.
+(3) Item 17's two registries: one committed
+`state/registro_carteiras.json`, roster generated from code and
+pinned by test, retirements dated and manual (the list is honestly
+empty); never-recorded and deleted-whole alert by name, a retired
+wallet answers silence only, malformed registry suppresses nothing.
+Live frozen tree: 33 wallets, exit 0, not one new line. Same round:
+the deprecated TOML license table became the SPDX string
+(setuptools floor raised to match), before its announced removal.
 
-- The shared wallet question itself, one slice with its own
-  equivalence across callers: `agente.problema_carteira` still
-  builds a giant `caixa_usd` repr in memory before the 0.7.15 cut
-  (linear, about 1.7 ms per million characters -- the refusal text
-  is bounded, that intermediate is not), a coin name can carry a
-  control character inside the 200 (bounded, not inert; an ESC
-  survives into the cohort reason), and its other borders (state,
-  journal) plus the key repr in the cohort report reader have no
-  ceiling on the exception text. Fixing the shared question moves
-  wording at several callers at once, which is why it was not
-  folded into the refusal slice; prove accepted/refused and every
-  fitting reason identical at each caller.
-- Raise the pinned actions off the deprecated Node 20 (item 13):
-  checkout and setup-python's pinned majors declare Node 20, which
-  the runner now forces to 24. A major raise is its own slice with
-  the same two-way SHA verification and read-only CI proof before
-  any write-token workflow changes, done before the host removes
-  the forcing -- not a pin edit slipped into another round.
-- Item 17's two registries (committed sleeve registry, retirement
-  registry), wholly open; the 2026-12-18 attempt stopped before
-  editing (see item 17).
+No named code line without a dated decision remains in this queue.
+What is left is calendar (P1 days and closed trades, the funding
+clock, cohort floors, the first write-token cycle on the pins),
+dated decisions and next-sample items above, policy (different-files
+merge, flock timeout), and human acts (alert delivery confirmation).
+Maintenance rounds still measure speed, hunt hidden defects with
+evidence and read the clocks; a real defect reopens work.
 
 Justified non-caps and hygiene residue, recorded so they are not
 reopened as finds: the raw path in the tape refusals

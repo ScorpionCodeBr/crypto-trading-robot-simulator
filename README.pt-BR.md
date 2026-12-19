@@ -246,7 +246,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-57 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+58 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -266,7 +266,7 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   `risco_sombra.py`, `livro_sombra.py` e `intencoes_sombra.py`
   (breakers, risco, livro de ofertas real e intenções em sombra,
   registrados todo ciclo; não bloqueiam nada ao vivo),
-  `alerta_ciclo.py` (o silêncio em si alerta), `alerta_cadeia.py`
+  `texto_recusa.py` (texto de recusa com teto e inerte, compartilhado por toda fronteira), `alerta_ciclo.py` (o silêncio em si alerta), `alerta_cadeia.py`
   (a cadeia de checagem que se redispara, observada viva mantendo a
   cadência e colapsando uma duplicata em 2026-12-18, mais um alerta
   por issue cuja entrega a um humano continua não observada; a

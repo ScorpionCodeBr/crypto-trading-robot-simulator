@@ -19,7 +19,7 @@
 # still move -- named residue, not hidden.
 #
 # To update: pip download --only-binary=:all: "requests>=2.31"
-# "pytest>=7.0" "setuptools>=61" on Linux x86_64 / CPython 3.12,
+# "pytest>=7.0" "setuptools>=77" on Linux x86_64 / CPython 3.12,
 # rewrite the versions and sha256sum hashes below from the
 # downloaded wheels, and prove the new lock in read-only CI on a
 # branch before it reaches the scheduled workflow. Never edit a
