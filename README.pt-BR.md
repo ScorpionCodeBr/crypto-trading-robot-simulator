@@ -246,7 +246,7 @@ executados e o relatório do backtest.
 
 ## Estrutura
 
-58 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
+59 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
 teste (`tests/test_readme_estrutura.py`) falha quando um módulo entra
 ou sai sem esta lista acompanhar, então ela não fica velha em silêncio
 de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
@@ -318,6 +318,7 @@ de novo — em 2026-12-18 ela listava 10 módulos e o pacote tinha 51.
   portao-p2, funding-evidencia, funding-coletar), `painel.py` (painel
   só leitura com todos os modelos, taxas, relógios do portão e a
   coorte do robô simulado na ordem do pré-registro, nunca ranking),
+  `painel_html.py` (painel HTML estático e offline de saúde, só leitura),
   `relatorio_coorte.py` (relatório da coorte, só leitura, em
   português), `relatorio.py` e `relatorio_financeiro.py` (relatórios
   HTML, sem dependências externas), `autoavaliacao.py` (o relatório do
