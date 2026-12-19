@@ -88,11 +88,19 @@ def _problema(carteira, status="morto", leitura="x" * 200):
             "ultimo_ciclo": None}
 
 
+def _registro(estado):
+    # Empty committed registry (item 17, 2026-12-18): these fixtures
+    # judge the tree's own breakage, not a missing registry.
+    (estado / "registro_carteiras.json").write_text(
+        '{"sleeves": [], "aposentadas": []}', encoding="utf-8")
+
+
 # --- the checker must never die of the tree it is checking -------------------
 
 def test_nul_in_manifesto_name_alerts_by_name_never_a_traceback(tmp_path):
     estado = tmp_path / "state"
     (estado / "coorte_robo").mkdir(parents=True)
+    _registro(estado)
     (estado / "coorte_robo" / "manifesto.json").write_text(
         json.dumps({"teses": ["a\x00b"], "reguas": []}), encoding="utf-8")
     resultado = verificar_carteiras(estado, CONTROLE, AGORA)
@@ -102,6 +110,7 @@ def test_nul_in_manifesto_name_alerts_by_name_never_a_traceback(tmp_path):
 def test_non_utf8_sleeve_directory_still_fingerprints_and_alerts(tmp_path):
     estado = tmp_path / "state"
     (estado / "sleeves").mkdir(parents=True)
+    _registro(estado)
     os.mkdir(os.fsencode(estado / "sleeves") + b"/bad\xffname")
     resultado = verificar_carteiras(estado, CONTROLE, AGORA)
     assert len(resultado["problemas"]) == 1
@@ -116,6 +125,7 @@ def test_unreadable_sleeves_directory_is_named_not_raised(tmp_path,
                                                            monkeypatch):
     estado = tmp_path / "state"
     (estado / "sleeves" / "dca").mkdir(parents=True)
+    _registro(estado)
     real = Path.iterdir
 
     def negado(self):

@@ -67,6 +67,11 @@ def _estado(tmp_path, nomes=()):
             f"2026-12-20T{h:02d}:25:00+00:00,10000,10000,0.0,"
             f"{ROTULO},0,0.0,0.0\n" for h in range(12)),
         encoding="utf-8")
+    # The committed registry (item 17, 2026-12-18), empty: these
+    # fixtures judge recorded wallets; the registry's own tests are
+    # test_registro_carteiras.
+    (estado / "registro_carteiras.json").write_text(
+        '{"sleeves": [], "aposentadas": []}', encoding="utf-8")
     if nomes:
         (estado / "coorte_robo" / "manifesto.json").write_text(
             json.dumps({"rotulo": ROTULO, "teses": list(nomes),

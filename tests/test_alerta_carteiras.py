@@ -63,6 +63,11 @@ def _csv(caminho, horas, ultima=None):
 def _estado(tmp_path, controle=range(0, 12)):
     estado = tmp_path / "state"
     _csv(estado / "evolucao.csv", controle)
+    # The committed registry (item 17, 2026-12-18), empty: these
+    # fixtures judge recorded wallets; the registry's own tests are
+    # test_registro_carteiras.
+    (estado / "registro_carteiras.json").write_text(
+        '{"sleeves": [], "aposentadas": []}', encoding="utf-8")
     return estado
 
 
@@ -177,7 +182,7 @@ def test_um_ciclo_e_legitimo_e_parada_por_desenho_grava_linha(tmp_path):
     saude = verificar(estado / "evolucao.csv", AGORA)
     resultado = verificar_carteiras(estado, saude["instantes"], AGORA)
     assert resultado == {"verificadas": 3, "problemas": [],
-                         "nao_verificado": None}
+                         "aposentadas": [], "nao_verificado": None}
 
 
 def test_saudavel_imprime_e_escreve_exatamente_o_de_antes(tmp_path, capsys):

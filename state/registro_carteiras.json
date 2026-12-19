@@ -1,0 +1,82 @@
+{
+  "rotulo": "paper trading only; expected sleeves generated from the strategy code by scripts/gerar_registro_carteiras.py; retirements are dated human decisions, never generated",
+  "sleeves": [
+    {
+      "nome": "take_profit",
+      "esperada_desde": "2026-12-06T21:12:41.367248+00:00"
+    },
+    {
+      "nome": "reversao",
+      "esperada_desde": "2026-12-06T21:12:41.367248+00:00"
+    },
+    {
+      "nome": "entrada_antecipada",
+      "esperada_desde": "2026-12-07T01:22:43.532779+00:00"
+    },
+    {
+      "nome": "so_long",
+      "esperada_desde": "2026-12-07T01:22:43.532779+00:00"
+    },
+    {
+      "nome": "buy_and_hold",
+      "esperada_desde": "2026-12-13T04:33:23.873677+00:00"
+    },
+    {
+      "nome": "dca",
+      "esperada_desde": "2026-12-13T04:33:23.873677+00:00"
+    },
+    {
+      "nome": "tese_antiga",
+      "esperada_desde": "2026-12-13T04:33:23.873677+00:00"
+    },
+    {
+      "nome": "score_baixo",
+      "esperada_desde": "2026-12-13T04:33:23.873677+00:00"
+    },
+    {
+      "nome": "momentum_forte",
+      "esperada_desde": "2026-12-13T04:33:23.873677+00:00"
+    },
+    {
+      "nome": "controle_saida_regime_candidato",
+      "esperada_desde": "2026-12-16T03:39:07.971446+00:00"
+    },
+    {
+      "nome": "rompimento_donchian",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "cruzamento_medias",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "rsi_reversao",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "momentum_top5",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "volatilidade_alvo",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "paridade_risco",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "caixa_inteligente",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "dca_queda",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    },
+    {
+      "nome": "tendencia_trailing",
+      "esperada_desde": "2026-12-17T16:23:34.288303+00:00"
+    }
+  ],
+  "aposentadas": []
+}
