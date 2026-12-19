@@ -96,7 +96,7 @@ def saude_do_ciclo(instantes: list[datetime], agora: datetime,
     ultimo = ordenados[-1]
     idade_h = (agora - ultimo).total_seconds() / 3600
     lacunas = [(b - a).total_seconds() / 3600
-               for a, b in zip(ordenados, ordenados[1:])]
+               for a, b in zip(ordenados, ordenados[1:], strict=False)]
     maior = max(lacunas) if lacunas else None
     # Missed = whole cadences skipped inside gaps beyond 1.5x cadence.
     perdidos = sum(max(0, round(g / cadencia_horas) - 1)

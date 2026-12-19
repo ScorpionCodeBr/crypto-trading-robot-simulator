@@ -407,7 +407,7 @@ def beta_e_estresse(series: list[SeriePrecos], posicoes_usd: dict[str, float],
             continue
         mx, my = statistics.mean(x), statistics.mean(y)
         covariancia = statistics.mean([(a - mx) * (b - my)
-                                       for a, b in zip(x, y)])
+                                       for a, b in zip(x, y, strict=True)])
         betas[moeda] = round(covariancia / variancia, 3)
     total = caixa_usd + sum(posicoes_usd.values())
     sem_beta = sorted(m for m in posicoes_usd if betas.get(m) is None)

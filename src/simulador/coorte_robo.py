@@ -215,7 +215,7 @@ def volatilidade_diaria(serie) -> tuple[float, str]:
     default, labelled. Deterministic; the open day never enters."""
     precos = [p for p in serie.precos[-31:]
               if isinstance(p, (int, float)) and math.isfinite(p) and p > 0]
-    retornos = [b / a - 1.0 for a, b in zip(precos, precos[1:])]
+    retornos = [b / a - 1.0 for a, b in zip(precos, precos[1:], strict=False)]
     if len(retornos) >= 10:
         vol = statistics.pstdev(retornos)
         if math.isfinite(vol) and vol > 0:

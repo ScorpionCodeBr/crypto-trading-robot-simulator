@@ -213,7 +213,7 @@ def _picos_24h_anteriores(pontos):
 
 def _pior_dia(pontos: list[tuple[datetime, float]]):
     pior = None
-    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos)):
+    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos), strict=True):
         if pico is not None and pico > 0:
             mudanca = (valor / pico - 1) * 100
             pior = mudanca if pior is None else min(pior, mudanca)
@@ -225,7 +225,7 @@ def _perdas_sem_pausa(pontos, pausas, limite_pct=10.0):
     governor pause in [t-24h, t+4h]."""
     ordenadas = sorted(pausas)  # existence in an interval: order-free
     descobertas = []
-    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos)):
+    for (quando, valor), pico in zip(pontos, _picos_24h_anteriores(pontos), strict=True):
         if pico is None or pico <= 0:
             continue
         mudanca = (valor / pico - 1) * 100
@@ -247,7 +247,7 @@ def coletar_tese(evolucao: Path, historico: Path,
               if l["_quando"] >= inicio]
     retorno, drawdown = _retorno_e_drawdown(pontos)
     lacunas = [(b[0] - a[0]).total_seconds() / 3600
-               for a, b in zip(pontos, pontos[1:])]
+               for a, b in zip(pontos, pontos[1:], strict=False)]
     tem_short = any(l["acao"] in ("short", "funding") for l in linhas)
     pausas = [l["_quando"] for l in linhas
               if l["motivo"].startswith("buy paused by the risk governor")]

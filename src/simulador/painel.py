@@ -285,7 +285,7 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
     for r in historico:
         r["_instante"] = _instante(r["quando"], "o histórico")
     tempos = [_instante(r["quando"], "a evolução") for r in evolucao]
-    if any(b <= a for a, b in zip(tempos, tempos[1:])):
+    if any(b <= a for a, b in zip(tempos, tempos[1:], strict=False)):
         # Appended per cycle, the evolution only means "last row =
         # final state" while it strictly increases. Out of order, the
         # panel printed an older US$ 12,000 over a newer US$ 8,000,
@@ -412,7 +412,7 @@ def resumir_modelo(nome: str, pasta: Path, config=DEFAULT_CONFIG,
                       if evolucao and ultima.get("caixa_usd") not in (None, "")
                       else None)
     lacunas = [(b - a).total_seconds() / 3600
-               for a, b in zip(tempos, tempos[1:])]
+               for a, b in zip(tempos, tempos[1:], strict=False)]
     avisos = []
     if abertas and not estado.get("trades") and not taxas_pagas:
         avisos.append(

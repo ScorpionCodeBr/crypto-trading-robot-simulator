@@ -473,7 +473,7 @@ def julgar_tese(nome: str, pasta: Path, fita,
                         "inesperado, julgamento recusado até ser entendido"}
     fim = tempos[-1]
     dias = int((fim - inicio).total_seconds() // 86400)
-    lacunas = [(b - a).total_seconds() / 3600 for a, b in zip(tempos, tempos[1:])]
+    lacunas = [(b - a).total_seconds() / 3600 for a, b in zip(tempos, tempos[1:], strict=False)]
     amostra = contar_fechados_e_eventos(historico, nome)
     piso_amostra = (amostra["fechados"] >= criterio["fechados_minimos"]
                     if "fechados_minimos" in criterio

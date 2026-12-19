@@ -233,7 +233,7 @@ def _ler_fita(caminho: Path, campo: str | None = None) -> dict:
                     f"{caminho}: record {indice} has {len(registro)} "
                     f"fields under a {len(cabecalho)}-field header; "
                     "a misaligned tape is understood first")
-            linha = dict(zip(cabecalho, registro))
+            linha = dict(zip(cabecalho, registro, strict=True))
             linhas.append((linha.get(campo), bruto, linha))
     else:
         for dados, bruto, numero in _registros_jsonl(caminho):
@@ -418,7 +418,7 @@ def _provar_equivalencia(original: Path, quente: Path, fita: dict) -> dict:
             lidas, stats = ler_segmentado(quente, desde=desde, ate=ate,
                                           com_stats=True)
             certas = [linha for (quando, _b, _l), linha
-                      in zip(fita["registros"], esperadas)
+                      in zip(fita["registros"], esperadas, strict=True)
                       if (desde is None or quando >= desde)
                       and (ate is None or quando <= ate)]
             janelas.append({"desde": desde.isoformat() if desde else None,
@@ -590,7 +590,7 @@ def ler_segmentado(quente: Path, desde: datetime | None = None,
                             f"fields under a {len(cabecalho)}-field "
                             "header; the reader refuses rather than "
                             "silently truncating or blanking fields")
-                    linhas.append(dict(zip(cabecalho, registro)))
+                    linhas.append(dict(zip(cabecalho, registro, strict=True)))
         else:
             for dados, _bruto, _n in _registros_jsonl(parte):
                 if dados is not None:
@@ -703,7 +703,7 @@ def _medir(caminho: Path, agora: datetime) -> dict:
                     cabecalho = registro
                     continue
                 if registro:
-                    yield dict(zip(cabecalho, registro)).get(campo)
+                    yield dict(zip(cabecalho, registro, strict=True)).get(campo)
         textos = (textos_csv() if caminho.suffix == ".csv" else
                   (d.get(campo) for d, _b, _n in _registros_jsonl(caminho)
                    if d is not None))
