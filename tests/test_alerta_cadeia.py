@@ -326,7 +326,7 @@ class _Resposta:
     def __init__(self, corpo=b"", erro=None):
         self.corpo, self.erro = corpo, erro
 
-    def read(self):
+    def read(self, _limite=-1):
         if self.erro is not None:
             raise self.erro
         return self.corpo

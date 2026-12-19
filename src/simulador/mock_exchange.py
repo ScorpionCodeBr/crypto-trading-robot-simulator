@@ -32,11 +32,11 @@ class InMemoryExchangeTransport:
     """Scriptable, deterministic, no network, no account, no key."""
 
     def __init__(self, exchange_info, server_time_ms=1_700_000_000_000,
-                 fill_prices=None, paths=ExchangePaths()):
+                 fill_prices=None, paths=None):
         self.exchange_info_document = exchange_info
         self._server_time = server_time_ms
         self.fill_prices = dict(fill_prices or {})
-        self.paths = paths
+        self.paths = ExchangePaths() if paths is None else paths
         self.orders: dict[str, dict] = {}   # client order id -> record
         self.calls: list[tuple] = []
         self.executions = 0                 # orders actually accepted

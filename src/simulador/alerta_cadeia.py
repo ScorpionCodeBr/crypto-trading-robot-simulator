@@ -97,6 +97,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -269,9 +270,19 @@ def corpo_da_issue(saude: dict, dono: str,
 
 # --- host API (thin; tests inject a fake with the same ``pedir``) --------
 
+_MAX_RESPOSTA_BYTES = 10 * 1024 * 1024
+
+
 class ApiHost:
     def __init__(self, token: str, repositorio: str,
                  base: str = "https://api.github.com"):
+        partes = urllib.parse.urlsplit(base)
+        if partes.scheme not in ("https", "http") or (
+            partes.scheme == "http"
+            and partes.hostname not in ("127.0.0.1", "localhost", "::1")
+        ):
+            raise ValueError(
+                f"esquema de URL nao permitido para ApiHost: {base!r}")
         self._token = token
         self._repo = repositorio
         self._base = base.rstrip("/")
@@ -298,7 +309,12 @@ class ApiHost:
         # not a host failure, and must not be dressed as one.
         try:
             with urllib.request.urlopen(pedido, timeout=30) as resposta:
-                texto = resposta.read().decode()
+                bruto = resposta.read(_MAX_RESPOSTA_BYTES + 1)
+            if len(bruto) > _MAX_RESPOSTA_BYTES:
+                raise ErroApi(
+                    f"{metodo} {caminho}: resposta excedeu "
+                    f"{_MAX_RESPOSTA_BYTES} bytes")
+            texto = bruto.decode()
             return json.loads(texto) if texto.strip() else None
         except (OSError, http.client.HTTPException, ValueError,
                 RecursionError) as erro:
