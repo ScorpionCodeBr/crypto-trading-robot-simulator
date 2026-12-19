@@ -86,11 +86,30 @@ gate. Paper trading only; no model has proven anything.
     past), and a future cycle record is refused in honest words (same
     refused/accepted set proven over 16 offsets, first accepted instant
     named; releasing it early stays a dated decision). Still open by
-    policy or risk: different-files merge of one wallet (tested policy,
-    scope is a dated choice), flock timeout, and pinning (inventoried
-    2026-12-18: moving action tags, unpinned pip/dev dependencies
-    executed with the write token in the scheduled workflow, no
-    lockfile; verified SHAs and a read-only CI proof first, never blind).
+    policy or risk at that point: different-files merge of one wallet
+    (tested policy, scope is a dated choice), flock timeout, and
+    pinning. Built later 2026-12-18 (0.7.15): pinning, exactly as
+    inventoried -- checkout v4.4.0, setup-python
+    v5.6.0 and upload-artifact v4.6.2 pinned to full
+    commit SHAs verified two ways at the official source, in all four
+    workflows with the update path written in their headers; workflow
+    dependencies hash-locked (11 packages, `--require-hashes`, no
+    unpinned pip upgrade, editable install `--no-deps
+    --no-build-isolation`; the scheduled cycle keeps pytest because
+    it runs the suite as its gate); a guard test refuses a moving
+    tag, an unpinned install or a hashless lock line. Proof before
+    landing: read-only run 50416881268 (locked install, full suite,
+    demo, temporary artifact upload; success, proof branch deleted)
+    and the branch CI run 50417214170, success. OPERACAO.md carries
+    the SHAs and the honest residue: the 3.12 patch and
+    `ubuntu-latest` still move, the lock is Linux x86_64 / 3.12 (a
+    runner change fails red, not silently), and the pinned majors
+    ride the deprecated Node 20 the runner forces to 24 -- that
+    major raise is named in the code queue below. The first
+    write-token cycle on the pins is still an observation to read,
+    not a claim here. Still open in this item, by policy only: the
+    different-files merge of one wallet and the flock without
+    timeout.
 14. **Score design, next sample.** A constant series scores 67.5
     (maximum volatility/stability plus neutrals; the control is held
     by its minimum gain), a finite absurd price scores too, and a
@@ -126,7 +145,10 @@ gate. Paper trading only; no model has proven anything.
    sleeve registry (a code-declared sleeve that never recorded, and
    a directory deleted whole, are not detectable) and a retirement
    registry (a retired or switched-off wallet reads as silence on
-   purpose). Live delivery to a human remains unobserved.
+   purpose). Live delivery to a human remains unobserved. The
+   2026-12-18 21:02 (-03) attempt at the two registries stopped
+   before editing anything, on an execution-risk check over its
+   worktree; no file, no test, the item stands wholly open.
 
 18. **Cohort tape growth is linear and uncapped, and every reader
     inherits it.** Measured 2026-12-18 (SPEED.md): 90 hourly days x 14
@@ -215,14 +237,57 @@ chain log still names every problem wallet, one bounded line each, as
 the issue promises — the count is uncapped there on purpose; the
 issue and the refusal are the capped surfaces.
 
+Built 2026-12-18 (0.7.15, the last line this queue named, beside
+item 13's pinning above): the last unbounded refusal text. The
+identity reason's own 200-character ceiling and mechanism now hold
+every reason `problema_linha_coorte` returns -- an invalid `chave`
+or `ciclo` repr'd whole (a million-character value made a
+1,000,036-character refusal in 1.728 ms CPU; now 200 characters in
+0.003 ms), and two same-family finds on the same surface: the
+nested wallet reason under `carteira_depois` and a non-finite tape
+literal with a million digits before the point. An integer past
+the interpreter's string-conversion limit refuses instead of
+crashing the refusal. `alerta_ciclo`'s unreadable reading carries
+named ceilings (500 for the reading, 200 for the path, tail first
+so the file stays named, the error's head kept where the errno
+lives), rendered inert, file and error still named (20,223 to 500
+characters on the hostile shape); the CLI's unparseable-row warning
+names the same path the same way. Equivalence over a frozen copy
+of the real state: all 14 tape loads, cohort report JSON and text,
+the alert, its missing-record reading and its CLI byte-identical;
+a 57-case table with the accepted/refused set identical, every
+reason that already fit (40, boundaries included) byte-identical,
+the giant reasons 200 at most with the cut named, and giant but
+valid values still valid.
+
 Still named, no dated decision needed:
 
-- The last unbounded refusal text, one small wording slice with
-  equivalence: `problema_linha_coorte` still reprs an invalid `chave`
-  or `ciclo` whole (control-safe, but a giant value makes a giant
-  cycle refusal, the same family as the identity reason capped in
-  0.7.14), and `alerta_ciclo.verificar`'s unreadable reading carries
-  the evolution path and the OS error raw into the log and the issue
-  body. The path is operator- or workflow-fixed, not tree text, so
-  that half is diagnostics hygiene, not an injection door; bound and
-  render inert without losing the named file or the error.
+- The shared wallet question itself, one slice with its own
+  equivalence across callers: `agente.problema_carteira` still
+  builds a giant `caixa_usd` repr in memory before the 0.7.15 cut
+  (linear, about 1.7 ms per million characters -- the refusal text
+  is bounded, that intermediate is not), a coin name can carry a
+  control character inside the 200 (bounded, not inert; an ESC
+  survives into the cohort reason), and its other borders (state,
+  journal) plus the key repr in the cohort report reader have no
+  ceiling on the exception text. Fixing the shared question moves
+  wording at several callers at once, which is why it was not
+  folded into the refusal slice; prove accepted/refused and every
+  fitting reason identical at each caller.
+- Raise the pinned actions off the deprecated Node 20 (item 13):
+  checkout and setup-python's pinned majors declare Node 20, which
+  the runner now forces to 24. A major raise is its own slice with
+  the same two-way SHA verification and read-only CI proof before
+  any write-token workflow changes, done before the host removes
+  the forcing -- not a pin edit slipped into another round.
+- Item 17's two registries (committed sleeve registry, retirement
+  registry), wholly open; the 2026-12-18 attempt stopped before
+  editing (see item 17).
+
+Justified non-caps and hygiene residue, recorded so they are not
+reopened as finds: the raw path in the tape refusals
+(`ler_cauda`/`ler_todos`/`cometer`) is code- or operator-fixed,
+bounded by the filesystem, and reaches a log only;
+`reconciliar_ciclo` can name a giant coin or fill from the cycle's
+own data (the cycle's record, not tree text a stranger plants);
+`--agora` is the operator's own argv and already control-safe.

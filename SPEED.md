@@ -590,6 +590,24 @@ whole in that proof (locked install, full test suite, synthetic demo,
 artifact upload, all success); its wall time on a hosted runner is
 not a number this file compares, and no ceiling changed.
 
+The same round's other front (0.7.15) did change a code path: the
+last unbounded refusal text. Measured on the hostile shapes,
+before against after: a cohort cycle refusal over a
+million-character value went from 1,000,036 characters in 1.728 ms
+CPU to 200 characters in 0.003 ms (the identity reason's own
+200-character ceiling now holds every reason that question
+returns, cut before scanning); the cycle alert's unreadable
+reading went from 20,223 characters to its 500-character ceiling,
+the file and the error still named, rendered inert. Equivalence
+over a frozen copy of the real state: tape loads, cohort report
+JSON and text, the alert and its CLI byte-identical; in a 57-case
+table the accepted/refused set is identical and every reason that
+already fit is byte-identical. One linear residue stays named in
+DATED_QUEUE.md: the shared wallet question still builds a giant
+cash repr in memory before the cut (about 1.7 ms per million
+characters), so the refusal text is bounded while that one
+intermediate is not yet.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |

@@ -137,7 +137,9 @@ creation; subsequent cycles drift +61–62 min each). Then poll:
 # wait for a run id newer than the current one, then for its checkout
 gh run list --workflow agendado.yml --limit 1 --json databaseId,createdAt
 gh run view <id> --json jobs --jq '.jobs[0].steps[] | [.name,.conclusion] | @tsv'
-# as soon as "Run actions/checkout@v4" is success (poll every 3-5 s):
+# as soon as "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+# is success (poll every 3-5 s; the step name carries the pinned
+# SHA since 0.7.15 -- read it from the workflow, it moves with a pin update):
 git push origin HEAD:main        # never force
 ```
 

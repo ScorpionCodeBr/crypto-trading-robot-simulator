@@ -111,10 +111,10 @@ jobs:
   alerta:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Alert if the hourly cycle went silent
@@ -522,3 +522,42 @@ about 3.7 ms of CPU (1.6 to 5.4 ms median, bounded tails per wallet;
 500 stopped wallets read in about 58 ms with the listing capped). Code
 and offline tests only: S20/R12 still wait on the same human-delivery
 observation as above. Paper trading only.
+
+## Update 2026-12-18 (pinning, 0.7.15): no moving tag executes here
+
+Item 13's pinning half is built. Every action in all four workflows
+is pinned to a full commit SHA, resolved from the official
+repository two ways (the moving tag ref and the exact release tag
+pointing at the same commit), never copied blind:
+checkout v4.4.0 `11d5960a326750d5838078e36cf38b85af677262`,
+setup-python v5.6.0 `a26af69be951a213d495a4c3e4e4022e16d87065`,
+upload-artifact v4.6.2
+`ea165f8d65b6e75b540449e92b4886f43607fa02`. The workflow headers carry the
+update path, and `tests/test_pinning_workflows_2026_12_18.py`
+refuses a moving tag, an unpinned install line, or a lock line
+without its hash. The historical snippet above is shown with the
+current pins; as first written it used the moving `v4`/`v5` tags,
+and the live checker has since grown the self-dispatch chain
+described in the updates between -- the workflow file, not that
+snippet, is the current truth.
+
+The installing workflows no longer upgrade pip unpinned or take
+open ranges with a write token: `.github/workflows/requirements-locked.txt`
+locks 11 packages to one version plus one SHA-256 each
+(`--require-hashes`), and the editable install runs `--no-deps
+--no-build-isolation`. The scheduled cycle still installs pytest
+on purpose: it runs the suite as its gate before trading. Proof
+before landing, read-only: run 50416881268 (locked install, full
+suite, demo and a temporary artifact upload, success; the proof
+branch was deleted), then the pinning branch's own CI run
+50417214170, success. Named residue, not hidden: the Python 3.12
+patch and the `ubuntu-latest` image still move; the lock is Linux
+x86_64 / CPython 3.12, so a runner change fails red and loud
+rather than silently; and these action majors run on the
+deprecated Node 20 that the runner now forces to 24 -- raising
+checkout/setup-python a major is its own slice with the same
+read-only proof, before the host removes the forcing
+(DATED_QUEUE.md). No workflow was dispatched for this change; the
+next hourly cycle is the first write-token run on the pins, and
+until it is read that is an observation still to make, not a
+claim. Paper trading only.
