@@ -2919,3 +2919,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-19T09:21:49.014609+00:00,stellar,parado,0.1211,49.6,no strong signal to trade,0.0,0.0,binance
 2026-12-19T09:21:49.014609+00:00,hedera-hashgraph,parado,0.0491,50.7,"high score, but expected gain 1.9% < minimum 2%",0.0,0.0,binance
 2026-12-19T09:21:49.014609+00:00,cosmos,parado,1.001,41.4,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,bitcoin,parado,46911.76,39.6,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,ethereum,parado,1562.27,56.6,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,solana,parado,59.91,44.1,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,cardano,parado,0.1353,55.9,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,chainlink,parado,8.005,57.9,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,binancecoin,parado,454.7,44.0,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,ripple,parado,0.7944,42.1,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,dogecoin,parado,0.0501,47.0,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,avalanche-2,parado,6.171,59.8,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,polkadot,parado,0.595,56.6,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,tron,parado,0.2829,65.1,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,litecoin,parado,43.68,67.3,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,near,parado,2.414,30.5,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,sui,parado,0.6148,49.4,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,uniswap,parado,4.456,62.2,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,aptos,parado,0.3832,57.7,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,arbitrum,parado,0.1114,64.9,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,stellar,parado,0.1201,49.6,no strong signal to trade,0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,hedera-hashgraph,parado,0.0489,50.7,"high score, but expected gain 1.9% < minimum 2%",0.0,0.0,binance
+2026-12-19T10:23:37.078952+00:00,cosmos,parado,0.993,41.4,no strong signal to trade,0.0,0.0,binance

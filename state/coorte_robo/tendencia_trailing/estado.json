@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-19T09:21:49.014609+00:00",
-  "ciclo": 16,
+  "chave": "2026-12-19T10:23:37.078952+00:00",
+  "ciclo": 17,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
@@ -45,7 +45,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10124.92,
+  "valor_total_usd": 10108.28,
   "taxas_acumuladas_usd": 3.6,
   "trades_total": 6,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
