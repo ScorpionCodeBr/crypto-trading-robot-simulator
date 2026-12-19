@@ -1,5 +1,15 @@
 name: Cycle dead-man's switch
 
+# Actions are pinned to full commit SHAs, never moving tags (item 13,
+# 2026-12-18): each SHA was resolved from the official actions/*
+# repository two ways -- the moving tag ref and the exact release tag
+# in the trailing comment pointing at the same commit -- and proved
+# in read-only CI on a branch before reaching any write-token
+# workflow. To update a pin: gh api repos/actions/<name>/git/ref/tags/<tag>,
+# confirm the exact release tag resolves to the same commit, prove it
+# in read-only CI first, then change every workflow together.
+# tests/test_pinning_workflows_2026_12_18.py refuses a moving tag.
+
 # The checker whose cadence this project controls (ruler R12,
 # reopened 2026-12-18). The hourly host schedule alone was mostly
 # dropped -- observed runs 2026-12-17T23:56Z, 2026-12-18T05:57Z
@@ -49,10 +59,10 @@ jobs:
     # blocking even the bootstrap schedule queued behind it.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       # Check FIRST, before any sleep, so an alert is never
