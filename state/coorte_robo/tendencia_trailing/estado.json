@@ -1,51 +1,51 @@
 {
-  "chave": "2026-12-19T00:07:29.037939+00:00",
-  "ciclo": 7,
+  "chave": "2026-12-19T01:09:06.708161+00:00",
+  "ciclo": 8,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
     "caixa_usd": 6400.0,
     "posicoes": {
+      "aptos": {
+        "preco_medio": 0.3643101159208902,
+        "qtd": 1645.301554,
+        "ciclo_entrada": 7,
+        "maior_fechamento": 0.3635
+      },
+      "arbitrum": {
+        "preco_medio": 0.1094264800137639,
+        "qtd": 5477.650382,
+        "ciclo_entrada": 7,
+        "maior_fechamento": 0.1095
+      },
+      "avalanche-2": {
+        "preco_medio": 6.076257518328927,
+        "qtd": 98.646247,
+        "ciclo_entrada": 7,
+        "maior_fechamento": 6.06
+      },
       "litecoin": {
         "preco_medio": 41.05058417999862,
         "qtd": 14.601497,
         "ciclo_entrada": 1,
         "maior_fechamento": 41.82
       },
-      "uniswap": {
-        "qtd": 137.246225,
-        "preco_medio": 4.367333225581476,
-        "ciclo_entrada": 7,
-        "maior_fechamento": 4.36
-      },
-      "aptos": {
-        "qtd": 1645.301554,
-        "preco_medio": 0.3643101159208902,
-        "ciclo_entrada": 7,
-        "maior_fechamento": 0.3635
-      },
       "polkadot": {
-        "qtd": 1024.331465,
         "preco_medio": 0.5851621478720277,
+        "qtd": 1024.331465,
         "ciclo_entrada": 7,
         "maior_fechamento": 0.584
       },
-      "avalanche-2": {
-        "qtd": 98.646247,
-        "preco_medio": 6.076257518328927,
+      "uniswap": {
+        "preco_medio": 4.367333225581476,
+        "qtd": 137.246225,
         "ciclo_entrada": 7,
-        "maior_fechamento": 6.06
-      },
-      "arbitrum": {
-        "qtd": 5477.650382,
-        "preco_medio": 0.1094264800137639,
-        "ciclo_entrada": 7,
-        "maior_fechamento": 0.1095
+        "maior_fechamento": 4.36
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10006.99,
+  "valor_total_usd": 10020.41,
   "taxas_acumuladas_usd": 3.6,
   "trades_total": 6,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

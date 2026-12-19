@@ -136,3 +136,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-18T22:04:13.913637+00:00,9585.6,10007.63,0.08,litecoin,3,1.8,0.0
 2026-12-18T23:05:48.434971+00:00,9585.6,10002.94,0.03,litecoin,3,1.8,0.0
 2026-12-19T00:07:29.037939+00:00,8785.6,10001.74,0.02,arbitrum;litecoin;uniswap,5,3.0,0.0
+2026-12-19T01:09:06.708161+00:00,8785.6,10008.03,0.08,arbitrum;litecoin;uniswap,5,3.0,0.0

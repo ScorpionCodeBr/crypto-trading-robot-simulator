@@ -1,11 +1,15 @@
 {
-  "chave": "2026-12-19T00:07:29.037939+00:00",
-  "ciclo": 7,
+  "chave": "2026-12-19T01:09:06.708161+00:00",
+  "ciclo": 8,
   "tese": "controle_saida_regime_candidato",
   "versao": "controle_saida_regime_candidato-v1",
   "carteira": {
     "caixa_usd": 6800.0,
     "posicoes": {
+      "arbitrum": {
+        "preco_medio": 0.10942731101235023,
+        "qtd": 7303.478379
+      },
       "litecoin": {
         "preco_medio": 41.05091633717321,
         "qtd": 19.468506
@@ -15,17 +19,13 @@
         "qtd": 2843.801742
       },
       "uniswap": {
-        "qtd": 182.993214,
-        "preco_medio": 4.3673750666891396
-      },
-      "arbitrum": {
-        "qtd": 7303.478379,
-        "preco_medio": 0.10942731101235023
+        "preco_medio": 4.3673750666891396,
+        "qtd": 182.993214
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10011.55,
+  "valor_total_usd": 10024.74,
   "taxas_acumuladas_usd": 3.2,
   "trades_total": 4,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
