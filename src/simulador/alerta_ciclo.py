@@ -82,6 +82,25 @@ from simulador.monitoramento import (
 CODIGOS = {"ok": 0, "atrasado": 1, "relogio": 1,
            "morto": 2, "sem_dados": 2, "ilegivel": 2}
 
+# The unreadable reading's ceiling (2026-12-18, the queue's last
+# unbounded refusal text). This line travels to the chain log and
+# into an issue body the host refuses past 65,536 characters, and it
+# carried the evolution path and the OS error raw and whole: a
+# 10,062-character path made a 20,223-character reading (the error
+# repeats the path), escape sequences, backticks and mentions
+# included. The path is operator- or workflow-fixed, not tree text,
+# so this is diagnostics hygiene, not an injection door -- but a
+# diagnostic nobody can read, or that can paint the terminal reading
+# it, is a defect all the same. 500 is the reconciliation listing's
+# own per-entry ceiling, restated here because this checker imports
+# no strategy code; the workflow's own relative path and its error,
+# and an ordinary absolute one, fit it whole, byte-identical.
+# The path keeps at most 200 of it, tail first, so the file stays
+# named; the error keeps the rest, head first, where the errno and
+# the message live.
+_TETO_LEITURA_ILEGIVEL = 500
+_TETO_CAMINHO_NA_LEITURA = 200
+
 _O_QUE_CONFERIR = (
     "What to check, in order: (1) the scheduled cycle's recent runs "
     "-- a red or cancelled run names its own cause; (2) whether the "
@@ -95,6 +114,63 @@ _O_QUE_CONFERIR = (
 )
 
 
+def _texto_inerte(texto: str) -> str:
+    """Text as an inert log/issue line, never markup or terminal paint.
+
+    The one-character-to-one map of ``alerta_carteiras.nome_seguro``
+    (the tests hold the two to the same answers), without its
+    80-character name ceiling: that ceiling is right for a wallet
+    name and would amputate the file off the end of a path and the
+    message off an OS error. The caller cuts before this scan, so a
+    giant path never makes the checker scan what it will not show.
+    """
+    return "".join(c if c.isprintable() and c not in "`<>@" else "?"
+                   for c in texto)
+
+
+def _cortado(texto: str, teto: int, *, cauda: bool = False) -> str:
+    """``texto`` within ``teto``, the cut named with its size.
+
+    Anything that fits comes back byte-identical. ``cauda`` keeps
+    the end -- a path's file -- instead of its start.
+    """
+    if len(texto) <= teto:
+        return texto
+    marca = f"...[{len(texto)} chars]"
+    sobra = max(teto - len(marca), 0)
+    return marca + texto[len(texto) - sobra:] if cauda \
+        else texto[:sobra] + marca
+
+
+def _caminho_na_leitura(caminho: Path) -> str:
+    """The record's path as a diagnostic names it: bounded, inert,
+    the file kept. An ordinary path is byte-identical."""
+    return _texto_inerte(_cortado(str(caminho),
+                                  _TETO_CAMINHO_NA_LEITURA, cauda=True))
+
+
+def _leitura_ilegivel(caminho_evolucao: Path, erro: Exception) -> str:
+    """Why the record could not be read, within the named ceiling.
+
+    A reading that already fit is the old words byte for byte, once
+    rendered inert; past the ceiling the path keeps its tail (the
+    file named, its size said) and the error the rest of the budget
+    from its head (the errno and the message, never a bare type).
+    """
+    antes = "cannot read "
+    depois = " -- health is unknown, which is an alert, not a pass"
+    caminho, detalhe = str(caminho_evolucao), str(erro)
+    if len(antes + caminho + ": " + detalhe + depois) \
+            <= _TETO_LEITURA_ILEGIVEL:
+        return (antes + _texto_inerte(caminho) + ": "
+                + _texto_inerte(detalhe) + depois)
+    caminho = _cortado(caminho, _TETO_CAMINHO_NA_LEITURA, cauda=True)
+    orcamento = (_TETO_LEITURA_ILEGIVEL
+                 - len(antes + caminho + ": " + depois))
+    return (antes + _texto_inerte(caminho) + ": "
+            + _texto_inerte(_cortado(detalhe, orcamento)) + depois)
+
+
 def verificar(caminho_evolucao: Path,
               agora: datetime | None = None) -> dict:
     """Health of the committed record, with the exit code attached."""
@@ -104,9 +180,7 @@ def verificar(caminho_evolucao: Path,
             linhas = list(csv.DictReader(f))
     except (OSError, UnicodeDecodeError, csv.Error) as erro:
         return {"status": "ilegivel", "codigo": CODIGOS["ilegivel"],
-                "leitura": f"cannot read {caminho_evolucao}: {erro} "
-                           "-- health is unknown, which is an alert, "
-                           "not a pass",
+                "leitura": _leitura_ilegivel(caminho_evolucao, erro),
                 "conferir": _O_QUE_CONFERIR}
     instantes = instantes_de_linhas(linhas)
     saude = saude_do_ciclo(instantes, agora)
@@ -224,8 +298,12 @@ def main(argv: list[str] | None = None) -> int:
           f"within one interval of crossing, plus host "
           f"runner-allocation delay (alerta_cadeia.limite_declarado)")
     if saude.get("linhas_sem_instante_valido"):
+        # The same path, the same treatment as the unreadable
+        # reading: raw here, an escape in an operator path still
+        # painted the terminal (2026-12-18).
         print(f"warning: {saude['linhas_sem_instante_valido']} row(s) "
-              f"with an unparseable timestamp in {args.evolucao}")
+              f"with an unparseable timestamp in "
+              f"{_caminho_na_leitura(args.evolucao)}")
     if saude["codigo"]:
         print(saude["conferir"])
     _imprimir_carteiras(carteiras)

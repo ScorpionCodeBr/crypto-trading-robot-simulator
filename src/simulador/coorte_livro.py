@@ -408,17 +408,36 @@ def _loads_finito(bruta: str):
     def flutuante(texto):
         valor = float(texto)
         if not math.isfinite(valor):     # 1e999 parses to inf in silence
-            raise _NaoFinito(texto)
+            # The literal itself can be the hostile text (measured
+            # 2026-12-18: a million digits before the point made a
+            # million-character refusal on both tape readers); it is
+            # named within the refusal ceiling below, its size said.
+            raise _NaoFinito(_texto_no_teto(texto, _TETO_MOTIVO_RECUSA))
         return valor
     return json.loads(bruta, parse_constant=constante,
                       parse_float=flutuante)
 
 
 # The ceiling the cohort report already puts on a wallet's error
-# (relatorio_coorte cuts at 200 characters); the identity reason fits
-# it whole, on every path, instead of being cut mid-name there and
-# running unbounded on the cycle path.
-_TETO_MOTIVO_IDENTIDADE = 200
+# (relatorio_coorte cuts at 200 characters); every reason this module
+# refuses a tape line with fits it whole, on every path, instead of
+# being cut mid-name there and running unbounded on the cycle path.
+# The identity reason first (0.7.14); the invalid ``chave``/``ciclo``
+# reprs, the nested wallet reason and a non-finite literal joined it
+# 2026-12-18 -- the same family, the same 200, no second pattern.
+_TETO_MOTIVO_RECUSA = 200
+
+
+def _texto_no_teto(texto: str, teto: int) -> str:
+    """``texto`` within ``teto``, the cut named with its size.
+
+    Anything that fits comes back byte-identical; past the ceiling
+    only the wording changes, never what is accepted or refused.
+    """
+    if len(texto) <= teto:
+        return texto
+    marca = f"...[{len(texto)} chars]"
+    return texto[:max(teto - len(marca), 0)] + marca
 
 
 def _repr_no_teto(valor, teto: int) -> str:
@@ -431,12 +450,32 @@ def _repr_no_teto(valor, teto: int) -> str:
     if isinstance(valor, str) and len(valor) > teto:
         texto, tamanho, cortada = repr(valor[:teto]), len(valor), True
     else:
-        texto, cortada = repr(valor), False
+        try:
+            texto = repr(valor)
+        except ValueError:
+            # An integer past the interpreter's string-conversion
+            # limit (or a container holding one) has no repr at all:
+            # the tape parser refuses it earlier, but a refusal must
+            # never crash on the value it exists to refuse.
+            texto = f"<{type(valor).__name__} too large to render>"
+        cortada = False
         tamanho = len(texto)
     if not cortada and len(texto) <= teto:
         return texto
     marca = f"...[{tamanho} chars]"
     return texto[:max(teto - len(marca), 0)] + marca
+
+
+def _recusa_do_valor(antes: str, valor) -> str:
+    """``antes + repr(valor) + ")"``, the whole reason in the ceiling.
+
+    One budget, not a cut after the fact: a reason that already fit
+    the 200 is byte-identical, boundary included, because its repr
+    already fit the budget the fixed words leave.
+    """
+    return (antes
+            + _repr_no_teto(valor, _TETO_MOTIVO_RECUSA - len(antes) - 1)
+            + ")")
 
 
 def problema_identidade_tese(linha: dict, tese: str) -> str | None:
@@ -464,13 +503,13 @@ def problema_identidade_tese(linha: dict, tese: str) -> str | None:
     if encontrada == tese:
         return None
     antes, meio, depois = "tese is ", ", not this wallet (", ")"
-    estranha = _repr_no_teto(encontrada, _TETO_MOTIVO_IDENTIDADE)
-    propria = _repr_no_teto(tese, _TETO_MOTIVO_IDENTIDADE)
+    estranha = _repr_no_teto(encontrada, _TETO_MOTIVO_RECUSA)
+    propria = _repr_no_teto(tese, _TETO_MOTIVO_RECUSA)
     if len(antes + estranha + meio + propria + depois) \
-            <= _TETO_MOTIVO_IDENTIDADE:
+            <= _TETO_MOTIVO_RECUSA:
         return antes + estranha + meio + propria + depois
     propria = _repr_no_teto(tese, 60)
-    orcamento = (_TETO_MOTIVO_IDENTIDADE
+    orcamento = (_TETO_MOTIVO_RECUSA
                  - len(antes + meio + propria + depois))
     return (antes + _repr_no_teto(encontrada, orcamento)
             + meio + propria + depois)
@@ -501,6 +540,15 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
     wallet alert and the idempotent-tape guard read with ``.get``
     only, and replay guards fill fields before indexing them, so a
     report-only field still never stops a live thesis.
+
+    Every reason fits the 200-character refusal ceiling whole
+    (2026-12-18, the queue's last unbounded refusal text): an invalid
+    ``chave`` or ``ciclo`` was repr'd entire -- control-safe, but a
+    million-character value made a million-character cycle refusal --
+    and the nested wallet reason carried a giant cash repr or coin
+    name the same way. Only the wording past the ceiling changes, the
+    cut named with its size; what is accepted or refused, and every
+    reason that already fit, are exactly what they were.
     """
     from datetime import datetime
 
@@ -516,14 +564,15 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
             return identidade
     chave = linha.get("chave")
     if not isinstance(chave, str) or not chave:
-        return f"chave is not a cycle timestamp ({chave!r})"
+        return _recusa_do_valor("chave is not a cycle timestamp (", chave)
     try:
         datetime.fromisoformat(chave.replace("Z", "+00:00"))
     except ValueError:
-        return f"chave is not a readable timestamp ({chave!r})"
+        return _recusa_do_valor(
+            "chave is not a readable timestamp (", chave)
     ciclo = linha.get("ciclo")
     if isinstance(ciclo, bool) or not isinstance(ciclo, int) or ciclo < 1:
-        return f"ciclo is not a positive integer ({ciclo!r})"
+        return _recusa_do_valor("ciclo is not a positive integer (", ciclo)
     if not _finito(linha.get("valor_total_usd")):
         return "valor_total_usd is not a finite number"
     if not _finito(linha.get("taxas_acumuladas_usd")):
@@ -549,7 +598,15 @@ def problema_linha_coorte(linha, tese: str | None = None) -> str | None:
         # stays problema_carteira's, cooldowns stay optional.
         return "carteira_depois: posicoes is missing"
     problema = problema_carteira(carteira)
-    return f"carteira_depois: {problema}" if problema else None
+    if not problema:
+        return None
+    # The wallet question names the field first and the hostile text
+    # after it (a giant cash repr, a million-character coin), so the
+    # head is what a cut keeps; the shared question itself, and its
+    # other boundaries, are untouched.
+    antes = "carteira_depois: "
+    return antes + _texto_no_teto(problema,
+                                  _TETO_MOTIVO_RECUSA - len(antes))
 
 
 def ler_cauda_ciclos(caminho: Path,
