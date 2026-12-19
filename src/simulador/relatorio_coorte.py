@@ -268,13 +268,13 @@ def _ler_fita(caminho: Path, tese: str) -> tuple[list, list, list]:
             + ", ".join(sorted(c.isoformat() for c in repetidas))
             + "): a mesma linha conta trades duas vezes e pode cruzar "
               "o piso sem trade novo")
-    if any(b < a for a, b in zip(instantes, instantes[1:])):
+    if any(b < a for a, b in zip(instantes, instantes[1:], strict=False)):
         bloqueios.append("fita fora de ordem: um ciclo antigo depois "
                          "de um novo, então a última linha não é o "
                          "último ciclo")
     elif len(instantes) > 1:
         gap = max((b - a).total_seconds() / 86400
-                  for a, b in zip(instantes, instantes[1:]))
+                  for a, b in zip(instantes, instantes[1:], strict=False))
         if gap > _GAP_NOMEADO_DIAS:
             avisos.append(f"maior lacuna interna de {gap:.1f} dias "
                           "entre ciclos (idade de calendário não é "
@@ -397,7 +397,7 @@ def _pior_dia(linhas: list) -> float | None:
     for linha in linhas:
         por_dia[_instante(linha["chave"]).date()] = linha["valor_total_usd"]
     valores = [por_dia[d] for d in sorted(por_dia)]
-    mudancas = [(b - a) / a * 100 for a, b in zip(valores, valores[1:]) if a]
+    mudancas = [(b - a) / a * 100 for a, b in zip(valores, valores[1:], strict=False) if a]
     return round(min(mudancas), 2) if mudancas else None
 
 
@@ -635,7 +635,7 @@ def _pbo(teses: list, fitas: dict, nascimento: str, capital: float) -> dict:
                 cursor += 1
             valores.append(lista[ultima][1] if ultima is not None
                            else capital)
-        retornos[nome] = [(b - a) / a for a, b in zip(valores, valores[1:])
+        retornos[nome] = [(b - a) / a for a, b in zip(valores, valores[1:], strict=False)
                           if a]
     if not retornos or len({len(v) for v in retornos.values()}) > 1:
         return {"pbo_pct": None,

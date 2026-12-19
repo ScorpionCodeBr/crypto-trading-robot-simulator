@@ -110,7 +110,7 @@ def coletar_evidencia_p2(caminho: Path = REGISTRO_PADRAO,
         reais.append(r)
     ciclos = sorted(_quando(r) for r in reais if r.get("tipo") == "ciclo")
     inicio = ciclos[0] if ciclos else None
-    for a, b in zip(ciclos, ciclos[1:]):
+    for a, b in zip(ciclos, ciclos[1:], strict=False):
         if b - a > timedelta(hours=48):
             inicio = b
     fim = ciclos[-1] if ciclos else None
