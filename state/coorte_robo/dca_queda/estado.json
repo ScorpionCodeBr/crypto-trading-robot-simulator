@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-19T15:31:59.245631+00:00",
-  "ciclo": 22,
+  "chave": "2026-12-19T16:33:38.598989+00:00",
+  "ciclo": 23,
   "tese": "dca_queda",
   "versao": "dca_queda-v1",
   "carteira": {
@@ -37,7 +37,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10066.34,
+  "valor_total_usd": 10060.48,
   "taxas_acumuladas_usd": 1.6,
   "trades_total": 4,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
