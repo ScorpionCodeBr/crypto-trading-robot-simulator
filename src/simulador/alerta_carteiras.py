@@ -71,24 +71,61 @@ issue instead of hiding behind the first failure. Recovery of the
 last wallet closes it and re-arms the switch.
 
 Expected wallets come from the committed record alone: the sleeve
-directories that exist, and the cohort manifesto's theses plus
-rulers. The strategy code is never imported -- a checker that
-imports the agent dies of exactly the broken-strategy failure it
-exists to report, and the checker installs nothing. The price,
-named rather than hidden:
+directories that exist, the committed registry below, and the cohort
+manifesto's theses plus rulers. The strategy code is never imported
+-- a checker that imports the agent dies of exactly the
+broken-strategy failure it exists to report, and the checker installs
+nothing.
 
-- a sleeve declared in code that never recorded a directory, and a
-  sleeve directory deleted whole, are **not detectable** here; a
-  committed sleeve registry (the cohort manifesto's counterpart)
-  would close that, and is left open as its own slice, not invented
-  inside an alert;
-- a wallet retired in code whose directory remains, a cohort thesis
-  stopped on version drift, and the cohort switched off by
-  environment all read as silence, because the record carries no
-  retirement or operator-off registry. Alerting is the safe side --
-  each is a wallet that stopped without a dated record saying so --
-  and a retirement registry is a policy decision left open, never a
-  guess in this module;
+The two registries item 17 left open, built 2026-12-18 as one
+committed file, ``state/registro_carteiras.json`` -- in the state
+root, never inside ``sleeves/``, so deleting that directory whole
+cannot delete the record that names it:
+
+- **Sleeves.** Each code-declared live sleeve, with the instant it
+  has been expected since. The roster is generated from the strategy
+  code (``scripts/gerar_registro_carteiras.py``) and a test pins it
+  to that code exactly, roster and order, so adding a sleeve without
+  the registry is red in CI instead of a silent hole here -- and
+  candidates declared in code but never live, like the cohort's
+  conditional thesis in its manifesto, are expected by nobody. A
+  registered sleeve with no directory alerts once two control cycles
+  after its expected-since have been offered, the same derived line
+  every wallet gets: the first cycle after a registration may have
+  checked out before it landed, the second cannot explain itself.
+  Never-recorded and deleted-whole are the same reading, named as
+  both, because the record cannot tell them apart. A recorded
+  directory nobody registered is still judged for silence: the
+  registry adds the expected, it never subtracts the recorded.
+- **Retirements.** A dated entry per retired or switched-off wallet
+  (``sleeve/<name>`` or ``cohort/<name>``, the effective instant, a
+  reason -- never the control, whose silence is the tree's). It
+  answers *silence only*: a retired wallet's missed cycles alert
+  nobody and it is named as retired, while a missing or unreadable
+  record, a future row, and a row recorded after the retirement are
+  still named problems a retirement never launders. An entry naming
+  no known wallet is a problem beside whatever its typo failed to
+  silence, so an entry lives while the wallet's registry, manifesto
+  or directory entry does; cleaning a wallet out whole is one dated
+  change that removes all of them. The effective instant is the
+  switch-off's own, at or after it lands, so a cycle already in
+  flight started before it.
+
+The registry is read strictly and distrusted whole: a missing file
+beside recorded wallets, a symlink, a file past the manifesto's own
+1 MiB cap, or any malformation (shape, typo'd or extra key, escaping
+name, duplicate, unparseable instant, reasonless retirement) is one
+named ``registro`` problem, and a malformed registry suppresses
+nothing and expects nothing -- every recorded wallet is still judged
+exactly as before it existed. Before birth (no sleeves, no cohort)
+its absence is not a failure. What still cannot be seen, named
+rather than hidden:
+
+- the registry, ``sleeves/`` and the cohort deleted together read as
+  before birth; the CI test above is what refuses that tree, not this
+  checker. A cohort thesis stopped on version drift, or the cohort
+  switched off by environment, still reads as silence until a dated
+  retirement entry says otherwise -- alerting is the safe side;
 - only each wallet's *last* row is judged, from a bounded tail
   (``_CAUDA_MAXIMA_BYTES``; the whole tape is never read). Earlier
   corruption, wrong values, a boolean cash or a wallet that records
@@ -129,6 +166,12 @@ TITULO_ISSUE_CARTEIRAS = ("Dead-man's switch: wallet silence "
 # the control's "six missed cycles is a stopped system".
 CICLOS_PERDIDOS_ALERTA = 2
 CICLOS_PERDIDOS_MORTO = 6
+# The committed sleeve + retirement registry (module docstring), in
+# the state root. "registro" is this module's own status -- a registry
+# that cannot be trusted, or a wallet contradicting it -- at the
+# unreadable code, without widening the control's CODIGOS.
+REGISTRO_CARTEIRAS = "registro_carteiras.json"
+_CODIGOS = {**CODIGOS, "registro": 2}
 # Bounded tail per wallet, the cohort tape's own tail window
 # (coorte_livro._CAUDA_BYTES): a last line that does not fit it is
 # already a record the cycle itself refuses, so it alerts by name
@@ -177,7 +220,7 @@ def _problema(carteira: str, status: str, leitura: str,
               ciclos_perdidos: int | None = None,
               ultimo_ciclo: str | None = None) -> dict:
     return {"carteira": carteira, "status": status,
-            "codigo": CODIGOS[status], "leitura": leitura,
+            "codigo": _CODIGOS[status], "leitura": leitura,
             "ciclos_perdidos": ciclos_perdidos,
             "ultimo_ciclo": ultimo_ciclo}
 
@@ -327,8 +370,14 @@ def _ciclos_perdidos(controle: list[datetime],
 
 def _julgar(carteira: str, instante: datetime | None, status: str | None,
             detalhe: str, controle: list[datetime],
-            agora: datetime) -> dict | None:
-    """One wallet against the control's cycles: a problem, or None."""
+            agora: datetime,
+            aposentada_em: datetime | None = None) -> dict | None:
+    """One wallet against the control's cycles: a problem, or None.
+
+    A dated retirement answers silence only (module docstring): the
+    unreadable and future readings above it are untouched, and a row
+    recorded after the retirement is its own named anomaly.
+    """
     if status:
         return _problema(carteira, status,
                          f"{detalhe}: health is unknown, which is an "
@@ -341,6 +390,17 @@ def _julgar(carteira: str, instante: datetime | None, status: str | None,
             f"timezone trouble, and its own duplicate guard refuses "
             f"cycles until time catches up",
             ultimo_ciclo=instante.isoformat())
+    if aposentada_em is not None:
+        if instante > aposentada_em:
+            return _problema(
+                carteira, "registro",
+                f"recorded a cycle at {instante.isoformat()}, after "
+                f"its dated retirement at "
+                f"{aposentada_em.isoformat()}: either the wallet is "
+                f"running again or the registry is wrong, and neither "
+                f"is a silence to swallow",
+                ultimo_ciclo=instante.isoformat())
+        return None  # retired: missed cycles are the dated record's
     perdidos = _ciclos_perdidos(controle, instante)
     if perdidos < CICLOS_PERDIDOS_ALERTA:
         return None  # current, ahead, or the guard's one legit cycle
@@ -356,7 +416,8 @@ def _julgar(carteira: str, instante: datetime | None, status: str | None,
 
 
 def _carteira_de_arquivo(carteira: str, caminho: Path, ler,
-                         controle, agora) -> dict | None:
+                         controle, agora,
+                         aposentada_em=None) -> dict | None:
     """One wallet's record file, every failure named, none raised.
 
     A symlink is refused rather than followed: the committed record
@@ -386,29 +447,135 @@ def _carteira_de_arquivo(carteira: str, caminho: Path, ler,
                          f"cannot read {caminho.name} "
                          f"({type(erro).__name__}): health is unknown, "
                          f"which is an alert, not a pass")
-    return _julgar(carteira, instante, status, detalhe, controle, agora)
+    return _julgar(carteira, instante, status, detalhe, controle, agora,
+                   aposentada_em)
 
 
-def _sleeves(estado: Path, controle, agora) -> tuple[int, list[dict]]:
-    pasta = estado / "sleeves"
-    if not pasta.exists():
-        return 0, []  # no sleeves recorded yet is not a failure
-    if pasta.is_symlink() or not pasta.is_dir():
-        return 0, [_problema("sleeves", "ilegivel",
-                             "sleeves is not a committed directory")]
+def _nome_de_registro(nome) -> bool:
+    """One path component, the manifesto's own escape rule."""
+    return (isinstance(nome, str) and nome not in ("", ".", "..")
+            and "/" not in nome and "\\" not in nome and "\x00" not in nome)
+
+
+def _registro_malformado(dados):
+    """(sleeves by name, retirements by wallet), or a fixed refusal.
+
+    Strict on purpose, and the refusal is fixed text: a name or reason
+    read from the tree never rides into a reading raw (the wallet
+    field is what callers render inert). Any malformation distrusts
+    the whole file -- a registry half believed is how a typo silences
+    a wallet.
+    """
+    if not isinstance(dados, dict) \
+            or set(dados) - {"rotulo", "sleeves", "aposentadas"} \
+            or not {"sleeves", "aposentadas"} <= set(dados) \
+            or not isinstance(dados["sleeves"], list) \
+            or not isinstance(dados["aposentadas"], list):
+        return "not an object with exactly the sleeves and " \
+               "aposentadas lists (and an optional rotulo)"
+    sleeves = {}
+    for entrada in dados["sleeves"]:
+        if not isinstance(entrada, dict) \
+                or set(entrada) != {"nome", "esperada_desde"} \
+                or not _nome_de_registro(entrada["nome"]) \
+                or entrada["nome"] in sleeves \
+                or _instante(entrada["esperada_desde"]) is None:
+            return "a sleeve entry is misshapen, escapes the sleeves " \
+                   "directory, repeats a sleeve, or has no valid " \
+                   "expected-since instant"
+        sleeves[entrada["nome"]] = _instante(entrada["esperada_desde"])
+    aposentadas = {}
+    for entrada in dados["aposentadas"]:
+        carteira = entrada.get("carteira") \
+            if isinstance(entrada, dict) else None
+        prefixo, _, nome = carteira.partition("/") \
+            if isinstance(carteira, str) else ("", "", "")
+        if not isinstance(entrada, dict) \
+                or set(entrada) != {"carteira", "aposentada_em", "motivo"} \
+                or prefixo not in ("sleeve", "cohort") \
+                or not _nome_de_registro(nome) \
+                or carteira in aposentadas \
+                or _instante(entrada["aposentada_em"]) is None \
+                or not isinstance(entrada["motivo"], str) \
+                or not entrada["motivo"].strip():
+            return "a retirement entry is misshapen, names no " \
+                   "sleeve/<name> or cohort/<name> wallet, repeats " \
+                   "one, or carries no valid instant or reason"
+        aposentadas[carteira] = _instante(entrada["aposentada_em"])
+    return sleeves, aposentadas
+
+
+def _ler_registro(estado: Path):
+    """(sleeves, retirements, problems) from the committed registry.
+
+    Absent before birth is no failure; absent beside recorded wallets
+    is, exactly as a cohort directory without its manifesto already
+    was. The cap is the manifesto's: no registry is that large, and
+    everything past it -- names, fingerprint, listing -- stays linear
+    in a bounded file.
+    """
+    caminho = estado / REGISTRO_CARTEIRAS
     try:
-        diretorios = sorted(pasta.iterdir(), key=lambda p: p.name)
-    except OSError as erro:
-        return 0, [_problema("sleeves", "ilegivel",
-                             f"cannot list sleeves "
-                             f"({type(erro).__name__}): health is "
-                             f"unknown, which is an alert, not a pass")]
-    problemas, verificadas = [], 0
+        if caminho.is_symlink():
+            return {}, {}, [_problema(
+                "registro", "registro",
+                "the wallet registry is a symlink: refused, never "
+                "followed, and nothing is suppressed by it")]
+        if caminho.stat().st_size > _CAUDA_MAXIMA_BYTES:
+            return {}, {}, [_problema(
+                "registro", "registro",
+                "the wallet registry exceeds the declared 1 MiB "
+                "window: no registry is that large, and nothing is "
+                "suppressed by it")]
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if (estado / "sleeves").exists() \
+                or (estado / "coorte_robo").exists():
+            return {}, {}, [_problema(
+                "registro", "sem_dados",
+                f"wallets are recorded with no {REGISTRO_CARTEIRAS}: "
+                f"which sleeves should exist, and which wallets were "
+                f"retired on purpose, is unknown")]
+        return {}, {}, []  # before birth, as with the cohort
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+        return {}, {}, [_problema(
+            "registro", "registro",
+            "the wallet registry does not parse: distrusted whole, "
+            "so it expects nothing and suppresses nothing")]
+    lido = _registro_malformado(dados)
+    if isinstance(lido, str):
+        return {}, {}, [_problema(
+            "registro", "registro",
+            f"the wallet registry is malformed ({lido}): distrusted "
+            f"whole, so it expects nothing and suppresses nothing")]
+    return (*lido, [])
+
+
+def _sleeves(estado: Path, controle, agora, registradas, aposentadas):
+    """(checked, problems, known wallets or None if unlistable)."""
+    pasta = estado / "sleeves"
+    diretorios = []
+    if pasta.exists():
+        if pasta.is_symlink() or not pasta.is_dir():
+            return 0, [_problema("sleeves", "ilegivel",
+                                 "sleeves is not a committed "
+                                 "directory")], None
+        try:
+            diretorios = sorted(pasta.iterdir(), key=lambda p: p.name)
+        except OSError as erro:
+            return 0, [_problema("sleeves", "ilegivel",
+                                 f"cannot list sleeves "
+                                 f"({type(erro).__name__}): health is "
+                                 f"unknown, which is an alert, not a "
+                                 f"pass")], None
+    problemas, verificadas, conhecidas, gravadas = [], 0, set(), set()
     for diretorio in diretorios:
         if not diretorio.is_dir() and not diretorio.is_symlink():
             continue  # a stray file is not a wallet
         verificadas += 1
         carteira = f"sleeve/{diretorio.name}"
+        conhecidas.add(carteira)
+        gravadas.add(carteira)
         if diretorio.is_symlink():
             problemas.append(_problema(
                 carteira, "ilegivel",
@@ -417,39 +584,59 @@ def _sleeves(estado: Path, controle, agora) -> tuple[int, list[dict]]:
             continue
         problema = _carteira_de_arquivo(
             carteira, diretorio / "evolucao.csv", _ultimo_de_csv,
-            controle, agora)
+            controle, agora, aposentadas.get(carteira))
         if problema:
             problemas.append(problema)
-    return verificadas, problemas
+    for nome, desde in registradas.items():
+        carteira = f"sleeve/{nome}"
+        conhecidas.add(carteira)
+        if carteira in gravadas:
+            continue
+        oferecidos = _ciclos_perdidos(controle, desde)
+        if oferecidos < CICLOS_PERDIDOS_ALERTA:
+            continue  # just registered: not yet offered two cycles
+        verificadas += 1
+        problemas.append(_problema(
+            carteira, "sem_dados",
+            f"registered as expected since {desde.isoformat()} and "
+            f"no directory after {oferecidos} control cycle(s): a "
+            f"sleeve that never recorded, or whose directory was "
+            f"deleted whole -- the record cannot tell them apart, "
+            f"and both are an alert",
+            ciclos_perdidos=oferecidos))
+    return verificadas, problemas, conhecidas
 
 
-def _coorte(estado: Path, controle, agora) -> tuple[int, list[dict]]:
+def _coorte(estado: Path, controle, agora, aposentadas):
+    """(checked, problems, known wallets or None if unknowable)."""
     pasta = estado / "coorte_robo"
     if not pasta.exists():
-        return 0, []  # before birth: no cohort, no failure
+        return 0, [], set()  # before birth: no cohort, no failure
     if pasta.is_symlink() or not pasta.is_dir():
         return 0, [_problema("cohort", "ilegivel",
-                             "coorte_robo is not a committed directory")]
+                             "coorte_robo is not a committed "
+                             "directory")], None
     manifesto = pasta / "manifesto.json"
     if manifesto.is_symlink():
         return 0, [_problema("cohort/manifesto", "ilegivel",
                              "the manifesto is a symlink: refused, "
-                             "never followed")]
+                             "never followed")], None
     try:
         if manifesto.stat().st_size > _CAUDA_MAXIMA_BYTES:
             return 0, [_problema("cohort/manifesto", "ilegivel",
                                  "the manifesto exceeds the declared "
-                                 "tail window: no registry is that large")]
+                                 "tail window: no registry is that "
+                                 "large")], None
         dados = json.loads(manifesto.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return 0, [_problema(
             "cohort/manifesto", "sem_dados",
             "the cohort directory exists with no manifesto: born "
-            "wallets with no registry, or a registry removed")]
+            "wallets with no registry, or a registry removed")], None
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return 0, [_problema("cohort/manifesto", "ilegivel",
                              "the manifesto does not parse: which "
-                             "wallets should exist is unknown")]
+                             "wallets should exist is unknown")], None
     nomes = []
     if isinstance(dados, dict):
         for chave in ("teses", "reguas"):
@@ -464,8 +651,8 @@ def _coorte(estado: Path, controle, agora) -> tuple[int, list[dict]]:
     if not nomes:
         return 0, [_problema("cohort/manifesto", "ilegivel",
                              "the manifesto names no theses or rulers "
-                             "in the shape the cohort writes")]
-    problemas, verificadas, vistos = [], 0, set()
+                             "in the shape the cohort writes")], None
+    problemas, verificadas, vistos, conhecidas = [], 0, set(), set()
     for nome in nomes:
         if not isinstance(nome, str) or nome in vistos:
             problemas.append(_problema(
@@ -476,42 +663,94 @@ def _coorte(estado: Path, controle, agora) -> tuple[int, list[dict]]:
         vistos.add(nome)
         verificadas += 1
         carteira = f"cohort/{nome}"
-        if nome in ("", ".", "..") or "/" in nome or "\\" in nome \
-                or "\x00" in nome:
+        if not _nome_de_registro(nome):
             problemas.append(_problema(
                 carteira, "ilegivel",
                 "the manifesto name would escape the cohort "
                 "directory: refused, never read"))
             continue
+        conhecidas.add(carteira)
         problema = _carteira_de_arquivo(
             carteira, pasta / nome / "ciclos.jsonl",
-            lambda c, n=nome: _ultimo_de_jsonl(c, n), controle, agora)
+            lambda c, n=nome: _ultimo_de_jsonl(c, n), controle, agora,
+            aposentadas.get(carteira))
         if problema:
             problemas.append(problema)
-    return verificadas, problemas
+    return verificadas, problemas, conhecidas
 
 
 def verificar_carteiras(estado: Path, instantes_controle: list[datetime],
                         agora: datetime) -> dict:
-    """Every recorded wallet against the control's cycles, read-only.
+    """Every expected and recorded wallet, read-only.
 
     ``nao_verificado`` is set instead of guessing when the control
     has no timestamps: the caller then claims nothing and, above
-    all, closes no open wallet issue as "recovered".
+    all, closes no open wallet issue as "recovered". ``aposentadas``
+    names the known retired wallets whose silence a dated entry
+    answers, so a caller can say so instead of a wallet quietly
+    vanishing from the count. A retirement naming no known wallet is
+    a problem, unless that half of the tree could not be listed at
+    all -- its own problem already has a human there, and cascading
+    unknowns would only bury it.
     """
     controle = sorted(set(instantes_controle))
     if not controle:
-        return {"verificadas": 0, "problemas": [],
+        return {"verificadas": 0, "problemas": [], "aposentadas": [],
                 "nao_verificado": "the control record has no cycle "
                                   "timestamps, so relative wallet "
                                   "silence is unverifiable this check"}
-    total, problemas = 0, []
-    for conferir in (_sleeves, _coorte):
-        quantas, achados = conferir(Path(estado), controle, agora)
+    estado = Path(estado)
+    registradas, aposentadas, problemas = _ler_registro(estado)
+    total = 0
+    conhecidas = {}
+    for prefixo, conferir in (
+            ("sleeve", lambda: _sleeves(estado, controle, agora,
+                                        registradas, aposentadas)),
+            ("cohort", lambda: _coorte(estado, controle, agora,
+                                       aposentadas))):
+        quantas, achados, sabidas = conferir()
         total += quantas
         problemas.extend(achados)
+        conhecidas[prefixo] = sabidas
+    nomeadas = []
+    for carteira, em in sorted(aposentadas.items()):
+        sabidas = conhecidas[carteira.partition("/")[0]]
+        if sabidas is not None and carteira not in sabidas:
+            problemas.append(_problema(
+                carteira, "registro",
+                "a dated retirement names no known wallet -- no "
+                "registry, manifesto or directory entry carries it: "
+                "a typo silences nothing, and an entry cleaned out "
+                "with its wallet leaves in the same dated change"))
+        elif sabidas is not None:
+            nomeadas.append({"carteira": carteira,
+                             "aposentada_em": em.isoformat()})
     return {"verificadas": total, "problemas": problemas,
-            "nao_verificado": None}
+            "aposentadas": nomeadas, "nao_verificado": None}
+
+
+
+def linha_aposentadas(aposentadas: list[dict]) -> str | None:
+    """The retired wallets, one bounded inert line, or None.
+
+    Shared by the chain log and the manual CLI so a wallet whose
+    silence a dated entry answers is named as retired in both, never
+    quietly dropped -- and with none retired, both print exactly
+    what they printed before the registry existed. Names inert and
+    the list capped as every listing here; the reason stays in the
+    committed file, never rendered from the tree.
+    """
+    if not aposentadas:
+        return None
+    listadas = "; ".join(
+        f"{_nome_seguro(a['carteira'])} since {a['aposentada_em']}"
+        for a in aposentadas[:PROBLEMAS_LISTADOS])
+    if len(aposentadas) > PROBLEMAS_LISTADOS:
+        listadas += (f"; and {len(aposentadas) - PROBLEMAS_LISTADOS} "
+                     f"more retired wallet(s) not listed "
+                     f"(cap {PROBLEMAS_LISTADOS})")
+    return (f"retired by dated registry entry, silence not judged "
+            f"(record still read): {listadas}")
 
 
 # --- the one aggregated issue (pure decisions; the caller writes) --------
@@ -596,16 +835,20 @@ def corpo_da_issue_carteiras(problemas: list[dict], dono: str,
         f"guaranteed). If the control itself stops, the control "
         f"alert owns the whole tree; this issue never replaces it. "
         f"Only each wallet's last row is judged: this proves a cycle "
-        f"was or was not recorded, not that its values are right, "
-        f"and the record carries no retirement registry, so a wallet "
-        f"retired or switched off without a dated record reads as "
-        f"silence here on purpose.\n\n"
+        f"was or was not recorded, not that its values are right. "
+        f"Expected sleeves and dated retirements come from the "
+        f"committed {REGISTRO_CARTEIRAS}: a retirement answers "
+        f"silence only, so a wallet retired or switched off without "
+        f"a dated entry still reads as silence here on purpose, and "
+        f"a malformed registry suppresses nothing.\n\n"
         f"What to check, in order: (1) the cycle runs' logs -- a "
         f"failed wallet is named there with its cause, and a cohort "
         f"thesis stopped on version drift says so; (2) the named "
-        f"wallet's committed record for corruption; (3) whether the "
-        f"wallet was retired or the cohort switched off without a "
-        f"dated record. This issue updates when the set of failing "
+        f"wallet's committed record for corruption; (3) "
+        f"{REGISTRO_CARTEIRAS} -- whether the wallet was retired or "
+        f"the cohort switched off without a dated entry, or the "
+        f"registry itself is what is wrong. This issue updates when "
+        f"the set of failing "
         f"wallets or a wallet's state changes, writes nothing while "
         f"the same failure merely ages, and closes itself when every "
         f"wallet records again. Closing it by hand while a wallet is "

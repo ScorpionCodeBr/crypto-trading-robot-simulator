@@ -561,3 +561,64 @@ read-only proof, before the host removes the forcing
 next hourly cycle is the first write-token run on the pins, and
 until it is read that is an observation still to make, not a
 claim. Paper trading only.
+
+## Update 2026-12-18 (wallet registries): never-recorded, deleted whole, and retired
+
+DATED_QUEUE.md item 17's two open registries, built as one committed
+file, `state/registro_carteiras.json`, in the state root -- never
+inside `sleeves/`, so deleting that directory whole cannot delete the
+record that names it. The checker still imports no strategy code and
+installs nothing: the expected sleeve roster reaches it as data,
+generated from `agente.SLEEVES` by
+`scripts/gerar_registro_carteiras.py` (roster and order; a recorded
+sleeve expected since its own first row, an unrecorded one since
+registration, retirements preserved, never generated) and pinned to
+the code by test, so adding a sleeve without the registry is red in
+CI instead of a silent hole in the checker. Candidates declared in
+code but never live, and the cohort's conditional thesis (funding
+gate plus a dated decision, in no manifesto roster), are expected by
+nobody -- pinned by the same test.
+
+A registered sleeve with no directory alerts once two control cycles
+after its expected-since have been offered, the same derived line
+every wallet gets: the first cycle after a registration may have
+checked out before it landed, the second cannot explain itself, so a
+birth never false-positives and never-recorded and deleted-whole read
+the same, named as both. A recorded directory nobody registered is
+still judged for silence. A retirement is a dated entry
+(`sleeve/<name>` or `cohort/<name>`, effective instant at or after the
+switch-off lands, a reason; never the control) and answers silence
+only: missed cycles alert nobody and the wallet is named as retired
+in the chain log and the manual CLI, while a missing or unreadable
+record, a future row, and a row recorded after the retirement stay
+named problems. An entry naming no known wallet is a problem beside
+whatever its typo failed to silence; cleaning a wallet out whole
+removes code, registry, retirement and directory in one dated change.
+Today the retirement list is honestly empty -- no wallet is retired,
+and none was invented to fill the file.
+
+Strict reading, distrusted whole: a registry missing beside recorded
+wallets, a symlink, a file past the manifesto's 1 MiB cap, or any
+malformation (shape, typo'd or extra key, escaping name, duplicate,
+unparseable instant, reasonless retirement) is one named `registro`
+problem that expects nothing and suppresses nothing -- every recorded
+wallet is judged exactly as before the file existed. Before birth its
+absence is not a failure. Residue, named: the registry, `sleeves/`
+and the cohort deleted together read as before birth to the checker
+(the CI test refuses that tree); a cohort thesis stopped on version
+drift or switched off by environment still reads as silence until a
+dated entry says otherwise; only each last row is judged, values
+unjudged; live delivery to a human remains the same unobserved
+observation as above.
+
+Proven on the frozen live tree (19 sleeves, 14 cohort wallets, judged
+half an hour after its last control cycle): 33 checked, no problem,
+exit 0, and not one new line in the manual or chain reading -- the
+retired line exists only when a retirement does. CPU within noise of
+the base (median 4.1 ms before, 3.9 ms after, whole check);
+pathological cost linear in a capped file (3,000 never-recorded names
+19 ms, 12,000 names 72 ms, issue body 28.8k characters either way
+under the existing 100-listing cap; a 5 MB registry refused by size
+before parsing). No cycle, sample, decision, fee, limit or workflow
+changed; the control's 2.5h/6h and the two/six missed-cycle lines are
+untouched. Paper trading only.

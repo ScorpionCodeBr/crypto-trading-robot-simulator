@@ -215,6 +215,8 @@ def test_wallet_alert_unchanged_on_unsorted_duplicated_control(tmp_path):
     estado = tmp_path / "state"
     pasta = estado / "sleeves" / "dca"
     pasta.mkdir(parents=True)
+    (estado / "registro_carteiras.json").write_text(
+        '{"sleeves": [], "aposentadas": []}', encoding="utf-8")
     (pasta / "evolucao.csv").write_text(
         "quando,valor_total_usd\n2026-12-19T00:00:00+00:00,10000\n",
         encoding="utf-8")

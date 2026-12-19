@@ -62,7 +62,9 @@ wallet is the defect, kept. A control CSV with no wallets beside it,
 and a control too unreadable to judge wallets against, are named as
 exactly that -- never dressed as wallets verified. What the wallet
 half cannot see is ``alerta_carteiras``' declared list, unchanged:
-no sleeve or retirement registry, last row only, values unjudged.
+expected sleeves and dated retirements from the committed
+registry (2026-12-18; a retired wallet is named as retired here),
+last row only, values unjudged.
 """
 from __future__ import annotations
 
@@ -188,6 +190,7 @@ def _imprimir_carteiras(carteiras: dict) -> None:
         CICLOS_PERDIDOS_ALERTA,
         CICLOS_PERDIDOS_MORTO,
         PROBLEMAS_LISTADOS,
+        linha_aposentadas,
         nome_seguro,
     )
     if carteiras["nao_verificado"]:
@@ -205,9 +208,12 @@ def _imprimir_carteiras(carteiras: dict) -> None:
              f"({CICLOS_PERDIDOS_ALERTA} alert, "
              f"{CICLOS_PERDIDOS_MORTO} read as stopped), last row "
              f"only (alerta_carteiras; OPERACAO.md)")
+    aposentadas = linha_aposentadas(carteiras.get("aposentadas", []))
     if not problemas:
         print(f"wallets: {carteiras['verificadas']} checked, none "
               f"silent or unreadable -- {regua}")
+        if aposentadas:
+            print(aposentadas)
         return
     print(f"wallets: {carteiras['verificadas']} checked, "
           f"{len(problemas)} problem(s) -- {regua}")
@@ -226,8 +232,10 @@ def _imprimir_carteiras(carteiras: dict) -> None:
     print("What to check for wallets: the cycle runs' logs name a "
           "failed wallet and its cause; then the named wallet's "
           "committed record; a wallet retired or switched off "
-          "without a dated record reads as silence on purpose "
-          "(OPERACAO.md).")
+          "without a dated registry entry reads as silence on "
+          "purpose (OPERACAO.md).")
+    if aposentadas:
+        print(aposentadas)
 
 
 def main(argv: list[str] | None = None) -> int:

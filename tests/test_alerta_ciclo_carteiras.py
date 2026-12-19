@@ -49,6 +49,11 @@ def _csv(caminho, horas, ultima=None):
 def _estado(tmp_path, controle=range(0, 12)):
     estado = tmp_path / "state"
     _csv(estado / "evolucao.csv", controle)
+    # The committed registry (item 17, 2026-12-18), empty: these
+    # fixtures judge recorded wallets; the registry's own tests are
+    # test_registro_carteiras.
+    (estado / "registro_carteiras.json").write_text(
+        '{"sleeves": [], "aposentadas": []}', encoding="utf-8")
     return estado
 
 

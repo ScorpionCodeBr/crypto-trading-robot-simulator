@@ -375,6 +375,7 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
         TITULO_ISSUE_CARTEIRAS,
         acao_carteiras,
         corpo_da_issue_carteiras,
+        linha_aposentadas,
         nome_seguro,
         verificar_carteiras,
     )
@@ -445,6 +446,11 @@ def verificar_e_alertar(cliente, dono: str, caminho_evolucao: Path,
               f"invented and none was closed as recovered",
               file=sys.stderr)
     problemas = carteiras["problemas"]
+    aposentadas = linha_aposentadas(carteiras.get("aposentadas", []))
+    if aposentadas:
+        # Only when one exists: a healthy check with none retired
+        # prints exactly what the control-only checker did.
+        print(aposentadas)
     # Every failing wallet, one bounded line each: the issue body
     # and update comment list at most PROBLEMAS_LISTADOS and promise
     # this log names every one, and a log has no host body limit to
