@@ -558,6 +558,38 @@ stat. The bound is the ceiling whatever the file does; the journal's
 whole-file reads beside it are the project's own record, linear and
 already named above, not a third-party door.
 
+### Re-measured 2026-12-19 00:17 UTC (0.7.14 state, workflow pinning)
+
+State read at the round's base commit: last cycle
+2026-12-19T00:07:29Z, 337 control instants, 20 models, cohort 14
+wallets x 7 cycles, wallet alert 33 verified / 0 problems -- one
+hourly cycle more than the 0.7.13 reading above. Shared VM, 4 CPUs,
+1-minute load 1.3 falling to 1.0 (5-minute ~5, other fronts
+finishing), CPU medians (`time.process_time`, in-process, one
+warm-up), real state read-only, self-assessment to a temporary file.
+
+| Path | CPU median | Min | Reps |
+|---|---|---|---|
+| Panel collect + format | 888 ms | 828 ms | 5 |
+| Cohort report + text | 16 ms | 15 ms | 11 |
+| Self-assessment, with cohort | 51 ms | 46 ms | 11 |
+| State reconciliation, 20 models | 250 ms | 220 ms | 11 |
+| Tournament judgement + format | 50 ms | 45 ms | 5 |
+| Wallet alert (33 verified) | 3.3 ms | 3.1 ms | 21 |
+| Control check feeding it (whole `evolucao.csv`) | 1.1 ms | 1.1 ms | 11 |
+
+Against 0.7.13 (panel 885, cohort 25, self-assessment 55,
+reconciliation 267, tournament 45, alert 3.8, control 1.4) the small
+moves go both ways on a differently loaded machine, over a record one
+cycle larger; no regression and no improvement is claimed without an
+A/B, and none was run, because this round changed no code path at all
+-- it pinned the workflows' actions to verified commit SHAs and their
+Python dependencies to a hash lock (item 13), proved in read-only CI
+before landing. The install those workflows now run was exercised
+whole in that proof (locked install, full test suite, synthetic demo,
+artifact upload, all success); its wall time on a hosted runner is
+not a number this file compares, and no ceiling changed.
+
 ## Ceilings at a glance
 
 | Ceiling | Value | Real shape |
