@@ -316,7 +316,7 @@ The HTML report is also kept as an artifact for 30 days.
 
 ## Structure
 
-58 modules in `src/simulador/`, grouped by the job they do. A test
+59 modules in `src/simulador/`, grouped by the job they do. A test
 (`tests/test_readme_estrutura.py`) fails when a module is added or
 removed without this list following, so it cannot quietly go stale
 again -- it listed 11 modules on 2026-12-18 while the package held 51.
@@ -384,6 +384,7 @@ again -- it listed 11 modules on 2026-12-18 while the package held 51.
   portao-p2, funding-evidencia, funding-coletar), `painel.py`
   (read-only panel with every model, fees, gate clocks and the
   simulated robot cohort in pre-registration order, never a ranking),
+  `painel_html.py` (static offline HTML health panel, read-only),
   `relatorio_coorte.py` (cohort report, read-only, in Portuguese),
   `relatorio.py` and `relatorio_financeiro.py` (HTML reports, no
   external dependencies), `autoavaliacao.py` (the agent's report to
