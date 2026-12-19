@@ -43,3 +43,10 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-18T21:02:32.650373+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-18T22:04:13.913637+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-18T23:05:48.434971+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-19T00:07:29.037939+00:00,ethereum,venda,1523.11,0.0,RSI exit: RSI 57.9 back at/above 55,0.78,516.86,binance
+2026-12-19T00:07:29.037939+00:00,cardano,venda,0.1316,0.0,RSI exit: RSI 61.8 back at/above 55,0.76,508.55,binance
+2026-12-19T00:07:29.037939+00:00,binancecoin,venda,444.0,0.0,RSI exit: RSI 55.2 back at/above 55,0.75,501.44,binance
+2026-12-19T00:07:29.037939+00:00,ripple,venda,0.7732,0.0,RSI exit: RSI 58.0 back at/above 55,0.75,501.49,binance
+2026-12-19T00:07:29.037939+00:00,polkadot,venda,0.585,0.0,RSI exit: RSI 76.8 back at/above 55,0.76,506.29,binance
+2026-12-19T00:07:29.037939+00:00,sui,venda,0.5929,0.0,RSI exit: RSI 58.9 back at/above 55,0.78,521.64,binance
+2026-12-19T00:07:29.037939+00:00,uniswap,venda,4.364,0.0,RSI exit: RSI 68.9 back at/above 55,0.81,536.75,binance
