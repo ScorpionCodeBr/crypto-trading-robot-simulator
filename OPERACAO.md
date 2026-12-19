@@ -111,10 +111,10 @@ jobs:
   alerta:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Alert if the hourly cycle went silent
@@ -622,3 +622,64 @@ under the existing 100-listing cap; a 5 MB registry refused by size
 before parsing). No cycle, sample, decision, fee, limit or workflow
 changed; the control's 2.5h/6h and the two/six missed-cycle lines are
 untouched. Paper trading only.
+## Update 2026-12-18 (Node 24 majors): the pins leave deprecated Node 20
+
+The named residue above is built, all three actions, because all
+three needed it: read at their own pinned SHAs, checkout v4.4.0,
+setup-python v5.6.0 and upload-artifact v4.6.2 each declare
+`using: node20` -- upload-artifact was not already on 24. The newest
+stable release of each at the official repository, with `using:
+node24` read in the action.yml at the candidate SHA itself (never
+presumed from the major) and each SHA verified two ways (the exact
+release tag ref, a plain commit tag, and the commit that tag
+resolves to; the moving major tag agreed): checkout v7.0.1
+`3d3c42e5aac5ba805825da76410c181273ba90b1`, setup-python v7.1.0
+`6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`, upload-artifact v7.0.2
+`cf430e030ddbb5b0abf93d22962f4752f3646cd9`. Every workflow changed
+together; the guard test needed no edit (it fixes no version, only
+the full-SHA-plus-exact-version shape and one pin per action) and
+still refuses a moving tag.
+
+Breaking changes checked against the real use, not the headline.
+Checkout: v5 is the Node 24 runtime (runner 2.327.1 or later; the
+hosted runner proved it below); v6 stores persisted credentials in
+a separate file under the runner temp directory instead of
+`.git/config`, with git fetch and push working automatically and a
+caveat only for container actions, of which there are none here --
+this is the one change that touches the cycle's state push, so the
+proof exercised authenticated fetch through those credentials, and
+the push itself remains the first write-token cycle's observation,
+not a claim; v7 refuses fork pull request code only on
+`pull_request_target` and `workflow_run`, triggers no workflow here
+uses. Its action.yml inputs are otherwise identical, so
+`fetch-depth: 0` and `ref: main` mean what they meant.
+Setup-python: v6 Node 24 plus an optional `pip-version`, v7 removes
+a `pip-install` input never used here, drops end-of-life Pythons
+(3.12 is not one) and adds an optional mirror defaulting to the
+official source; no cache is requested anywhere, and the cache
+default did not move. Upload-artifact: v6 Node 24 by default, v7
+adds `archive`, defaulting true (false is the opt-in single-file
+direct upload); hidden files still default excluded, overwrite
+still false, no-files still a warning -- identical to v4.6.2 for
+`state/` and `results/`, which hold no hidden file today.
+
+Proof before landing, read-only, on the branch: run 50419603574,
+success -- full-history checkout (not shallow), authenticated
+`git fetch origin main` and `ls-remote` through the persisted
+credentials, locked install on CPython 3.12.16, the full suite
+(1659 passed, 1 skipped), the demo, and a temporary directory
+artifact upload shaped like the cycle's (artifact `pin-proof-node24`
+present), with no Node 20 deprecation warning in the log. The
+temporary steps were then removed; nothing was dispatched by hand.
+Observation, honestly open: when this was read, no write-token cycle
+had yet run even on the 0.7.15 pins (run 50415493121, started
+2026-12-19T00:06:25Z on the pre-pinning commit, still in its
+self-dispatch sleep; main was already 5dd0bb6), so the first cycle
+after this lands is the first write-token run on pinned actions at
+all -- its state push through the new credential file and its report
+artifact are observations to read, not claims here. Residue
+unchanged: the Python 3.12 patch (3.12.16 in the proof) and the
+`ubuntu-latest` image still move, the hash lock is Linux x86_64 /
+CPython 3.12 and fails red on a runner change, and Node 24 will one
+day be the deprecated runtime -- the workflow headers carry the
+update path for that day. Paper trading only.
