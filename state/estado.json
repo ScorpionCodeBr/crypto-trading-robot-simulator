@@ -47,10 +47,10 @@
       "preco_medio": 44.01
     }
   },
-  "ciclos": 381,
+  "ciclos": 382,
   "trades": 22,
-  "funding_acumulado_usd": 1.5472,
+  "funding_acumulado_usd": 1.5508,
   "cooldowns": {},
-  "atualizado_em": "2026-12-20T20:17:40.400495+00:00",
-  "ultimo_ciclo_em": "2026-12-20T20:17:32.960663+00:00"
+  "atualizado_em": "2026-12-20T21:19:26.316187+00:00",
+  "ultimo_ciclo_em": "2026-12-20T21:19:15.373847+00:00"
 }
