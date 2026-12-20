@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 2800.0,
+  "caixa_usd": 2000.0,
   "posicoes": {
     "tron": {
       "qtd": 2856.938484,
@@ -36,12 +36,16 @@
     "polkadot": {
       "qtd": 1331.333333,
       "preco_medio": 0.6
+    },
+    "aptos": {
+      "qtd": 2237.535014,
+      "preco_medio": 0.357
     }
   },
-  "ciclos": 112,
-  "trades": 9,
+  "ciclos": 113,
+  "trades": 10,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-20T21:19:26.600786+00:00",
-  "ultimo_ciclo_em": "2026-12-20T21:19:15.373847+00:00"
+  "atualizado_em": "2026-12-20T22:20:54.099281+00:00",
+  "ultimo_ciclo_em": "2026-12-20T22:20:46.541886+00:00"
 }
