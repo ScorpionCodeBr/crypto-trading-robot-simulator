@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 11566.49,
+  "caixa_usd": 11566.51,
   "posicoes": {
     "bitcoin": {
       "qtd": -0.017849,
@@ -12,10 +12,10 @@
       "tipo": "short"
     }
   },
-  "ciclos": 176,
+  "ciclos": 177,
   "trades": 4,
-  "funding_acumulado_usd": 2.5946,
+  "funding_acumulado_usd": 2.6104,
   "cooldowns": {},
-  "atualizado_em": "2026-12-20T16:11:10.384495+00:00",
-  "ultimo_ciclo_em": "2026-12-20T16:10:59.345836+00:00"
+  "atualizado_em": "2026-12-20T17:12:56.045681+00:00",
+  "ultimo_ciclo_em": "2026-12-20T17:12:44.899674+00:00"
 }
