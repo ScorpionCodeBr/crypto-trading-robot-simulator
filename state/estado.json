@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 6794.23,
+  "caixa_usd": 6794.24,
   "posicoes": {
     "binancecoin": {
       "qtd": -1.78602,
@@ -47,10 +47,10 @@
       "preco_medio": 0.3725
     }
   },
-  "ciclos": 374,
+  "ciclos": 375,
   "trades": 20,
-  "funding_acumulado_usd": 1.4834,
+  "funding_acumulado_usd": 1.4935,
   "cooldowns": {},
-  "atualizado_em": "2026-12-20T13:05:59.474150+00:00",
-  "ultimo_ciclo_em": "2026-12-20T13:05:52.843210+00:00"
+  "atualizado_em": "2026-12-20T14:07:44.730853+00:00",
+  "ultimo_ciclo_em": "2026-12-20T14:07:33.843624+00:00"
 }
