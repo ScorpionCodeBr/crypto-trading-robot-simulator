@@ -77,3 +77,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-20T00:46:00.233006+00:00,solana,venda,60.24,0.0,RSI exit: RSI 57.4 back at/above 55,0.79,523.62,binance
 2026-12-20T00:46:00.233006+00:00,chainlink,venda,7.903,0.0,RSI exit: RSI 61.3 back at/above 55,0.78,521.81,binance
 2026-12-20T00:46:00.233006+00:00,dogecoin,venda,0.05,0.0,RSI exit: RSI 64.6 back at/above 55,0.8,532.59,binance
+2026-12-20T01:47:37.695541+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

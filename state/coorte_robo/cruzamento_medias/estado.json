@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-20T00:46:00.233006+00:00",
-  "ciclo": 31,
+  "chave": "2026-12-20T01:47:37.695541+00:00",
+  "ciclo": 32,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -12,14 +12,14 @@
         "ciclo_entrada": 1
       },
       "tron": {
-        "qtd": 2117.035761,
         "preco_medio": 0.28313173120446267,
+        "qtd": 2117.035761,
         "ciclo_entrada": 31
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10033.33,
+  "valor_total_usd": 10031.37,
   "taxas_acumuladas_usd": 1.2,
   "trades_total": 2,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

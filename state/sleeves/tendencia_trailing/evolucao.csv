@@ -55,3 +55,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-19T22:42:59.218171+00:00,6400.0,10099.35,0.99,aptos;arbitrum;avalanche-2;litecoin;polkadot;uniswap,6,5.4,0.0
 2026-12-19T23:44:26.521089+00:00,6400.0,10101.76,1.02,aptos;arbitrum;avalanche-2;litecoin;polkadot;uniswap,6,5.4,0.0
 2026-12-20T00:46:00.233006+00:00,3400.0,10090.09,0.9,aptos;arbitrum;avalanche-2;cardano;chainlink;ethereum;litecoin;polkadot;sui;tron;uniswap,11,9.9,0.0
+2026-12-20T01:47:37.695541+00:00,3400.0,10058.34,0.58,aptos;arbitrum;avalanche-2;cardano;chainlink;ethereum;litecoin;polkadot;sui;tron;uniswap,11,9.9,0.0

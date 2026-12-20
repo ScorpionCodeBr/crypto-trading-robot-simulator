@@ -1,18 +1,42 @@
 {
-  "chave": "2026-12-20T00:46:00.233006+00:00",
-  "ciclo": 31,
+  "chave": "2026-12-20T01:47:37.695541+00:00",
+  "ciclo": 32,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
     "caixa_usd": 6000.0,
     "posicoes": {
+      "aptos": {
+        "preco_medio": 0.3728076949626278,
+        "qtd": 1071.866288
+      },
       "arbitrum": {
         "preco_medio": 0.10942549429591551,
         "qtd": 3651.799817
       },
+      "avalanche-2": {
+        "preco_medio": 6.130227039746877,
+        "qtd": 65.185188
+      },
+      "cardano": {
+        "preco_medio": 0.13332796900097302,
+        "qtd": 2997.120582
+      },
+      "chainlink": {
+        "preco_medio": 7.907688032427161,
+        "qtd": 50.533101
+      },
+      "ethereum": {
+        "preco_medio": 1565.8899227907068,
+        "qtd": 0.25519
+      },
       "litecoin": {
         "preco_medio": 41.05019018022433,
         "qtd": 9.734425
+      },
+      "polkadot": {
+        "preco_medio": 0.6001609535007549,
+        "qtd": 665.82139
       },
       "tron": {
         "preco_medio": 0.2810301042288263,
@@ -21,35 +45,11 @@
       "uniswap": {
         "preco_medio": 4.367283594297741,
         "qtd": 91.498523
-      },
-      "ethereum": {
-        "qtd": 0.25519,
-        "preco_medio": 1565.8899227907068
-      },
-      "cardano": {
-        "qtd": 2997.120582,
-        "preco_medio": 0.13332796900097302
-      },
-      "chainlink": {
-        "qtd": 50.533101,
-        "preco_medio": 7.907688032427161
-      },
-      "avalanche-2": {
-        "qtd": 65.185188,
-        "preco_medio": 6.130227039746877
-      },
-      "polkadot": {
-        "qtd": 665.82139,
-        "preco_medio": 0.6001609535007549
-      },
-      "aptos": {
-        "qtd": 1071.866288,
-        "preco_medio": 0.3728076949626278
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10042.89,
+  "valor_total_usd": 10025.92,
   "taxas_acumuladas_usd": 4.0,
   "trades_total": 10,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
