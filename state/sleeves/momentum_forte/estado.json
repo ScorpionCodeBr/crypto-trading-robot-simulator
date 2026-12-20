@@ -1,10 +1,6 @@
 {
-  "caixa_usd": 6385.6,
+  "caixa_usd": 6825.61,
   "posicoes": {
-    "litecoin": {
-      "qtd": 9.967557,
-      "preco_medio": 40.07
-    },
     "uniswap": {
       "qtd": 91.52154,
       "preco_medio": 4.364
@@ -38,10 +34,10 @@
       "preco_medio": 0.3725
     }
   },
-  "ciclos": 178,
-  "trades": 11,
+  "ciclos": 179,
+  "trades": 12,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-20T18:14:32.643369+00:00",
-  "ultimo_ciclo_em": "2026-12-20T18:14:24.056336+00:00"
+  "atualizado_em": "2026-12-20T19:16:01.338013+00:00",
+  "ultimo_ciclo_em": "2026-12-20T19:15:50.539938+00:00"
 }
