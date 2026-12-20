@@ -1,47 +1,77 @@
 {
-  "caixa_usd": 6400.0,
+  "caixa_usd": 3400.0,
   "posicoes": {
     "litecoin": {
       "qtd": 14.516598,
       "preco_medio": 41.27,
       "ciclo_entrada": 1,
-      "maior_fechamento": 41.82
+      "maior_fechamento": 43.86
     },
     "uniswap": {
       "qtd": 137.28231,
       "preco_medio": 4.364,
       "ciclo_entrada": 32,
-      "maior_fechamento": 4.36
+      "maior_fechamento": 4.558
     },
     "aptos": {
       "qtd": 1644.975288,
       "preco_medio": 0.3642,
       "ciclo_entrada": 32,
-      "maior_fechamento": 0.3635
+      "maior_fechamento": 0.3724
     },
     "polkadot": {
       "qtd": 1024.102564,
       "preco_medio": 0.585,
       "ciclo_entrada": 32,
-      "maior_fechamento": 0.584
+      "maior_fechamento": 0.596
     },
     "avalanche-2": {
       "qtd": 98.666008,
       "preco_medio": 6.072,
       "ciclo_entrada": 32,
-      "maior_fechamento": 6.06
+      "maior_fechamento": 6.145
     },
     "arbitrum": {
       "qtd": 5476.234004,
       "preco_medio": 0.1094,
       "ciclo_entrada": 32,
-      "maior_fechamento": 0.1095
+      "maior_fechamento": 0.1104
+    },
+    "ethereum": {
+      "qtd": 0.382927,
+      "preco_medio": 1564.53,
+      "ciclo_entrada": 56,
+      "maior_fechamento": 1564.01
+    },
+    "tron": {
+      "qtd": 2116.213352,
+      "preco_medio": 0.2831,
+      "ciclo_entrada": 56,
+      "maior_fechamento": 0.2833
+    },
+    "cardano": {
+      "qtd": 4497.747748,
+      "preco_medio": 0.1332,
+      "ciclo_entrada": 56,
+      "maior_fechamento": 0.1336
+    },
+    "sui": {
+      "qtd": 983.42088,
+      "preco_medio": 0.6092,
+      "ciclo_entrada": 56,
+      "maior_fechamento": 0.6104
+    },
+    "chainlink": {
+      "qtd": 75.806656,
+      "preco_medio": 7.903,
+      "ciclo_entrada": 56,
+      "maior_fechamento": 7.908
     }
   },
-  "ciclos": 55,
-  "trades": 6,
+  "ciclos": 56,
+  "trades": 11,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-19T23:44:36.234711+00:00",
-  "ultimo_ciclo_em": "2026-12-19T23:44:26.521089+00:00"
+  "atualizado_em": "2026-12-20T00:46:08.210303+00:00",
+  "ultimo_ciclo_em": "2026-12-20T00:46:00.233006+00:00"
 }

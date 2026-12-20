@@ -1,21 +1,26 @@
 {
-  "chave": "2026-12-19T23:44:26.521089+00:00",
-  "ciclo": 30,
+  "chave": "2026-12-20T00:46:00.233006+00:00",
+  "ciclo": 31,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
-    "caixa_usd": 9400.0,
+    "caixa_usd": 8800.0,
     "posicoes": {
       "litecoin": {
         "preco_medio": 41.05058417999862,
         "qtd": 14.601497,
         "ciclo_entrada": 1
+      },
+      "tron": {
+        "qtd": 2117.035761,
+        "preco_medio": 0.28313173120446267,
+        "ciclo_entrada": 31
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10041.3,
-  "taxas_acumuladas_usd": 0.6,
-  "trades_total": 1,
+  "valor_total_usd": 10033.33,
+  "taxas_acumuladas_usd": 1.2,
+  "trades_total": 2,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

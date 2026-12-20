@@ -1,16 +1,21 @@
 {
-  "caixa_usd": 9400.0,
+  "caixa_usd": 8800.0,
   "posicoes": {
     "litecoin": {
       "qtd": 14.590843,
       "preco_medio": 41.06,
       "ciclo_entrada": 9
+    },
+    "tron": {
+      "qtd": 2116.213352,
+      "preco_medio": 0.2831,
+      "ciclo_entrada": 56
     }
   },
-  "ciclos": 55,
-  "trades": 1,
+  "ciclos": 56,
+  "trades": 2,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-19T23:44:36.214221+00:00",
-  "ultimo_ciclo_em": "2026-12-19T23:44:26.521089+00:00"
+  "atualizado_em": "2026-12-20T00:46:08.184916+00:00",
+  "ultimo_ciclo_em": "2026-12-20T00:46:00.233006+00:00"
 }

@@ -1,52 +1,82 @@
 {
-  "chave": "2026-12-19T23:44:26.521089+00:00",
-  "ciclo": 30,
+  "chave": "2026-12-20T00:46:00.233006+00:00",
+  "ciclo": 31,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
-    "caixa_usd": 6400.0,
+    "caixa_usd": 3400.0,
     "posicoes": {
       "aptos": {
         "preco_medio": 0.3643101159208902,
         "qtd": 1645.301554,
         "ciclo_entrada": 7,
-        "maior_fechamento": 0.3635
+        "maior_fechamento": 0.3724
       },
       "arbitrum": {
         "preco_medio": 0.1094264800137639,
         "qtd": 5477.650382,
         "ciclo_entrada": 7,
-        "maior_fechamento": 0.1095
+        "maior_fechamento": 0.1104
       },
       "avalanche-2": {
         "preco_medio": 6.076257518328927,
         "qtd": 98.646247,
         "ciclo_entrada": 7,
-        "maior_fechamento": 6.06
+        "maior_fechamento": 6.145
       },
       "litecoin": {
         "preco_medio": 41.05058417999862,
         "qtd": 14.601497,
         "ciclo_entrada": 1,
-        "maior_fechamento": 41.82
+        "maior_fechamento": 43.86
       },
       "polkadot": {
         "preco_medio": 0.5851621478720277,
         "qtd": 1024.331465,
         "ciclo_entrada": 7,
-        "maior_fechamento": 0.584
+        "maior_fechamento": 0.596
       },
       "uniswap": {
         "preco_medio": 4.367333225581476,
         "qtd": 137.246225,
         "ciclo_entrada": 7,
-        "maior_fechamento": 4.36
+        "maior_fechamento": 4.558
+      },
+      "ethereum": {
+        "qtd": 0.382782,
+        "preco_medio": 1565.9042256080893,
+        "ciclo_entrada": 31,
+        "maior_fechamento": 1564.01
+      },
+      "tron": {
+        "qtd": 2117.035761,
+        "preco_medio": 0.28313173120446267,
+        "ciclo_entrada": 31,
+        "maior_fechamento": 0.2833
+      },
+      "cardano": {
+        "qtd": 4495.64441,
+        "preco_medio": 0.13332905038424475,
+        "ciclo_entrada": 31,
+        "maior_fechamento": 0.1336
+      },
+      "sui": {
+        "qtd": 983.51253,
+        "preco_medio": 0.6094482600559257,
+        "ciclo_entrada": 31,
+        "maior_fechamento": 0.6104
+      },
+      "chainlink": {
+        "qtd": 75.799026,
+        "preco_medio": 7.907753298058861,
+        "ciclo_entrada": 31,
+        "maior_fechamento": 7.908
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10105.61,
-  "taxas_acumuladas_usd": 3.6,
-  "trades_total": 6,
+  "valor_total_usd": 10093.63,
+  "taxas_acumuladas_usd": 6.6,
+  "trades_total": 11,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

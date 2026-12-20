@@ -1,19 +1,14 @@
 {
-  "chave": "2026-12-19T23:44:26.521089+00:00",
-  "ciclo": 30,
+  "chave": "2026-12-20T00:46:00.233006+00:00",
+  "ciclo": 31,
   "tese": "rsi_reversao",
   "versao": "rsi_reversao-v1",
   "carteira": {
-    "caixa_usd": 8500.34,
+    "caixa_usd": 9029.88,
     "posicoes": {
       "cosmos": {
         "preco_medio": 0.9412170582609684,
         "qtd": 530.695864,
-        "ciclo_entrada": 1
-      },
-      "dogecoin": {
-        "preco_medio": 0.047131972998074166,
-        "qtd": 10597.901344,
         "ciclo_entrada": 1
       },
       "near": {
@@ -24,8 +19,8 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10074.62,
-  "taxas_acumuladas_usd": 2.5,
-  "trades_total": 5,
+  "valor_total_usd": 10074.07,
+  "taxas_acumuladas_usd": 3.03,
+  "trades_total": 6,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

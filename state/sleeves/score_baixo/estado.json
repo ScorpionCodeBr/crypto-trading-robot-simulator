@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 5938.29,
+  "caixa_usd": 4338.29,
   "posicoes": {
     "tron": {
       "qtd": 1455.009107,
@@ -40,12 +40,28 @@
     "aptos": {
       "qtd": 1096.650192,
       "preco_medio": 0.3642
+    },
+    "solana": {
+      "qtd": 6.630146,
+      "preco_medio": 60.24
+    },
+    "dogecoin": {
+      "qtd": 7988.0,
+      "preco_medio": 0.05
+    },
+    "sui": {
+      "qtd": 655.61392,
+      "preco_medio": 0.6092
+    },
+    "hedera-hashgraph": {
+      "qtd": 8218.106996,
+      "preco_medio": 0.0486
     }
   },
-  "ciclos": 160,
-  "trades": 14,
+  "ciclos": 161,
+  "trades": 18,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-19T23:44:36.184658+00:00",
-  "ultimo_ciclo_em": "2026-12-19T23:44:26.521089+00:00"
+  "atualizado_em": "2026-12-20T00:46:08.117982+00:00",
+  "ultimo_ciclo_em": "2026-12-20T00:46:00.233006+00:00"
 }

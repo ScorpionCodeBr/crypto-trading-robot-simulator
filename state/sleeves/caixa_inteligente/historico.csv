@@ -55,3 +55,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-19T21:41:29.417809+00:00,bitcoin,parado,47195.96,0.0,"risk-off: regime close 45741.63 vs 21-day average 4.974e+04, 14-day return 0.5%; in cash",0.0,0.0,binance
 2026-12-19T22:42:59.218171+00:00,bitcoin,parado,47104.49,0.0,"risk-off: regime close 45741.63 vs 21-day average 4.974e+04, 14-day return 0.5%; in cash",0.0,0.0,binance
 2026-12-19T23:44:26.521089+00:00,bitcoin,parado,47134.27,0.0,"risk-off: regime close 45741.63 vs 21-day average 4.974e+04, 14-day return 0.5%; in cash",0.0,0.0,binance
+2026-12-20T00:46:00.233006+00:00,bitcoin,parado,46985.88,0.0,"risk-off: regime close 47076.66 vs 21-day average 4.915e+04, 14-day return 9.3%; in cash",0.0,0.0,binance

@@ -1,29 +1,9 @@
 {
-  "caixa_usd": 7093.02,
+  "caixa_usd": 9184.58,
   "posicoes": {
-    "chainlink": {
-      "qtd": 66.125828,
-      "preco_medio": 7.55,
-      "ciclo_entrada": 1
-    },
-    "dogecoin": {
-      "qtd": 10667.735043,
-      "preco_medio": 0.0468,
-      "ciclo_entrada": 1
-    },
     "cosmos": {
       "qtd": 535.675966,
       "preco_medio": 0.932,
-      "ciclo_entrada": 1
-    },
-    "solana": {
-      "qtd": 8.705318,
-      "preco_medio": 57.35,
-      "ciclo_entrada": 1
-    },
-    "bitcoin": {
-      "qtd": 0.010946,
-      "preco_medio": 45611.34,
       "ciclo_entrada": 1
     },
     "near": {
@@ -32,10 +12,10 @@
       "ciclo_entrada": 1
     }
   },
-  "ciclos": 55,
-  "trades": 20,
+  "ciclos": 56,
+  "trades": 24,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-19T23:44:36.217670+00:00",
-  "ultimo_ciclo_em": "2026-12-19T23:44:26.521089+00:00"
+  "atualizado_em": "2026-12-20T00:46:08.189768+00:00",
+  "ultimo_ciclo_em": "2026-12-20T00:46:00.233006+00:00"
 }
