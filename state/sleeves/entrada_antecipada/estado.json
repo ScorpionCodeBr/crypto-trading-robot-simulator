@@ -12,10 +12,10 @@
       "tipo": "short"
     }
   },
-  "ciclos": 355,
+  "ciclos": 356,
   "trades": 8,
-  "funding_acumulado_usd": 3.1359,
+  "funding_acumulado_usd": 3.1397,
   "cooldowns": {},
-  "atualizado_em": "2026-12-22T01:49:26.095067+00:00",
-  "ultimo_ciclo_em": "2026-12-22T01:49:14.908532+00:00"
+  "atualizado_em": "2026-12-22T02:51:01.895084+00:00",
+  "ultimo_ciclo_em": "2026-12-22T02:50:55.324839+00:00"
 }
