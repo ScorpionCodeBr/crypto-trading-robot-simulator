@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 2000.0,
+  "caixa_usd": 4995.84,
   "posicoes": {
     "tron": {
       "qtd": 2856.938484,
@@ -21,31 +21,15 @@
       "qtd": 0.510569,
       "preco_medio": 1564.53
     },
-    "cardano": {
-      "qtd": 5996.996997,
-      "preco_medio": 0.1332
-    },
     "chainlink": {
       "qtd": 101.075541,
       "preco_medio": 7.903
-    },
-    "avalanche-2": {
-      "qtd": 130.395038,
-      "preco_medio": 6.126
-    },
-    "polkadot": {
-      "qtd": 1331.333333,
-      "preco_medio": 0.6
-    },
-    "aptos": {
-      "qtd": 2237.535014,
-      "preco_medio": 0.357
     }
   },
-  "ciclos": 137,
-  "trades": 10,
+  "ciclos": 138,
+  "trades": 14,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-21T23:45:52.496291+00:00",
-  "ultimo_ciclo_em": "2026-12-21T23:45:42.363405+00:00"
+  "atualizado_em": "2026-12-22T00:47:40.642788+00:00",
+  "ultimo_ciclo_em": "2026-12-22T00:47:33.931089+00:00"
 }

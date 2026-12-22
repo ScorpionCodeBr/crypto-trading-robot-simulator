@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 4378.3,
+  "caixa_usd": 4747.56,
   "posicoes": {
     "tron": {
       "qtd": 1455.009107,
@@ -49,19 +49,15 @@
       "qtd": 655.61392,
       "preco_medio": 0.6092
     },
-    "hedera-hashgraph": {
-      "qtd": 8218.106996,
-      "preco_medio": 0.0486
-    },
     "litecoin": {
       "qtd": 9.07521,
       "preco_medio": 44.01
     }
   },
-  "ciclos": 206,
-  "trades": 20,
+  "ciclos": 207,
+  "trades": 21,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-21T23:45:52.451029+00:00",
-  "ultimo_ciclo_em": "2026-12-21T23:45:42.363405+00:00"
+  "atualizado_em": "2026-12-22T00:47:40.610006+00:00",
+  "ultimo_ciclo_em": "2026-12-22T00:47:33.931089+00:00"
 }
