@@ -7,12 +7,12 @@
       "ciclo_entrada": 1
     }
   },
-  "ciclos": 108,
+  "ciclos": 109,
   "trades": 25,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {
     "near": 107
   },
-  "atualizado_em": "2026-12-22T06:57:27.165225+00:00",
-  "ultimo_ciclo_em": "2026-12-22T06:57:19.302789+00:00"
+  "atualizado_em": "2026-12-22T07:59:14.724902+00:00",
+  "ultimo_ciclo_em": "2026-12-22T07:59:03.525174+00:00"
 }
