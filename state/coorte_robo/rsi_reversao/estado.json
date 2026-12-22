@@ -1,23 +1,28 @@
 {
-  "chave": "2026-12-22T07:59:03.525174+00:00",
-  "ciclo": 84,
+  "chave": "2026-12-22T09:00:50.381872+00:00",
+  "ciclo": 85,
   "tese": "rsi_reversao",
   "versao": "rsi_reversao-v1",
   "carteira": {
-    "caixa_usd": 9479.55,
+    "caixa_usd": 8979.55,
     "posicoes": {
       "cosmos": {
         "preco_medio": 0.9412170582609684,
         "qtd": 530.695864,
         "ciclo_entrada": 1
+      },
+      "near": {
+        "qtd": 235.322565,
+        "preco_medio": 2.1226183717367104,
+        "ciclo_entrada": 85
       }
     },
     "cooldowns": {
       "near": 82
     }
   },
-  "valor_total_usd": 9952.4,
-  "taxas_acumuladas_usd": 3.48,
-  "trades_total": 7,
+  "valor_total_usd": 9957.59,
+  "taxas_acumuladas_usd": 3.98,
+  "trades_total": 8,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

@@ -1,18 +1,21 @@
 {
-  "caixa_usd": 9633.68,
+  "caixa_usd": 9133.68,
   "posicoes": {
     "cosmos": {
       "qtd": 535.675966,
       "preco_medio": 0.932,
       "ciclo_entrada": 1
+    },
+    "near": {
+      "qtd": 235.273327,
+      "preco_medio": 2.122,
+      "ciclo_entrada": 110
     }
   },
-  "ciclos": 109,
-  "trades": 25,
+  "ciclos": 110,
+  "trades": 26,
   "funding_acumulado_usd": 0.0,
-  "cooldowns": {
-    "near": 107
-  },
-  "atualizado_em": "2026-12-22T07:59:14.724902+00:00",
-  "ultimo_ciclo_em": "2026-12-22T07:59:03.525174+00:00"
+  "cooldowns": {},
+  "atualizado_em": "2026-12-22T09:00:58.508160+00:00",
+  "ultimo_ciclo_em": "2026-12-22T09:00:50.381872+00:00"
 }
