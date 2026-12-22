@@ -1,21 +1,18 @@
 {
-  "caixa_usd": 11566.97,
+  "caixa_usd": 10680.21,
   "posicoes": {
     "bitcoin": {
       "qtd": -0.017849,
       "preco_medio": 44774.42,
       "tipo": "short"
-    },
-    "binancecoin": {
-      "qtd": -1.890479,
-      "preco_medio": 422.75,
-      "tipo": "short"
     }
   },
-  "ciclos": 227,
-  "trades": 4,
-  "funding_acumulado_usd": 3.042,
-  "cooldowns": {},
-  "atualizado_em": "2026-12-22T21:21:12.645481+00:00",
-  "ultimo_ciclo_em": "2026-12-22T21:21:04.625516+00:00"
+  "ciclos": 228,
+  "trades": 5,
+  "funding_acumulado_usd": 3.052,
+  "cooldowns": {
+    "binancecoin": 228
+  },
+  "atualizado_em": "2026-12-22T22:22:42.511343+00:00",
+  "ultimo_ciclo_em": "2026-12-22T22:22:32.765783+00:00"
 }
