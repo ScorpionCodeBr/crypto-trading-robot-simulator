@@ -101,3 +101,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-21T22:43:58.991346+00:00,8400.0,10003.75,0.04,binancecoin;bitcoin;ethereum;solana,4,2.4,0.0
 2026-12-21T23:45:42.363405+00:00,8400.0,10000.77,0.01,binancecoin;bitcoin;ethereum;solana,4,2.4,0.0
 2026-12-22T00:47:33.931089+00:00,8400.0,10000.1,0.0,binancecoin;bitcoin;ethereum;solana,4,2.4,0.0
+2026-12-22T01:49:14.908532+00:00,8400.0,9999.92,-0.0,binancecoin;bitcoin;ethereum;solana,4,2.4,0.0
