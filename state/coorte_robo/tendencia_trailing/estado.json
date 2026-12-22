@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-22T14:09:28.033814+00:00",
-  "ciclo": 90,
+  "chave": "2026-12-22T15:11:00.869317+00:00",
+  "ciclo": 91,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
-    "caixa_usd": 3947.43,
+    "caixa_usd": 4483.49,
     "posicoes": {
       "aptos": {
         "preco_medio": 0.3643101159208902,
@@ -48,12 +48,6 @@
         "ciclo_entrada": 1,
         "maior_fechamento": 43.86
       },
-      "polkadot": {
-        "preco_medio": 0.5851621478720277,
-        "qtd": 1024.331465,
-        "ciclo_entrada": 7,
-        "maior_fechamento": 0.596
-      },
       "tron": {
         "preco_medio": 0.28313173120446267,
         "qtd": 2117.035761,
@@ -67,10 +61,12 @@
         "maior_fechamento": 4.558
       }
     },
-    "cooldowns": {}
+    "cooldowns": {
+      "polkadot": 91
+    }
   },
-  "valor_total_usd": 9643.65,
-  "taxas_acumuladas_usd": 7.15,
-  "trades_total": 12,
+  "valor_total_usd": 9618.42,
+  "taxas_acumuladas_usd": 7.69,
+  "trades_total": 13,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
