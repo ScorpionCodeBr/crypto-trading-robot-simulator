@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-23T19:57:46.365400+00:00",
-  "ciclo": 119,
+  "chave": "2026-12-23T20:59:22.649119+00:00",
+  "ciclo": 120,
   "tese": "controle_saida_regime_candidato",
   "versao": "controle_saida_regime_candidato-v1",
   "carteira": {
@@ -37,7 +37,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9742.1,
+  "valor_total_usd": 9741.92,
   "taxas_acumuladas_usd": 11.79,
   "trades_total": 15,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
