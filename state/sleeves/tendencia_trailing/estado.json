@@ -68,10 +68,10 @@
       "maior_fechamento": 60.41
     }
   },
-  "ciclos": 127,
+  "ciclos": 128,
   "trades": 15,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-23T02:29:12.626649+00:00",
-  "ultimo_ciclo_em": "2026-12-23T02:29:02.541390+00:00"
+  "atualizado_em": "2026-12-23T03:31:00.264833+00:00",
+  "ultimo_ciclo_em": "2026-12-23T03:30:48.807914+00:00"
 }

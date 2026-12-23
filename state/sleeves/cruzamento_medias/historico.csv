@@ -132,3 +132,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-23T00:25:45.347782+00:00,aptos,compra,0.3488,0.0,"crossover entry: SMA7 0.3503 above SMA21 0.3463, close above the long average",0.9,600.0,binance
 2026-12-23T01:27:24.794466+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-23T02:29:02.541390+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-23T03:30:48.807914+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

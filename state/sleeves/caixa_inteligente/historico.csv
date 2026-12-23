@@ -146,3 +146,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-23T00:25:45.347782+00:00,uniswap,compra,4.36,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
 2026-12-23T01:27:24.794466+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-23T02:29:02.541390+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-23T03:30:48.807914+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
