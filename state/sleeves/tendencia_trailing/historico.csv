@@ -134,3 +134,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-22T23:24:02.755745+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-23T00:25:45.347782+00:00,dogecoin,compra,0.0508,0.0,"trend entry: close 0.0512 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
 2026-12-23T00:25:45.347782+00:00,solana,compra,60.1,0.0,"trend entry: close 60.41 more than 2% above the 21-day average, 7-day return positive",0.9,600.0,binance
+2026-12-23T01:27:24.794466+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

@@ -1,12 +1,10 @@
 {
   "caixa_usd": 9828.12,
   "posicoes": {},
-  "ciclos": 230,
+  "ciclos": 231,
   "trades": 6,
   "funding_acumulado_usd": 3.0734,
-  "cooldowns": {
-    "binancecoin": 228
-  },
-  "atualizado_em": "2026-12-23T00:25:56.407284+00:00",
-  "ultimo_ciclo_em": "2026-12-23T00:25:45.347782+00:00"
+  "cooldowns": {},
+  "atualizado_em": "2026-12-23T01:27:34.264140+00:00",
+  "ultimo_ciclo_em": "2026-12-23T01:27:24.794466+00:00"
 }

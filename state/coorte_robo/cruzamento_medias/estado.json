@@ -1,15 +1,50 @@
 {
-  "chave": "2026-12-23T00:25:45.347782+00:00",
-  "ciclo": 100,
+  "chave": "2026-12-23T01:27:24.794466+00:00",
+  "ciclo": 101,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
     "caixa_usd": 4000.0,
     "posicoes": {
+      "aptos": {
+        "preco_medio": 0.3488988358152276,
+        "qtd": 1717.976498,
+        "ciclo_entrada": 100
+      },
+      "arbitrum": {
+        "preco_medio": 0.10802605351210881,
+        "qtd": 5548.661462,
+        "ciclo_entrada": 100
+      },
+      "avalanche-2": {
+        "preco_medio": 5.785162410710241,
+        "qtd": 103.609883,
+        "ciclo_entrada": 100
+      },
+      "cardano": {
+        "preco_medio": 0.12902820954285413,
+        "qtd": 4645.495757,
+        "ciclo_entrada": 100
+      },
+      "chainlink": {
+        "preco_medio": 7.830689818865716,
+        "qtd": 76.544981,
+        "ciclo_entrada": 100
+      },
+      "ethereum": {
+        "preco_medio": 1538.1387493697991,
+        "qtd": 0.389692,
+        "ciclo_entrada": 100
+      },
       "litecoin": {
         "preco_medio": 41.05058417999862,
         "qtd": 14.601497,
         "ciclo_entrada": 1
+      },
+      "polkadot": {
+        "preco_medio": 0.5571530756364607,
+        "qtd": 1075.826422,
+        "ciclo_entrada": 100
       },
       "tron": {
         "preco_medio": 0.28313173120446267,
@@ -20,46 +55,11 @@
         "preco_medio": 4.3042222144325555,
         "qtd": 139.258609,
         "ciclo_entrada": 77
-      },
-      "chainlink": {
-        "qtd": 76.544981,
-        "preco_medio": 7.830689818865716,
-        "ciclo_entrada": 100
-      },
-      "ethereum": {
-        "qtd": 0.389692,
-        "preco_medio": 1538.1387493697991,
-        "ciclo_entrada": 100
-      },
-      "polkadot": {
-        "qtd": 1075.826422,
-        "preco_medio": 0.5571530756364607,
-        "ciclo_entrada": 100
-      },
-      "arbitrum": {
-        "qtd": 5548.661462,
-        "preco_medio": 0.10802605351210881,
-        "ciclo_entrada": 100
-      },
-      "avalanche-2": {
-        "qtd": 103.609883,
-        "preco_medio": 5.785162410710241,
-        "ciclo_entrada": 100
-      },
-      "cardano": {
-        "qtd": 4645.495757,
-        "preco_medio": 0.12902820954285413,
-        "ciclo_entrada": 100
-      },
-      "aptos": {
-        "qtd": 1717.976498,
-        "preco_medio": 0.3488988358152276,
-        "ciclo_entrada": 100
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10019.12,
+  "valor_total_usd": 9961.74,
   "taxas_acumuladas_usd": 6.0,
   "trades_total": 10,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

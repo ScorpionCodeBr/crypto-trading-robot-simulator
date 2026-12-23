@@ -130,3 +130,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-23T00:25:45.347782+00:00,avalanche-2,compra,5.78,0.0,"crossover entry: SMA7 5.906 above SMA21 5.775, close above the long average",0.9,600.0,binance
 2026-12-23T00:25:45.347782+00:00,cardano,compra,0.1291,0.0,"crossover entry: SMA7 0.1288 above SMA21 0.1276, close above the long average",0.9,600.0,binance
 2026-12-23T00:25:45.347782+00:00,aptos,compra,0.3488,0.0,"crossover entry: SMA7 0.3503 above SMA21 0.3463, close above the long average",0.9,600.0,binance
+2026-12-23T01:27:24.794466+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
