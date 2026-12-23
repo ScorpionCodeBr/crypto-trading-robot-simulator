@@ -1,6 +1,6 @@
 # Agent self-assessment — a report to itself
 
-Updated at: 2026-12-23T13:47:52.865395+00:00
+Updated at: 2026-12-23T14:49:40.486974+00:00
 Fictitious money. Not investment advice.
 
 ## The thesis I am testing
@@ -9,11 +9,11 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 ## Numbers so far
 
-- Cycles, reconciled: 444 cycle(s) with decisions in the history; 443 evolution row(s); 1 cycle(s) ran with no evolution row recorded (2026-12-06T05:55:52.890823+00:00)
-- Decisions: 6065 (buys: 13, sells: 10, shorts: 5, idle: 6037)
-- Ledger rows, not decisions: 1403 (funding: 1284, funding_correcao: 119) -- funding and corrections the cycle wrote; decisions + ledger = 7468 history rows
-- Initial capital: US$ 10,000.00 | Total value: US$ 9,804.68
-- Return: -1.95% | Gain/loss: US$ -195.32
+- Cycles, reconciled: 445 cycle(s) with decisions in the history; 444 evolution row(s); 1 cycle(s) ran with no evolution row recorded (2026-12-06T05:55:52.890823+00:00)
+- Decisions: 6085 (buys: 13, sells: 10, shorts: 5, idle: 6057)
+- Ledger rows, not decisions: 1403 (funding: 1284, funding_correcao: 119) -- funding and corrections the cycle wrote; decisions + ledger = 7488 history rows
+- Initial capital: US$ 10,000.00 | Total value: US$ 9,798.38
+- Return: -2.02% | Gain/loss: US$ -201.62
 - ⚠️ Short P&L in this result is provisional — funding term only partly measured (gate P0.3, PORTAO.md): funding before 2026-12-16 was charged as zero live (the Binance futures endpoint is region-blocked from the cloud runner) and is re-measured from settled OKX proxy rates where the position is reconstructable, in auditable correction rows; since then an OKX proxy rate is measured and applied every cycle, but it is not yet verified (needs >= 7 consecutive covered live days; settled-data backfill never advances that clock), and new shorts are suspended until verification.
 - Accumulated fees (fictitious): US$ 48.79
 - Cash in USDC: US$ 7,096.74 (no open short, so none of it is sale proceeds owed back)
@@ -28,7 +28,7 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 ## Mistakes
 
 - 7 sell(s) — each is a thesis that broke (score fell or stop). See the reasons in the history.
-- Negative return so far: -1.95%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
+- Negative return so far: -2.02%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.
 
 ## Lesson from this cycle
 
@@ -40,23 +40,23 @@ Coins in an uptrend, with positive momentum, relevant volume and controlled vola
 
 A new, dated sample beside the live one (ROBOT_COHORT.md): it is not P1 or P2, it does not close R02, it proves no thesis and it does not speed up the calendar. No model has proven anything yet. Fictitious money only.
 
-- COHORT TOTAL VALUE (fictitious): US$ 138,523.46 of US$ 140,000.00 in 14 wallets (14 with cycles) | net if everything closed now US$ 138,461.83 | fees paid US$ 67.09 + estimated closing US$ 61.63
-- Born 2026-12-18T17:57:23.057361+00:00 | age 4.83 day(s) | last cycle 2026-12-23T13:47:42.880536+00:00 | recorded refusals 0
+- COHORT TOTAL VALUE (fictitious): US$ 138,427.46 of US$ 140,000.00 in 14 wallets (14 with cycles) | net if everything closed now US$ 138,366.08 | fees paid US$ 67.09 + estimated closing US$ 61.38
+- Born 2026-12-18T17:57:23.057361+00:00 | age 4.87 day(s) | last cycle 2026-12-23T14:49:30.209300+00:00 | recorded refusals 0
 - All together, in pre-registration order (not a ranking, no promotion suggested, first place never appears alone). The cohort report's own multiple-comparison account: "12 teses na mesma janela: se cada uma tivesse 5% de chance de passar por acaso, a chance de pelo menos uma passar por acaso é 1 - 0,95^12 = 46,0% (Bonferroni honesto por tese: 0,05/12 = 0,004). Elas não são independentes -- famílias de tendência e de reversão andam juntas -- então vencedoras em bloco são um fato de regime, não confirmações. O 1º lugar nunca aparece sozinho."
-- controle: net US$ 9,805.45 (-1.95%) | vs buy-and-hold -0.52 pp | vs DCA -1.81 pp | fees US$ 5.89 + closing US$ 3.14 | cycles 113, trades 15, closed 4, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 4/30 fechados)"
-- reversao: net US$ 9,969.18 (-0.31%) | vs buy-and-hold +1.12 pp | vs DCA -0.17 pp | fees US$ 0.40 + closing US$ 0.46 | cycles 113, trades 1, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/90 dias, 0/30 fechados)"
-- controle_saida_regime_candidato: net US$ 9,642.52 (-3.57%) | vs buy-and-hold -2.14 pp | vs DCA -3.43 pp | fees US$ 11.79 + closing US$ 6.28 | cycles 113, trades 15, closed 4, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 4/30 fechados)"
-- rompimento_donchian: net US$ 10,000.00 (0.00%) | vs buy-and-hold +1.43 pp | vs DCA +0.14 pp | fees US$ 0.00 + closing US$ 0.00 | cycles 113, trades 0, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 0/30 fechados)"
-- cruzamento_medias: net US$ 9,863.92 (-1.36%) | vs buy-and-hold +0.07 pp | vs DCA -1.22 pp | fees US$ 6.00 + closing US$ 7.35 | cycles 113, trades 10, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 0/30 fechados)"
-- rsi_reversao: net US$ 9,992.62 (-0.07%) | vs buy-and-hold +1.36 pp | vs DCA +0.07 pp | fees US$ 3.98 + closing US$ 1.40 | cycles 113, trades 8, closed 3, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 3/30 fechados)"
-- momentum_top5: net US$ 9,967.36 (-0.33%) | vs buy-and-hold +1.10 pp | vs DCA -0.19 pp | fees US$ 2.40 + closing US$ 3.03 | cycles 113, trades 2, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/60 dias, 0/30 fechados)"
-- volatilidade_alvo: net US$ 10,057.34 (+0.57%) | vs buy-and-hold +2.00 pp | vs DCA +0.71 pp | fees US$ 2.43 + closing US$ 2.50 | cycles 113, trades 1, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/60 dias, 1/6 eventos)"
-- paridade_risco: net US$ 9,879.21 (-1.21%) | vs buy-and-hold +0.22 pp | vs DCA -1.07 pp | fees US$ 7.51 + closing US$ 8.95 | cycles 113, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/60 dias, 1/8 eventos)"
-- caixa_inteligente: net US$ 9,798.10 (-2.02%) | vs buy-and-hold -0.59 pp | vs DCA -1.88 pp | fees US$ 7.40 + closing US$ 8.91 | cycles 113, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/60 dias, 1/3 eventos)"
-- dca_queda: net US$ 10,023.56 (+0.24%) | vs buy-and-hold +1.67 pp | vs DCA +0.38 pp | fees US$ 1.60 + closing US$ 1.71 | cycles 113, trades 4, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/90 dias, 0/6 fechados)"
-- tendencia_trailing: net US$ 9,619.97 (-3.80%) | vs buy-and-hold -2.37 pp | vs DCA -3.66 pp | fees US$ 8.89 + closing US$ 7.37 | cycles 113, trades 15, closed 2, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.8/30 dias, 2/30 fechados)"
-- buy_and_hold (ruler): net US$ 9,856.89 (-1.43%) | fees US$ 8.00 + closing US$ 9.57 | cycles 113, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "régua de comparação, sem veredito"
-- dca (ruler): net US$ 9,985.71 (-0.14%) | fees US$ 0.80 + closing US$ 0.96 | cycles 113, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "régua de comparação, sem veredito"
+- controle: net US$ 9,799.29 (-2.01%) | vs buy-and-hold -0.45 pp | vs DCA -1.85 pp | fees US$ 5.89 + closing US$ 3.13 | cycles 114, trades 15, closed 4, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 4/30 fechados)"
+- reversao: net US$ 9,967.13 (-0.33%) | vs buy-and-hold +1.23 pp | vs DCA -0.17 pp | fees US$ 0.40 + closing US$ 0.45 | cycles 114, trades 1, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/90 dias, 0/30 fechados)"
+- controle_saida_regime_candidato: net US$ 9,630.18 (-3.70%) | vs buy-and-hold -2.14 pp | vs DCA -3.54 pp | fees US$ 11.79 + closing US$ 6.27 | cycles 114, trades 15, closed 4, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 4/30 fechados)"
+- rompimento_donchian: net US$ 10,000.00 (0.00%) | vs buy-and-hold +1.56 pp | vs DCA +0.16 pp | fees US$ 0.00 + closing US$ 0.00 | cycles 114, trades 0, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 0/30 fechados)"
+- cruzamento_medias: net US$ 9,854.47 (-1.46%) | vs buy-and-hold +0.10 pp | vs DCA -1.30 pp | fees US$ 6.00 + closing US$ 7.33 | cycles 114, trades 10, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 0/30 fechados)"
+- rsi_reversao: net US$ 9,988.74 (-0.11%) | vs buy-and-hold +1.45 pp | vs DCA +0.05 pp | fees US$ 3.98 + closing US$ 1.39 | cycles 114, trades 8, closed 3, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 3/30 fechados)"
+- momentum_top5: net US$ 9,974.37 (-0.26%) | vs buy-and-hold +1.30 pp | vs DCA -0.10 pp | fees US$ 2.40 + closing US$ 3.04 | cycles 114, trades 2, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/60 dias, 0/30 fechados)"
+- volatilidade_alvo: net US$ 10,043.02 (+0.43%) | vs buy-and-hold +1.99 pp | vs DCA +0.59 pp | fees US$ 2.43 + closing US$ 2.48 | cycles 114, trades 1, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/60 dias, 1/6 eventos)"
+- paridade_risco: net US$ 9,866.59 (-1.33%) | vs buy-and-hold +0.23 pp | vs DCA -1.17 pp | fees US$ 7.51 + closing US$ 8.91 | cycles 114, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/60 dias, 1/8 eventos)"
+- caixa_inteligente: net US$ 9,785.96 (-2.14%) | vs buy-and-hold -0.58 pp | vs DCA -1.98 pp | fees US$ 7.40 + closing US$ 8.86 | cycles 114, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/60 dias, 1/3 eventos)"
+- dca_queda: net US$ 10,017.48 (+0.17%) | vs buy-and-hold +1.73 pp | vs DCA +0.33 pp | fees US$ 1.60 + closing US$ 1.70 | cycles 114, trades 4, closed 0, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/90 dias, 0/6 fechados)"
+- tendencia_trailing: net US$ 9,610.63 (-3.89%) | vs buy-and-hold -2.33 pp | vs DCA -3.73 pp | fees US$ 8.89 + closing US$ 7.36 | cycles 114, trades 15, closed 2, refusals 0 — verdict in the cohort report's own words: "cedo demais (4.9/30 dias, 2/30 fechados)"
+- buy_and_hold (ruler): net US$ 9,843.81 (-1.56%) | fees US$ 8.00 + closing US$ 9.51 | cycles 114, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "régua de comparação, sem veredito"
+- dca (ruler): net US$ 9,984.41 (-0.16%) | fees US$ 0.80 + closing US$ 0.95 | cycles 114, trades 20, closed 0, refusals 0 — verdict in the cohort report's own words: "régua de comparação, sem veredito"
 - Cohort health: every wallet on the same cycle and replay checking out.
 
 Full cohort report (execution fidelity, drawdown, refusals by stage and the warned comparison with the live wallets, which is not a clean counterfactual): PYTHONPATH=src python -m simulador.relatorio_coorte
