@@ -123,3 +123,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-22T21:21:04.625516+00:00,8200.0,10039.92,0.4,litecoin;tron;uniswap,3,2.7,0.0
 2026-12-22T22:22:32.765783+00:00,8200.0,10059.58,0.6,litecoin;tron;uniswap,3,2.7,0.0
 2026-12-22T23:24:02.755745+00:00,8200.0,10046.34,0.46,litecoin;tron;uniswap,3,2.7,0.0
+2026-12-23T00:25:45.347782+00:00,4000.0,10017.06,0.17,aptos;arbitrum;avalanche-2;cardano;chainlink;ethereum;litecoin;polkadot;tron;uniswap,10,9.0,0.0

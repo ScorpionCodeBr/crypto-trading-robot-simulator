@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 4995.84,
+  "caixa_usd": 4195.84,
   "posicoes": {
     "tron": {
       "qtd": 2856.938484,
@@ -24,12 +24,16 @@
     "chainlink": {
       "qtd": 101.075541,
       "preco_medio": 7.903
+    },
+    "dogecoin": {
+      "qtd": 15724.409449,
+      "preco_medio": 0.0508
     }
   },
-  "ciclos": 160,
-  "trades": 14,
+  "ciclos": 161,
+  "trades": 15,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-22T23:24:10.631517+00:00",
-  "ultimo_ciclo_em": "2026-12-22T23:24:02.755745+00:00"
+  "atualizado_em": "2026-12-23T00:25:56.482604+00:00",
+  "ultimo_ciclo_em": "2026-12-23T00:25:45.347782+00:00"
 }

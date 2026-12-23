@@ -124,3 +124,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-22T21:21:04.625516+00:00,bitcoin,parado,47406.71,0.0,"risk-off: regime close 45047.52 vs 21-day average 4.781e+04, 14-day return -5.0%; in cash",0.0,0.0,binance
 2026-12-22T22:22:32.765783+00:00,bitcoin,parado,48907.1,0.0,"risk-off: regime close 45047.52 vs 21-day average 4.781e+04, 14-day return -5.0%; in cash",0.0,0.0,binance
 2026-12-22T23:24:02.755745+00:00,bitcoin,parado,48396.12,0.0,"risk-off: regime close 45047.52 vs 21-day average 4.781e+04, 14-day return -5.0%; in cash",0.0,0.0,binance
+2026-12-23T00:25:45.347782+00:00,aptos,compra,0.3488,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,arbitrum,compra,0.108,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,avalanche-2,compra,5.78,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,binancecoin,compra,458.5,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,bitcoin,compra,47692.27,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,cardano,compra,0.1291,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,chainlink,compra,7.829,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,cosmos,compra,0.963,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,dogecoin,compra,0.0508,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,ethereum,compra,1538.77,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,hedera-hashgraph,compra,0.0463,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,litecoin,compra,42.21,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,near,compra,2.221,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,polkadot,compra,0.557,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,ripple,compra,0.776,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,solana,compra,60.1,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,stellar,compra,0.1151,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,sui,compra,0.574,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,tron,compra,0.2836,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance
+2026-12-23T00:25:45.347782+00:00,uniswap,compra,4.36,0.0,risk-on: regime close 48033.77 above its 21-day average 4.726e+04 with positive 14-day return; equal basket slice,0.56,375.0,binance

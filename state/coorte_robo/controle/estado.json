@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-22T23:24:02.755745+00:00",
-  "ciclo": 99,
+  "chave": "2026-12-23T00:25:45.347782+00:00",
+  "ciclo": 100,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
-    "caixa_usd": 7481.67,
+    "caixa_usd": 7081.67,
     "posicoes": {
       "arbitrum": {
         "preco_medio": 0.10942549429591551,
@@ -29,12 +29,16 @@
       "uniswap": {
         "preco_medio": 4.367283594297741,
         "qtd": 91.498523
+      },
+      "dogecoin": {
+        "qtd": 7871.799116,
+        "preco_medio": 0.05076349054391727
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9909.1,
-  "taxas_acumuladas_usd": 5.49,
-  "trades_total": 14,
+  "valor_total_usd": 9877.33,
+  "taxas_acumuladas_usd": 5.89,
+  "trades_total": 15,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

@@ -1,11 +1,6 @@
 {
-  "caixa_usd": 8316.44,
+  "caixa_usd": 7096.74,
   "posicoes": {
-    "binancecoin": {
-      "qtd": -1.78602,
-      "preco_medio": 443.22,
-      "tipo": "short"
-    },
     "tron": {
       "qtd": 1452.363636,
       "preco_medio": 0.275
@@ -29,12 +24,16 @@
     "litecoin": {
       "qtd": 9.07521,
       "preco_medio": 44.01
+    },
+    "dogecoin": {
+      "qtd": 7862.204724,
+      "preco_medio": 0.0508
     }
   },
-  "ciclos": 430,
-  "trades": 26,
-  "funding_acumulado_usd": 1.7684,
+  "ciclos": 431,
+  "trades": 28,
+  "funding_acumulado_usd": 1.7786,
   "cooldowns": {},
-  "atualizado_em": "2026-12-22T23:24:10.420009+00:00",
-  "ultimo_ciclo_em": "2026-12-22T23:24:02.755745+00:00"
+  "atualizado_em": "2026-12-23T00:25:56.152991+00:00",
+  "ultimo_ciclo_em": "2026-12-23T00:25:45.347782+00:00"
 }

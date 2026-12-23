@@ -123,3 +123,10 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-22T21:21:04.625516+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-22T22:22:32.765783+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-22T23:24:02.755745+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-23T00:25:45.347782+00:00,chainlink,compra,7.829,0.0,"crossover entry: SMA7 7.658 above SMA21 7.536, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,ethereum,compra,1538.77,0.0,"crossover entry: SMA7 1493 above SMA21 1470, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,polkadot,compra,0.557,0.0,"crossover entry: SMA7 0.5686 above SMA21 0.5552, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,arbitrum,compra,0.108,0.0,"crossover entry: SMA7 0.1068 above SMA21 0.1045, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,avalanche-2,compra,5.78,0.0,"crossover entry: SMA7 5.906 above SMA21 5.775, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,cardano,compra,0.1291,0.0,"crossover entry: SMA7 0.1288 above SMA21 0.1276, close above the long average",0.9,600.0,binance
+2026-12-23T00:25:45.347782+00:00,aptos,compra,0.3488,0.0,"crossover entry: SMA7 0.3503 above SMA21 0.3463, close above the long average",0.9,600.0,binance

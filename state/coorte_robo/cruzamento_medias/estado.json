@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-22T23:24:02.755745+00:00",
-  "ciclo": 99,
+  "chave": "2026-12-23T00:25:45.347782+00:00",
+  "ciclo": 100,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
-    "caixa_usd": 8200.0,
+    "caixa_usd": 4000.0,
     "posicoes": {
       "litecoin": {
         "preco_medio": 41.05058417999862,
@@ -20,12 +20,47 @@
         "preco_medio": 4.3042222144325555,
         "qtd": 139.258609,
         "ciclo_entrada": 77
+      },
+      "chainlink": {
+        "qtd": 76.544981,
+        "preco_medio": 7.830689818865716,
+        "ciclo_entrada": 100
+      },
+      "ethereum": {
+        "qtd": 0.389692,
+        "preco_medio": 1538.1387493697991,
+        "ciclo_entrada": 100
+      },
+      "polkadot": {
+        "qtd": 1075.826422,
+        "preco_medio": 0.5571530756364607,
+        "ciclo_entrada": 100
+      },
+      "arbitrum": {
+        "qtd": 5548.661462,
+        "preco_medio": 0.10802605351210881,
+        "ciclo_entrada": 100
+      },
+      "avalanche-2": {
+        "qtd": 103.609883,
+        "preco_medio": 5.785162410710241,
+        "ciclo_entrada": 100
+      },
+      "cardano": {
+        "qtd": 4645.495757,
+        "preco_medio": 0.12902820954285413,
+        "ciclo_entrada": 100
+      },
+      "aptos": {
+        "qtd": 1717.976498,
+        "preco_medio": 0.3488988358152276,
+        "ciclo_entrada": 100
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10046.88,
-  "taxas_acumuladas_usd": 1.8,
-  "trades_total": 3,
+  "valor_total_usd": 10019.12,
+  "taxas_acumuladas_usd": 6.0,
+  "trades_total": 10,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
