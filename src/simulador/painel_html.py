@@ -9,6 +9,10 @@ Regras de integridade (alinhadas a ``alerta_ciclo`` e ``alerta_carteiras``):
   com ``ValueError`` em vez de serem mascarados na tela.
 - Aviso explícito de *paper trading* e ``SHA-256`` canônico do resumo JSON
   no rodapé para auditoria reproduzível.
+- ``--saida`` nunca escreve sobre um registro que o painel lê: nem
+  sobre o ``evolucao.csv``, o registro de carteiras ou o estado, nem
+  dentro de ``sleeves/`` ou ``coorte_robo/`` (mesma guarda do relatório
+  financeiro, ``_recusar_saida_sobre_entrada``).
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ from simulador.alerta_carteiras import (
     verificar_carteiras,
 )
 from simulador.alerta_ciclo import verificar as verificar_ciclo
+from simulador.autoavaliacao import _recusar_saida_sobre_entrada
 
 _STATUS_ROTULO = {
     "ok": ("Saudável", "ok"),
@@ -302,6 +307,37 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.saida is not None:
+            # Before reading anything: --saida over the evolution, or
+            # anywhere inside the state directory this panel reads
+            # (wallet registry, sleeves, cohort tapes), used to
+            # replace a live record with HTML at exit 0 -- the same
+            # defect the financial report's guard closed on
+            # 2026-12-18, proven on this panel on 2026-12-24 with
+            # --saida pointed at its own evolucao.csv. The panel is a
+            # new report file, never a record of the sample.
+            _recusar_saida_sobre_entrada(
+                args.saida, (("evolution", args.evolucao),), "health panel"
+            )
+            estado_dir = Path(args.evolucao).parent
+            saida_res = Path(args.saida).resolve()
+            registros = [estado_dir / "registro_carteiras.json",
+                         estado_dir / "estado.json"]
+            pastas_registro = [estado_dir / "sleeves",
+                               estado_dir / "coorte_robo"]
+            sobre_registro = any(
+                saida_res == r.resolve() for r in registros
+            ) or any(
+                p.resolve() in saida_res.parents for p in pastas_registro
+            )
+            if sobre_registro:
+                raise ValueError(
+                    "the health panel refuses to write over a record it "
+                    f"reads under {estado_dir.resolve()} (wallet registry, "
+                    "wallet state, sleeves or cohort tapes); --saida is a "
+                    "new report file, never a record of the sample. "
+                    "Nothing was changed"
+                )
         instante = (
             datetime.fromisoformat(args.agora)
             if args.agora is not None

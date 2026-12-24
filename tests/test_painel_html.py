@@ -106,6 +106,60 @@ def test_gerar_painel_de_estado_e_cli_escreve_arquivo(tmp_path: Path):
     assert digest in doc
 
 
+def test_cli_recusa_saida_sobre_o_proprio_registro(tmp_path: Path):
+    # Proven on 2026-12-24: --saida pointed at the evolucao.csv it
+    # reads replaced the record with HTML at exit 0. The panel never
+    # writes over the record, nor anywhere inside the state directory.
+    estado = tmp_path / "state"
+    estado.mkdir()
+    evolucao = estado / "evolucao.csv"
+    original = "quando,valor_total\n2026-12-19T11:30:00+00:00,1000.0\n"
+    evolucao.write_text(original, encoding="utf-8")
+    for saida in (
+        evolucao,
+        estado / "estado.json",
+        estado / "sleeves" / "x.csv",
+    ):
+        rc = main(
+            [
+                "--evolucao",
+                str(evolucao),
+                "--saida",
+                str(saida),
+                "--agora",
+                "2026-12-19T12:00:00+00:00",
+            ]
+        )
+        assert rc == 2
+        assert evolucao.read_text(encoding="utf-8") == original
+        assert not saida.exists() or saida == evolucao
+
+
+def test_cli_recusa_saida_symlink_e_hardlink(tmp_path: Path):
+    estado = tmp_path / "state"
+    estado.mkdir()
+    evolucao = estado / "evolucao.csv"
+    original = "quando,valor_total\n2026-12-19T11:30:00+00:00,1000.0\n"
+    evolucao.write_text(original, encoding="utf-8")
+    link = tmp_path / "link.html"
+    link.symlink_to(evolucao)
+    duro = tmp_path / "duro.html"
+    duro.hardlink_to(evolucao)
+    for saida in (link, duro):
+        rc = main(
+            [
+                "--evolucao",
+                str(evolucao),
+                "--saida",
+                str(saida),
+                "--agora",
+                "2026-12-19T12:00:00+00:00",
+            ]
+        )
+        assert rc == 2
+        assert evolucao.read_text(encoding="utf-8") == original
+
+
 def test_cli_retorna_codigo_2_com_data_invalida(tmp_path: Path):
     rc = main(["--evolucao", str(tmp_path / "evolucao.csv"), "--agora", "invalido"])
     assert rc == 2
