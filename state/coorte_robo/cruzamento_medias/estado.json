@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-24T00:04:26.538804+00:00",
-  "ciclo": 123,
+  "chave": "2026-12-24T01:05:56.507695+00:00",
+  "ciclo": 124,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -31,6 +31,11 @@
         "qtd": 76.544981,
         "ciclo_entrada": 100
       },
+      "dogecoin": {
+        "preco_medio": 0.04990379815350301,
+        "qtd": 12011.109819,
+        "ciclo_entrada": 123
+      },
       "ethereum": {
         "preco_medio": 1538.1387493697991,
         "qtd": 0.389692,
@@ -55,16 +60,11 @@
         "preco_medio": 4.3042222144325555,
         "qtd": 139.258609,
         "ciclo_entrada": 77
-      },
-      "dogecoin": {
-        "qtd": 12011.109819,
-        "preco_medio": 0.04990379815350301,
-        "ciclo_entrada": 123
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10011.77,
+  "valor_total_usd": 9973.83,
   "taxas_acumuladas_usd": 6.6,
   "trades_total": 11,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
