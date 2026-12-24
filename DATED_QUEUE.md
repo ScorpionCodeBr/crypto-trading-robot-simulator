@@ -283,6 +283,18 @@ Live frozen tree: 33 wallets, exit 0, not one new line. Same round:
 the deprecated TOML license table became the SPDX string
 (setuptools floor raised to match), before its announced removal.
 
+Built 2026-12-24 (0.7.17, maintenance round): the HTML health
+panel merged after 0.7.16 (`painel_html.py`, PR #3) had no
+`--saida` guard -- pointed at its own `evolucao.csv` on a copy of
+the real state it replaced the record with HTML at exit 0, the
+same defect class the financial report guard closed on
+2026-12-18. The CLI now refuses, before reading anything, an
+output that is the evolution (resolved path, symlink or hard
+link, via `_recusar_saida_sobre_entrada`), the wallet registry
+or wallet state, or anything under `sleeves/` or `coorte_robo/`;
+an outside path generates byte-identically and the frozen record
+is proven unchanged on refusal (2 new tests, suite 1750 passed).
+
 No named code line without a dated decision remains in this queue.
 What is left is calendar (P1 days and closed trades, the funding
 clock, cohort floors, the first write-token cycle on the pins),
