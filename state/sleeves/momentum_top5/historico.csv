@@ -173,3 +173,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-24T21:40:26.929743+00:00,polkadot,compra,0.548,0.0,"top 5 14-day momentum, positive return",1.8,1200.0,binance
 2026-12-24T21:40:26.929743+00:00,arbitrum,compra,0.1058,0.0,"top 5 14-day momentum, positive return",1.8,1200.0,binance
 2026-12-24T22:42:09.947559+00:00,,parado,0.0,0.0,weekly thesis: waiting for the rebalance cycle,0.0,0.0,sem_serie
+2026-12-24T23:43:56.929416+00:00,,parado,0.0,0.0,weekly thesis: waiting for the rebalance cycle,0.0,0.0,sem_serie
