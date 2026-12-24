@@ -295,6 +295,23 @@ or wallet state, or anything under `sleeves/` or `coorte_robo/`;
 an outside path generates byte-identically and the frozen record
 is proven unchanged on refusal (2 new tests, suite 1750 passed).
 
+Built 2026-12-24 (0.7.18, maintenance round): the `--saida`
+record fence was still narrow in the two text/HTML reports --
+proven on a copy of the live state, `autoavaliacao --saida
+state/sleeves/buy_and_hold/estado.json` and the same flag on
+`relatorio-financeiro` replaced a sleeve wallet's state with
+report text at exit 0, because the exact-path guard only fenced
+the files each report reads itself. Both now share
+`_recusar_saida_nos_registros` with the health panel's fence
+(0.7.17): the wallet registry or wallet state under the state
+directory, and anything under its `sleeves/` or `coorte_robo/`,
+are refused before writing; a report directly under the state
+directory (the live cycle's own `autoavaliacao.md`) and any
+outside path still generate as before (12 new tests, 10 red on
+the 0.7.17 base; A/B CPU medians on the live state unchanged
+within noise -- self-assessment 775 -> 747 ms, financial report
+438 -> 385 ms, panel 3,557 -> 3,466 ms under load).
+
 No named code line without a dated decision remains in this queue.
 What is left is calendar (P1 days and closed trades, the funding
 clock, cohort floors, the first write-token cycle on the pins),

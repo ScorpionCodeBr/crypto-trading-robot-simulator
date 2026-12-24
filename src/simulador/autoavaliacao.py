@@ -54,6 +54,42 @@ def _recusar_saida_sobre_entrada(saida, entradas, relatorio: str) -> None:
                 "never a record of the sample. Nothing was changed")
 
 
+def _recusar_saida_nos_registros(saida, estado_dir, relatorio: str) -> None:
+    """A report never writes over ANY record of the sample.
+
+    The exact-path guard above only fences the files a given report
+    reads itself.  Proven 2026-12-24 on a copy of the live state:
+    ``autoavaliacao --saida state/sleeves/buy_and_hold/estado.json``
+    and the same flag on the financial report replaced a sleeve
+    wallet's state with report text at exit 0 -- a sleeve state is a
+    record of the sample even when this report did not read it, and
+    the health panel already fences the whole record area for this
+    reason (2026-12-24, 0.7.17).  The fence is the wallet registry
+    and the wallet state directly under ``estado_dir``, plus every
+    path under its ``sleeves/`` or ``coorte_robo/`` directories; a
+    report directly under ``estado_dir`` itself (the live cycle's
+    own ``autoavaliacao.md``) stays legitimate.
+    """
+    saida_res = Path(saida).resolve()
+    estado_dir = Path(estado_dir)
+    registros = [estado_dir / "registro_carteiras.json",
+                 estado_dir / "estado.json"]
+    pastas_registro = [estado_dir / "sleeves",
+                       estado_dir / "coorte_robo"]
+    sobre_registro = any(
+        saida_res == r.resolve() for r in registros
+    ) or any(
+        p.resolve() in saida_res.parents for p in pastas_registro
+    )
+    if sobre_registro:
+        raise ValueError(
+            f"the {relatorio} refuses to write over a record of the "
+            f"sample under {estado_dir.resolve()} (wallet registry, "
+            "wallet state, sleeves or cohort tapes); --saida is a "
+            "new report file, never a record of the sample. "
+            "Nothing was changed")
+
+
 def _ler_csv_nomeado(caminho: Path, rotulo: str) -> tuple[list[dict], str]:
     """(rows, problem).  This report runs inside the live cycle, so a
     missing or unreadable file must degrade to a named problem --
@@ -432,6 +468,11 @@ def gerar_autoavaliacao(
         caminho, (("history", historico_path),
                   ("evolution", evolucao_path),
                   ("wallet state", _caminho_estado)), "self-assessment")
+    _recusar_saida_nos_registros(
+        caminho,
+        Path(state_dir) if state_dir is not None
+        else Path(evolucao_path).parent,
+        "self-assessment")
     historico, problema_historico = _ler_csv_nomeado(
         Path(historico_path), "history")
     evolucao, problema_evolucao = _ler_csv_nomeado(
