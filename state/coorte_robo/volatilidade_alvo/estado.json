@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-24T08:18:03.199519+00:00",
-  "ciclo": 131,
+  "chave": "2026-12-24T09:19:40.541334+00:00",
+  "ciclo": 132,
   "tese": "volatilidade_alvo",
   "versao": "volatilidade_alvo-v1",
   "carteira": {
@@ -14,7 +14,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10119.79,
+  "valor_total_usd": 10129.25,
   "taxas_acumuladas_usd": 2.43,
   "trades_total": 1,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
