@@ -48,7 +48,8 @@ from pathlib import Path
 
 from .autoavaliacao import (
     ACOES_DECISAO, _ler_estado, _linha_ciclos, _problema_ultima_linha,
-    _recusar_saida_sobre_entrada, _resumo_caixa, _shorts_abertos)
+    _recusar_saida_nos_registros, _recusar_saida_sobre_entrada,
+    _resumo_caixa, _shorts_abertos)
 from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 
@@ -309,6 +310,8 @@ def gerar_relatorio_financeiro(
         caminho, (("history", historico_path),
                   ("evolution", evolucao_path),
                   ("wallet state", estado_path)), "financial report")
+    _recusar_saida_nos_registros(
+        caminho, evolucao_path.parent, "financial report")
     historico = _ler_csv(historico_path, ("quando", "acao"))
     evolucao = _ler_csv(evolucao_path, ("quando", "valor_total_usd"))
     estado = _ler_estado(estado_path)
