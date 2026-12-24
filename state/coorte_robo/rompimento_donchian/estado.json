@@ -1,15 +1,21 @@
 {
-  "chave": "2026-12-23T23:02:38.318237+00:00",
-  "ciclo": 122,
+  "chave": "2026-12-24T00:04:26.538804+00:00",
+  "ciclo": 123,
   "tese": "rompimento_donchian",
   "versao": "rompimento_donchian-v1",
   "carteira": {
-    "caixa_usd": 10000.0,
-    "posicoes": {},
+    "caixa_usd": 9200.0,
+    "posicoes": {
+      "tron": {
+        "qtd": 2804.876604,
+        "preco_medio": 0.2849323206302245,
+        "ciclo_entrada": 123
+      }
+    },
     "cooldowns": {}
   },
-  "valor_total_usd": 10000.0,
-  "taxas_acumuladas_usd": 0.0,
-  "trades_total": 0,
+  "valor_total_usd": 9999.11,
+  "taxas_acumuladas_usd": 0.8,
+  "trades_total": 1,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

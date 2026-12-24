@@ -166,3 +166,24 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-23T20:59:22.649119+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-23T22:00:55.022670+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-23T23:02:38.318237+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-24T00:04:26.538804+00:00,aptos,venda,0.3465,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,371.41,binance
+2026-12-24T00:04:26.538804+00:00,arbitrum,venda,0.1077,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,372.84,binance
+2026-12-24T00:04:26.538804+00:00,avalanche-2,venda,5.861,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.57,379.12,binance
+2026-12-24T00:04:26.538804+00:00,binancecoin,venda,454.6,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,370.69,binance
+2026-12-24T00:04:26.538804+00:00,bitcoin,venda,47096.68,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.55,369.21,binance
+2026-12-24T00:04:26.538804+00:00,cardano,venda,0.1279,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,370.4,binance
+2026-12-24T00:04:26.538804+00:00,chainlink,venda,7.72,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.55,368.68,binance
+2026-12-24T00:04:26.538804+00:00,cosmos,venda,0.953,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,369.99,binance
+2026-12-24T00:04:26.538804+00:00,dogecoin,venda,0.0499,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.55,367.26,binance
+2026-12-24T00:04:26.538804+00:00,ethereum,venda,1527.19,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,371.06,binance
+2026-12-24T00:04:26.538804+00:00,hedera-hashgraph,venda,0.0457,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.55,369.04,binance
+2026-12-24T00:04:26.538804+00:00,litecoin,venda,42.33,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,374.94,binance
+2026-12-24T00:04:26.538804+00:00,near,venda,2.214,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,372.7,binance
+2026-12-24T00:04:26.538804+00:00,polkadot,venda,0.561,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.57,376.56,binance
+2026-12-24T00:04:26.538804+00:00,ripple,venda,0.7759,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,373.83,binance
+2026-12-24T00:04:26.538804+00:00,solana,venda,59.22,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.55,368.41,binance
+2026-12-24T00:04:26.538804+00:00,stellar,venda,0.1153,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,374.53,binance
+2026-12-24T00:04:26.538804+00:00,sui,venda,0.574,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,373.88,binance
+2026-12-24T00:04:26.538804+00:00,tron,venda,0.2849,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,375.6,binance
+2026-12-24T00:04:26.538804+00:00,uniswap,venda,4.361,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%",0.56,373.97,binance
+2026-12-24T00:04:26.538804+00:00,bitcoin,parado,47096.68,0.0,"risk-off: regime close 47067.71 vs 21-day average 4.669e+04, 14-day return -6.7%; in cash",0.0,0.0,binance

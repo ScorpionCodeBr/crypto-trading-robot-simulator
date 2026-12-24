@@ -1,10 +1,16 @@
 {
-  "caixa_usd": 10000.0,
-  "posicoes": {},
-  "ciclos": 147,
-  "trades": 0,
+  "caixa_usd": 9200.0,
+  "posicoes": {
+    "tron": {
+      "qtd": 2803.790804,
+      "preco_medio": 0.2849,
+      "ciclo_entrada": 148
+    }
+  },
+  "ciclos": 148,
+  "trades": 1,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-23T23:02:46.396398+00:00",
-  "ultimo_ciclo_em": "2026-12-23T23:02:38.318237+00:00"
+  "atualizado_em": "2026-12-24T00:04:33.362403+00:00",
+  "ultimo_ciclo_em": "2026-12-24T00:04:26.538804+00:00"
 }

@@ -1,116 +1,15 @@
 {
-  "chave": "2026-12-23T23:02:38.318237+00:00",
-  "ciclo": 122,
+  "chave": "2026-12-24T00:04:26.538804+00:00",
+  "ciclo": 123,
   "tese": "caixa_inteligente",
   "versao": "caixa_inteligente-v1",
   "carteira": {
-    "caixa_usd": 2500.01,
-    "posicoes": {
-      "aptos": {
-        "preco_medio": 0.3488946368228079,
-        "qtd": 1073.762565,
-        "ciclo_entrada": 100
-      },
-      "arbitrum": {
-        "preco_medio": 0.1080249466706245,
-        "qtd": 3467.995232,
-        "ciclo_entrada": 100
-      },
-      "avalanche-2": {
-        "preco_medio": 5.785113028829211,
-        "qtd": 64.757594,
-        "ciclo_entrada": 100
-      },
-      "binancecoin": {
-        "preco_medio": 458.6059959376499,
-        "qtd": 0.816889,
-        "ciclo_entrada": 100
-      },
-      "bitcoin": {
-        "preco_medio": 47685.585208186385,
-        "qtd": 0.007856,
-        "ciclo_entrada": 100
-      },
-      "cardano": {
-        "preco_medio": 0.1290270111230979,
-        "qtd": 2903.500567,
-        "ciclo_entrada": 100
-      },
-      "chainlink": {
-        "preco_medio": 7.830618030792527,
-        "qtd": 47.84169,
-        "ciclo_entrada": 100
-      },
-      "cosmos": {
-        "preco_medio": 0.9642360372713377,
-        "qtd": 388.525201,
-        "ciclo_entrada": 100
-      },
-      "dogecoin": {
-        "preco_medio": 0.05076341686024831,
-        "qtd": 7379.920879,
-        "ciclo_entrada": 100
-      },
-      "ethereum": {
-        "preco_medio": 1538.1235085575217,
-        "qtd": 0.243563,
-        "ciclo_entrada": 100
-      },
-      "hedera-hashgraph": {
-        "preco_medio": 0.04637398839975185,
-        "qtd": 8078.451152,
-        "ciclo_entrada": 100
-      },
-      "litecoin": {
-        "preco_medio": 42.22043512825456,
-        "qtd": 8.873191,
-        "ciclo_entrada": 100
-      },
-      "near": {
-        "preco_medio": 2.225631075590145,
-        "qtd": 168.325292,
-        "ciclo_entrada": 100
-      },
-      "polkadot": {
-        "preco_medio": 0.5571465723259276,
-        "qtd": 672.408337,
-        "ciclo_entrada": 100
-      },
-      "ripple": {
-        "preco_medio": 0.7764612064119277,
-        "qtd": 482.48386,
-        "ciclo_entrada": 100
-      },
-      "solana": {
-        "preco_medio": 60.084489574220974,
-        "qtd": 6.235053,
-        "ciclo_entrada": 100
-      },
-      "stellar": {
-        "preco_medio": 0.11502809242914924,
-        "qtd": 3256.856582,
-        "ciclo_entrada": 100
-      },
-      "sui": {
-        "preco_medio": 0.5741306349301076,
-        "qtd": 652.517001,
-        "ciclo_entrada": 100
-      },
-      "tron": {
-        "preco_medio": 0.2837302308980709,
-        "qtd": 1320.37393,
-        "ciclo_entrada": 100
-      },
-      "uniswap": {
-        "preco_medio": 4.364189974438,
-        "qtd": 85.841818,
-        "ciclo_entrada": 100
-      }
-    },
+    "caixa_usd": 9944.7,
+    "posicoes": {},
     "cooldowns": {}
   },
-  "valor_total_usd": 9909.93,
-  "taxas_acumuladas_usd": 7.4,
-  "trades_total": 20,
+  "valor_total_usd": 9944.7,
+  "taxas_acumuladas_usd": 14.85,
+  "trades_total": 40,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
