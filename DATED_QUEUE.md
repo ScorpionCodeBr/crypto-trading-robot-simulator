@@ -324,6 +324,23 @@ fence against `state/` before loading anything; a valid outside
 path generates byte-identically (6 new tests, the 5 refusals red
 on the 0.7.18 base; the fence resolves paths only, no file reads).
 
+Built 2026-12-25 (0.7.20, maintenance round): one writer had
+escaped the `--saida` fence rounds -- `backtest --gravar-snapshot`
+recorded a snapshot over any path with no record fence at all.
+Proven on a copy of the live state: `--demo --days 60
+--gravar-snapshot state/estado.json`,
+`state/sleeves/buy_and_hold/estado.json` and
+`state/registro_carteiras.json` each replaced the record with
+snapshot JSON at exit 0 (with `--days 30` the record was already
+replaced before the engine's own refusal). `_cmd_backtest` now
+applies the shared `_recusar_saida_nos_registros` fence against
+`state/` at its top, before any fetch, so both the plain and the
+`--ate` branches are fenced; the helper gained an optional tail
+phrase so the refusal names `--gravar-snapshot` while every
+existing `--saida` message stays byte-identical (6 new tests, the
+5 refusals red on the 0.7.19 base, a valid outside path records
+byte-identically in shape: JSON with the recorded series).
+
 No named code line without a dated decision remains in this queue.
 What is left is calendar (P1 days and closed trades, the funding
 clock, cohort floors, the first write-token cycle on the pins),
