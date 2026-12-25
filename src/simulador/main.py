@@ -236,6 +236,21 @@ def _cmd_score(args) -> None:
 
 
 def _cmd_backtest(args) -> None:
+    if getattr(args, "gravar_snapshot", ""):
+        # Before any fetch or record, in both branches below (the
+        # normal one and --ate): --gravar-snapshot had no record
+        # fence.  Proven on a copy of the live state: `backtest
+        # --demo --days 60 --gravar-snapshot state/estado.json`
+        # (and the same flag on a sleeve state and on the wallet
+        # registry) exited 0 and replaced those records with
+        # snapshot JSON -- the same defect class closed for --saida
+        # in 0.7.17/0.7.18/0.7.19.
+        try:
+            _recusar_saida_nos_registros(
+                args.gravar_snapshot, Path("state"), "backtest",
+                frase_saida="--gravar-snapshot is a new snapshot file")
+        except ValueError as e:   # named refusal, never a traceback
+            raise SystemExit(f"Backtest refused: {e}") from None
     if args.snapshot:
         # Gate P0.1: re-run on the recorded closes, exactly as published.
         try:

@@ -54,7 +54,9 @@ def _recusar_saida_sobre_entrada(saida, entradas, relatorio: str) -> None:
                 "never a record of the sample. Nothing was changed")
 
 
-def _recusar_saida_nos_registros(saida, estado_dir, relatorio: str) -> None:
+def _recusar_saida_nos_registros(saida, estado_dir, relatorio: str,
+                                 frase_saida: str = "--saida is a "
+                                                    "new report file") -> None:
     """A report never writes over ANY record of the sample.
 
     The exact-path guard above only fences the files a given report
@@ -69,6 +71,11 @@ def _recusar_saida_nos_registros(saida, estado_dir, relatorio: str) -> None:
     path under its ``sleeves/`` or ``coorte_robo/`` directories; a
     report directly under ``estado_dir`` itself (the live cycle's
     own ``autoavaliacao.md``) stays legitimate.
+
+    ``frase_saida`` names the flag and file kind being written, for
+    callers that are not ``--saida`` reports (e.g. the backtest's
+    ``--gravar-snapshot``); it defaults to the exact original
+    wording, so every existing caller's message stays identical.
     """
     saida_res = Path(saida).resolve()
     estado_dir = Path(estado_dir)
@@ -85,8 +92,8 @@ def _recusar_saida_nos_registros(saida, estado_dir, relatorio: str) -> None:
         raise ValueError(
             f"the {relatorio} refuses to write over a record of the "
             f"sample under {estado_dir.resolve()} (wallet registry, "
-            "wallet state, sleeves or cohort tapes); --saida is a "
-            "new report file, never a record of the sample. "
+            f"wallet state, sleeves or cohort tapes); {frase_saida}, "
+            "never a record of the sample. "
             "Nothing was changed")
 
 
