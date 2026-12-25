@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from simulador.agente import (
     carregar_estado, rodar_ciclo,
 )
-from simulador.autoavaliacao import gerar_autoavaliacao
+from simulador.autoavaliacao import (
+    _recusar_saida_nos_registros, gerar_autoavaliacao)
 from simulador.antigolpe import avaliar_risco
 from simulador.backtest import rodar_backtest, rodar_comparacao, rodar_walk_forward
 from simulador.config import Config
@@ -981,6 +982,20 @@ def _cmd_autoavaliacao(args) -> None:
 
 
 def _cmd_relatorio(args) -> None:
+    # Before loading anything: this was the last report whose
+    # --saida had no record fence.  Proven 2026-12-24 on a copy of
+    # the live state: `relatorio --demo --days 60 --saida
+    # state/sleeves/buy_and_hold/estado.json` and the same flag on
+    # state/registro_carteiras.json replaced both records with HTML
+    # at exit 0 -- the same defect class the health panel closed in
+    # 0.7.17 and the self-assessment/financial reports in 0.7.18.
+    # This report reads no state file, but a record of the sample is
+    # a record no matter which report is asked to overwrite it.
+    try:
+        _recusar_saida_nos_registros(args.saida, Path("state"),
+                                     "backtest report")
+    except ValueError as e:   # named refusal, never a traceback
+        raise SystemExit(f"Report refused: {e}") from None
     series, _ = _carregar_series(args.coins, args.days, args.demo, validar_moedas=True)
     scores = [pontuar(s) for s in series]
     resultado = rodar_backtest(series, Config())
