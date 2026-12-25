@@ -1,21 +1,21 @@
 {
-  "chave": "2026-12-25T22:22:27.923012+00:00",
-  "ciclo": 168,
+  "chave": "2026-12-25T23:24:06.407117+00:00",
+  "ciclo": 169,
   "tese": "volatilidade_alvo",
   "versao": "volatilidade_alvo-v1",
   "carteira": {
-    "caixa_usd": 7564.51,
+    "caixa_usd": 7071.64,
     "posicoes": {
       "bitcoin": {
-        "preco_medio": 45717.84924051776,
-        "qtd": 0.053219,
+        "preco_medio": 46371.490461,
+        "qtd": 0.063087,
         "ciclo_entrada": 1
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10230.75,
-  "taxas_acumuladas_usd": 2.43,
-  "trades_total": 1,
+  "valor_total_usd": 10218.45,
+  "taxas_acumuladas_usd": 2.92,
+  "trades_total": 2,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

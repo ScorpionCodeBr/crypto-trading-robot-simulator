@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-25T22:22:27.923012+00:00",
-  "ciclo": 168,
+  "chave": "2026-12-25T23:24:06.407117+00:00",
+  "ciclo": 169,
   "tese": "paridade_risco",
   "versao": "paridade_risco-v1",
   "carteira": {
-    "caixa_usd": 2500.03,
+    "caixa_usd": 2312.39,
     "posicoes": {
       "aptos": {
         "preco_medio": 0.3576001654182304,
@@ -72,8 +72,8 @@
         "ciclo_entrada": 1
       },
       "polkadot": {
-        "preco_medio": 0.5821518227349861,
-        "qtd": 526.580847,
+        "preco_medio": 0.5732,
+        "qtd": 861.828911,
         "ciclo_entrada": 1
       },
       "ripple": {
@@ -109,8 +109,8 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10205.12,
-  "taxas_acumuladas_usd": 7.51,
-  "trades_total": 20,
+  "valor_total_usd": 10188.36,
+  "taxas_acumuladas_usd": 7.7,
+  "trades_total": 21,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
