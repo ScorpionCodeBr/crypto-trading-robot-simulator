@@ -312,6 +312,18 @@ the 0.7.17 base; A/B CPU medians on the live state unchanged
 within noise -- self-assessment 775 -> 747 ms, financial report
 438 -> 385 ms, panel 3,557 -> 3,466 ms under load).
 
+Built 2026-12-24 (0.7.19, maintenance round): the backtest report
+was the last report with no `--saida` fence at all -- proven on a
+copy of the live state, `relatorio --demo --days 60 --saida
+state/sleeves/buy_and_hold/estado.json` and the same flag on
+`state/registro_carteiras.json` replaced both records with HTML at
+exit 0, the same defect class closed for the health panel in
+0.7.17 and for the self-assessment/financial reports in 0.7.18.
+The CLI now applies the shared `_recusar_saida_nos_registros`
+fence against `state/` before loading anything; a valid outside
+path generates byte-identically (6 new tests, the 5 refusals red
+on the 0.7.18 base; the fence resolves paths only, no file reads).
+
 No named code line without a dated decision remains in this queue.
 What is left is calendar (P1 days and closed trades, the funding
 clock, cohort floors, the first write-token cycle on the pins),
