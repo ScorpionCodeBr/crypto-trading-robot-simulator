@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-25T00:45:31.733097+00:00",
-  "ciclo": 147,
+  "chave": "2026-12-25T01:47:18.363052+00:00",
+  "ciclo": 148,
   "tese": "controle_saida_regime_candidato",
   "versao": "controle_saida_regime_candidato-v1",
   "carteira": {
@@ -26,6 +26,10 @@
         "preco_medio": 41.05091633717321,
         "qtd": 19.468506
       },
+      "solana": {
+        "preco_medio": 61.32597765196371,
+        "qtd": 13.031998
+      },
       "tron": {
         "preco_medio": 0.2810322492626837,
         "qtd": 2843.801742
@@ -33,15 +37,11 @@
       "uniswap": {
         "preco_medio": 4.3673750666891396,
         "qtd": 182.993214
-      },
-      "solana": {
-        "qtd": 13.031998,
-        "preco_medio": 61.32597765196371
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9817.79,
+  "valor_total_usd": 9840.99,
   "taxas_acumuladas_usd": 12.59,
   "trades_total": 16,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-25T00:45:31.733097+00:00",
-  "ciclo": 147,
+  "chave": "2026-12-25T01:47:18.363052+00:00",
+  "ciclo": 148,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -20,6 +20,11 @@
         "preco_medio": 5.785162410710241,
         "qtd": 103.609883,
         "ciclo_entrada": 100
+      },
+      "binancecoin": {
+        "preco_medio": 463.312716596082,
+        "qtd": 1.293727,
+        "ciclo_entrada": 147
       },
       "cardano": {
         "preco_medio": 0.12902820954285413,
@@ -51,6 +56,11 @@
         "qtd": 1075.826422,
         "ciclo_entrada": 100
       },
+      "solana": {
+        "preco_medio": 61.32549149302365,
+        "qtd": 9.774076,
+        "ciclo_entrada": 147
+      },
       "tron": {
         "preco_medio": 0.28313173120446267,
         "qtd": 2117.035761,
@@ -60,21 +70,11 @@
         "preco_medio": 4.3042222144325555,
         "qtd": 139.258609,
         "ciclo_entrada": 77
-      },
-      "solana": {
-        "qtd": 9.774076,
-        "preco_medio": 61.32549149302365,
-        "ciclo_entrada": 147
-      },
-      "binancecoin": {
-        "qtd": 1.293727,
-        "preco_medio": 463.312716596082,
-        "ciclo_entrada": 147
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10083.23,
+  "valor_total_usd": 10109.61,
   "taxas_acumuladas_usd": 7.8,
   "trades_total": 13,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

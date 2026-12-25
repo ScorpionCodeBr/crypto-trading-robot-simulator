@@ -172,3 +172,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-24T23:43:56.929416+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-25T00:45:31.733097+00:00,chainlink,compra,7.925,0.0,Donchian breakout: close 7.927 above the 20-day closing high 7.908,1.2,800.0,binance
 2026-12-25T00:45:31.733097+00:00,binancecoin,compra,463.0,0.0,Donchian breakout: close 464.0 above the 20-day closing high 461.2,1.2,800.0,binance
+2026-12-25T01:47:18.363052+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

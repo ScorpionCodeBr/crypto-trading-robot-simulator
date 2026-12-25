@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-25T00:45:31.733097+00:00",
-  "ciclo": 147,
+  "chave": "2026-12-25T01:47:18.363052+00:00",
+  "ciclo": 148,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
@@ -23,6 +23,18 @@
         "qtd": 98.646247,
         "ciclo_entrada": 7,
         "maior_fechamento": 6.145
+      },
+      "binancecoin": {
+        "preco_medio": 463.312716596082,
+        "qtd": 1.293727,
+        "ciclo_entrada": 147,
+        "maior_fechamento": 464.0
+      },
+      "bitcoin": {
+        "preco_medio": 49314.56855172485,
+        "qtd": 0.012154,
+        "ciclo_entrada": 147,
+        "maior_fechamento": 49212.94
       },
       "cardano": {
         "preco_medio": 0.13332905038424475,
@@ -71,25 +83,13 @@
         "qtd": 137.246225,
         "ciclo_entrada": 7,
         "maior_fechamento": 4.558
-      },
-      "binancecoin": {
-        "qtd": 1.293727,
-        "preco_medio": 463.312716596082,
-        "ciclo_entrada": 147,
-        "maior_fechamento": 464.0
-      },
-      "bitcoin": {
-        "qtd": 0.012154,
-        "preco_medio": 49314.56855172485,
-        "ciclo_entrada": 147,
-        "maior_fechamento": 49212.94
       }
     },
     "cooldowns": {
       "polkadot": 91
     }
   },
-  "valor_total_usd": 9859.77,
+  "valor_total_usd": 9885.85,
   "taxas_acumuladas_usd": 10.09,
   "trades_total": 17,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
