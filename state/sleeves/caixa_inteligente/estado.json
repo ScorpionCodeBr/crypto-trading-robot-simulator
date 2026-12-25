@@ -1,10 +1,111 @@
 {
-  "caixa_usd": 9944.12,
-  "posicoes": {},
-  "ciclos": 171,
-  "trades": 40,
+  "caixa_usd": 2444.12,
+  "posicoes": {
+    "aptos": {
+      "qtd": 1062.542565,
+      "preco_medio": 0.3524,
+      "ciclo_entrada": 172
+    },
+    "arbitrum": {
+      "qtd": 3483.162791,
+      "preco_medio": 0.1075,
+      "ciclo_entrada": 172
+    },
+    "avalanche-2": {
+      "qtd": 62.952253,
+      "preco_medio": 5.948,
+      "ciclo_entrada": 172
+    },
+    "binancecoin": {
+      "qtd": 0.808726,
+      "preco_medio": 463.0,
+      "ciclo_entrada": 172
+    },
+    "bitcoin": {
+      "qtd": 0.007596,
+      "preco_medio": 49291.4,
+      "ciclo_entrada": 172
+    },
+    "cardano": {
+      "qtd": 2869.272031,
+      "preco_medio": 0.1305,
+      "ciclo_entrada": 172
+    },
+    "chainlink": {
+      "qtd": 47.24795,
+      "preco_medio": 7.925,
+      "ciclo_entrada": 172
+    },
+    "cosmos": {
+      "qtd": 390.041667,
+      "preco_medio": 0.96,
+      "ciclo_entrada": 172
+    },
+    "dogecoin": {
+      "qtd": 7488.8,
+      "preco_medio": 0.05,
+      "ciclo_entrada": 172
+    },
+    "ethereum": {
+      "qtd": 0.240124,
+      "preco_medio": 1559.36,
+      "ciclo_entrada": 172
+    },
+    "hedera-hashgraph": {
+      "qtd": 7833.472803,
+      "preco_medio": 0.0478,
+      "ciclo_entrada": 172
+    },
+    "litecoin": {
+      "qtd": 8.804138,
+      "preco_medio": 42.53,
+      "ciclo_entrada": 172
+    },
+    "near": {
+      "qtd": 166.04878,
+      "preco_medio": 2.255,
+      "ciclo_entrada": 172
+    },
+    "polkadot": {
+      "qtd": 671.039427,
+      "preco_medio": 0.558,
+      "ciclo_entrada": 172
+    },
+    "ripple": {
+      "qtd": 461.75854,
+      "preco_medio": 0.8109,
+      "ciclo_entrada": 172
+    },
+    "solana": {
+      "qtd": 6.109316,
+      "preco_medio": 61.29,
+      "ciclo_entrada": 172
+    },
+    "stellar": {
+      "qtd": 3133.389121,
+      "preco_medio": 0.1195,
+      "ciclo_entrada": 172
+    },
+    "sui": {
+      "qtd": 644.142439,
+      "preco_medio": 0.5813,
+      "ciclo_entrada": 172
+    },
+    "tron": {
+      "qtd": 1308.315863,
+      "preco_medio": 0.2862,
+      "ciclo_entrada": 172
+    },
+    "uniswap": {
+      "qtd": 84.27639,
+      "preco_medio": 4.443,
+      "ciclo_entrada": 172
+    }
+  },
+  "ciclos": 172,
+  "trades": 60,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-24T23:44:06.924990+00:00",
-  "ultimo_ciclo_em": "2026-12-24T23:43:56.929416+00:00"
+  "atualizado_em": "2026-12-25T00:45:41.606568+00:00",
+  "ultimo_ciclo_em": "2026-12-25T00:45:31.733097+00:00"
 }

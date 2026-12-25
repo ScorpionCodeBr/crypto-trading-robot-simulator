@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 3400.0,
+  "caixa_usd": 2200.0,
   "posicoes": {
     "litecoin": {
       "qtd": 14.590843,
@@ -55,12 +55,22 @@
       "qtd": 12006.012024,
       "preco_medio": 0.0499,
       "ciclo_entrada": 148
+    },
+    "solana": {
+      "qtd": 9.774841,
+      "preco_medio": 61.29,
+      "ciclo_entrada": 172
+    },
+    "binancecoin": {
+      "qtd": 1.293952,
+      "preco_medio": 463.0,
+      "ciclo_entrada": 172
     }
   },
-  "ciclos": 171,
-  "trades": 11,
+  "ciclos": 172,
+  "trades": 13,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-24T23:44:06.903432+00:00",
-  "ultimo_ciclo_em": "2026-12-24T23:43:56.929416+00:00"
+  "atualizado_em": "2026-12-25T00:45:41.581594+00:00",
+  "ultimo_ciclo_em": "2026-12-25T00:45:31.733097+00:00"
 }

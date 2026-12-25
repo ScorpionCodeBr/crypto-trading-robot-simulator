@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 6015.17,
+  "caixa_usd": 5615.17,
   "posicoes": {
     "tron": {
       "qtd": 1452.363636,
@@ -40,12 +40,16 @@
     "dogecoin": {
       "qtd": 7862.204724,
       "preco_medio": 0.0508
+    },
+    "solana": {
+      "qtd": 6.516561,
+      "preco_medio": 61.29
     }
   },
-  "ciclos": 442,
-  "trades": 20,
+  "ciclos": 443,
+  "trades": 21,
   "funding_acumulado_usd": 2.4738,
   "cooldowns": {},
-  "atualizado_em": "2026-12-24T23:44:06.641144+00:00",
-  "ultimo_ciclo_em": "2026-12-24T23:43:56.929416+00:00"
+  "atualizado_em": "2026-12-25T00:45:41.379073+00:00",
+  "ultimo_ciclo_em": "2026-12-25T00:45:31.733097+00:00"
 }

@@ -1,16 +1,26 @@
 {
-  "caixa_usd": 9200.0,
+  "caixa_usd": 7600.0,
   "posicoes": {
     "tron": {
       "qtd": 2803.790804,
       "preco_medio": 0.2849,
       "ciclo_entrada": 148
+    },
+    "chainlink": {
+      "qtd": 100.794953,
+      "preco_medio": 7.925,
+      "ciclo_entrada": 172
+    },
+    "binancecoin": {
+      "qtd": 1.72527,
+      "preco_medio": 463.0,
+      "ciclo_entrada": 172
     }
   },
-  "ciclos": 171,
-  "trades": 1,
+  "ciclos": 172,
+  "trades": 3,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-24T23:44:06.898698+00:00",
-  "ultimo_ciclo_em": "2026-12-24T23:43:56.929416+00:00"
+  "atualizado_em": "2026-12-25T00:45:41.576374+00:00",
+  "ultimo_ciclo_em": "2026-12-25T00:45:31.733097+00:00"
 }

@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 7507.54,
+  "caixa_usd": 7107.54,
   "posicoes": {
     "uniswap": {
       "qtd": 91.52154,
@@ -24,12 +24,16 @@
     "dogecoin": {
       "qtd": 7862.204724,
       "preco_medio": 0.0508
+    },
+    "solana": {
+      "qtd": 6.516561,
+      "preco_medio": 61.29
     }
   },
-  "ciclos": 276,
-  "trades": 18,
+  "ciclos": 277,
+  "trades": 19,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-24T23:44:06.874561+00:00",
-  "ultimo_ciclo_em": "2026-12-24T23:43:56.929416+00:00"
+  "atualizado_em": "2026-12-25T00:45:41.555833+00:00",
+  "ultimo_ciclo_em": "2026-12-25T00:45:31.733097+00:00"
 }

@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-24T23:43:56.929416+00:00",
-  "ciclo": 146,
+  "chave": "2026-12-25T00:45:31.733097+00:00",
+  "ciclo": 147,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
-    "caixa_usd": 3283.49,
+    "caixa_usd": 2083.52,
     "posicoes": {
       "aptos": {
         "preco_medio": 0.3643101159208902,
@@ -34,7 +34,7 @@
         "preco_medio": 7.907753298058861,
         "qtd": 75.799026,
         "ciclo_entrada": 31,
-        "maior_fechamento": 7.908
+        "maior_fechamento": 7.927
       },
       "dogecoin": {
         "preco_medio": 0.05076401215731425,
@@ -58,27 +58,39 @@
         "preco_medio": 60.08513245663691,
         "qtd": 9.975846,
         "ciclo_entrada": 100,
-        "maior_fechamento": 60.41
+        "maior_fechamento": 61.22
       },
       "tron": {
         "preco_medio": 0.28313173120446267,
         "qtd": 2117.035761,
         "ciclo_entrada": 31,
-        "maior_fechamento": 0.2846
+        "maior_fechamento": 0.2863
       },
       "uniswap": {
         "preco_medio": 4.367333225581476,
         "qtd": 137.246225,
         "ciclo_entrada": 7,
         "maior_fechamento": 4.558
+      },
+      "binancecoin": {
+        "qtd": 1.293727,
+        "preco_medio": 463.312716596082,
+        "ciclo_entrada": 147,
+        "maior_fechamento": 464.0
+      },
+      "bitcoin": {
+        "qtd": 0.012154,
+        "preco_medio": 49314.56855172485,
+        "ciclo_entrada": 147,
+        "maior_fechamento": 49212.94
       }
     },
     "cooldowns": {
       "polkadot": 91
     }
   },
-  "valor_total_usd": 9885.2,
-  "taxas_acumuladas_usd": 8.89,
-  "trades_total": 15,
+  "valor_total_usd": 9859.77,
+  "taxas_acumuladas_usd": 10.09,
+  "trades_total": 17,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
