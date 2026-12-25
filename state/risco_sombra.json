@@ -6,9 +6,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 2.68,
-    "perda_24h_pct": 0.36,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 2.53,
+    "perda_24h_pct": 0.21,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "buy_and_hold": {
@@ -18,9 +18,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 1.62,
-    "perda_24h_pct": 1.09,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 1.13,
+    "perda_24h_pct": 0.6,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "caixa_inteligente": {
@@ -30,9 +30,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.49,
-    "perda_24h_pct": 0.13,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.03,
+    "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "controle_saida_regime_candidato": {
@@ -42,9 +42,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 2.69,
-    "perda_24h_pct": 0.71,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 2.39,
+    "perda_24h_pct": 0.41,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "cruzamento_medias": {
@@ -54,9 +54,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 1.11,
-    "perda_24h_pct": 1.11,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.68,
+    "perda_24h_pct": 0.68,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "dca": {
@@ -66,9 +66,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.22,
-    "perda_24h_pct": 0.22,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.12,
+    "perda_24h_pct": 0.12,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "dca_queda": {
@@ -78,9 +78,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.17,
-    "perda_24h_pct": 0.17,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.06,
+    "perda_24h_pct": 0.06,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "entrada_antecipada": {
@@ -90,7 +90,7 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
     "drawdown_pico_pct": 3.46,
     "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
@@ -102,9 +102,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 1.53,
-    "perda_24h_pct": 0.36,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 1.38,
+    "perda_24h_pct": 0.2,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "momentum_top5": {
@@ -114,7 +114,7 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
     "drawdown_pico_pct": 0.0,
     "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
@@ -126,9 +126,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 1.39,
-    "perda_24h_pct": 0.99,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.95,
+    "perda_24h_pct": 0.55,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "reversao": {
@@ -138,9 +138,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.88,
-    "perda_24h_pct": 0.82,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.41,
+    "perda_24h_pct": 0.35,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "rompimento_donchian": {
@@ -150,9 +150,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.06,
-    "perda_24h_pct": 0.06,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.0,
+    "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "rsi_reversao": {
@@ -162,9 +162,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.77,
-    "perda_24h_pct": 0.1,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.69,
+    "perda_24h_pct": 0.02,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "score_baixo": {
@@ -174,9 +174,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 1.08,
-    "perda_24h_pct": 0.99,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.67,
+    "perda_24h_pct": 0.58,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "so_long": {
@@ -186,7 +186,7 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
     "drawdown_pico_pct": 0.0,
     "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
@@ -198,9 +198,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 3.01,
-    "perda_24h_pct": 0.63,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 2.78,
+    "perda_24h_pct": 0.39,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "tendencia_trailing": {
@@ -210,9 +210,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 2.43,
-    "perda_24h_pct": 0.99,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 2.0,
+    "perda_24h_pct": 0.56,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   },
   "tese_antiga": {
@@ -222,7 +222,7 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
     "drawdown_pico_pct": 2.76,
     "perda_24h_pct": 0.0,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
@@ -234,9 +234,9 @@
       "pausado_ate": null,
       "eventos": []
     },
-    "ultimo_ciclo": "2026-12-25T04:52:21.706401+00:00",
-    "drawdown_pico_pct": 0.24,
-    "perda_24h_pct": 0.24,
+    "ultimo_ciclo": "2026-12-25T05:54:07.588837+00:00",
+    "drawdown_pico_pct": 0.05,
+    "perda_24h_pct": 0.05,
     "nota": "sombra: registra o que teria feito; carteira viva intacta, ligar exige decisao datada"
   }
 }
