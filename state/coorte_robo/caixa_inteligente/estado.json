@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-26T11:44:53.450877+00:00",
-  "ciclo": 181,
+  "chave": "2026-12-26T12:46:44.977511+00:00",
+  "ciclo": 182,
   "tese": "caixa_inteligente",
   "versao": "caixa_inteligente-v1",
   "carteira": {
@@ -109,7 +109,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9821.83,
+  "valor_total_usd": 9810.68,
   "taxas_acumuladas_usd": 22.25,
   "trades_total": 60,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
