@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-25T23:24:06.407117+00:00",
-  "ciclo": 169,
+  "chave": "2026-12-26T00:25:33.375669+00:00",
+  "ciclo": 170,
   "tese": "rompimento_donchian",
   "versao": "rompimento_donchian-v1",
   "carteira": {
-    "caixa_usd": 7600.0,
+    "caixa_usd": 6000.0,
     "posicoes": {
       "binancecoin": {
         "preco_medio": 463.3162538825931,
@@ -20,12 +20,22 @@
         "preco_medio": 0.2849323206302245,
         "qtd": 2804.876604,
         "ciclo_entrada": 123
+      },
+      "ethereum": {
+        "qtd": 0.505058,
+        "preco_medio": 1582.3939266539678,
+        "ciclo_entrada": 170
+      },
+      "ripple": {
+        "qtd": 980.870015,
+        "preco_medio": 0.8147868606299613,
+        "ciclo_entrada": 170
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10009.01,
-  "taxas_acumuladas_usd": 2.4,
-  "trades_total": 3,
+  "valor_total_usd": 10006.46,
+  "taxas_acumuladas_usd": 4.0,
+  "trades_total": 5,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

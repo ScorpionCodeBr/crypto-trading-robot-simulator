@@ -1,40 +1,40 @@
 {
-  "chave": "2026-12-25T23:24:06.407117+00:00",
-  "ciclo": 169,
+  "chave": "2026-12-26T00:25:33.375669+00:00",
+  "ciclo": 170,
   "tese": "momentum_top5",
   "versao": "momentum_top5-v1",
   "carteira": {
     "caixa_usd": 4015.37,
     "posicoes": {
+      "arbitrum": {
+        "preco_medio": 0.10782803415525538,
+        "qtd": 11117.702455,
+        "ciclo_entrada": 169
+      },
+      "chainlink": {
+        "preco_medio": 7.934865743369856,
+        "qtd": 151.080061,
+        "ciclo_entrada": 169
+      },
+      "ethereum": {
+        "preco_medio": 1589.8140487948865,
+        "qtd": 0.75405,
+        "ciclo_entrada": 169
+      },
       "litecoin": {
         "preco_medio": 41.05147353699759,
         "qtd": 29.202362,
         "ciclo_entrada": 1
       },
       "uniswap": {
-        "qtd": 268.105926,
         "preco_medio": 4.47136704018454,
-        "ciclo_entrada": 169
-      },
-      "arbitrum": {
-        "qtd": 11117.702455,
-        "preco_medio": 0.10782803415525538,
-        "ciclo_entrada": 169
-      },
-      "chainlink": {
-        "qtd": 151.080061,
-        "preco_medio": 7.934865743369856,
-        "ciclo_entrada": 169
-      },
-      "ethereum": {
-        "qtd": 0.75405,
-        "preco_medio": 1589.8140487948865,
+        "qtd": 268.105926,
         "ciclo_entrada": 169
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10045.84,
+  "valor_total_usd": 10039.49,
   "taxas_acumuladas_usd": 8.42,
   "trades_total": 7,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

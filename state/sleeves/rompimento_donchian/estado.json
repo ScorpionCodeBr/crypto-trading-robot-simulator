@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 7600.0,
+  "caixa_usd": 6000.0,
   "posicoes": {
     "tron": {
       "qtd": 2803.790804,
@@ -15,12 +15,22 @@
       "qtd": 1.72527,
       "preco_medio": 463.0,
       "ciclo_entrada": 172
+    },
+    "ethereum": {
+      "qtd": 0.504535,
+      "preco_medio": 1583.24,
+      "ciclo_entrada": 195
+    },
+    "ripple": {
+      "qtd": 980.002454,
+      "preco_medio": 0.8151,
+      "ciclo_entrada": 195
     }
   },
-  "ciclos": 194,
-  "trades": 3,
+  "ciclos": 195,
+  "trades": 5,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-25T23:24:13.168136+00:00",
-  "ultimo_ciclo_em": "2026-12-25T23:24:06.407117+00:00"
+  "atualizado_em": "2026-12-26T00:25:40.963567+00:00",
+  "ultimo_ciclo_em": "2026-12-26T00:25:33.375669+00:00"
 }
