@@ -197,3 +197,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-26T00:25:33.375669+00:00,ethereum,compra,1583.24,0.0,Donchian breakout: close 1589.23 above the 20-day closing high 1564.01,1.2,800.0,binance
 2026-12-26T00:25:33.375669+00:00,ripple,compra,0.8151,0.0,Donchian breakout: close 0.8191 above the 20-day closing high 0.8153,1.2,800.0,binance
 2026-12-26T01:27:12.479425+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-26T02:29:02.825115+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
