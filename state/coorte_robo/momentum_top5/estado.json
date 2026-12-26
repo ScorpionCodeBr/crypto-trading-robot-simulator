@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-26T19:59:06.318986+00:00",
-  "ciclo": 189,
+  "chave": "2026-12-26T21:00:48.998398+00:00",
+  "ciclo": 190,
   "tese": "momentum_top5",
   "versao": "momentum_top5-v1",
   "carteira": {
@@ -34,7 +34,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9999.98,
+  "valor_total_usd": 9999.65,
   "taxas_acumuladas_usd": 8.42,
   "trades_total": 7,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
