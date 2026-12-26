@@ -30,10 +30,10 @@
       "preco_ultima_tranche": 441.4
     }
   },
-  "ciclos": 211,
+  "ciclos": 212,
   "trades": 4,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-26T16:54:01.660979+00:00",
-  "ultimo_ciclo_em": "2026-12-26T16:53:53.506307+00:00"
+  "atualizado_em": "2026-12-26T17:55:42.545099+00:00",
+  "ultimo_ciclo_em": "2026-12-26T17:55:34.972560+00:00"
 }
