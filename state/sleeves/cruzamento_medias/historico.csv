@@ -336,3 +336,5 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-27T08:20:24.256368+00:00,ripple,parado,0.806,0.0,buy paused to preserve the stablecoin reserve,0.0,0.0,binance
 2026-12-27T09:22:03.422095+00:00,bitcoin,parado,49850.68,0.0,buy paused to preserve the stablecoin reserve,0.0,0.0,binance
 2026-12-27T09:22:03.422095+00:00,ripple,parado,0.8075,0.0,buy paused to preserve the stablecoin reserve,0.0,0.0,binance
+2026-12-27T10:23:34.209017+00:00,bitcoin,parado,49805.0,0.0,buy paused to preserve the stablecoin reserve,0.0,0.0,binance
+2026-12-27T10:23:34.209017+00:00,ripple,parado,0.8063,0.0,buy paused to preserve the stablecoin reserve,0.0,0.0,binance
