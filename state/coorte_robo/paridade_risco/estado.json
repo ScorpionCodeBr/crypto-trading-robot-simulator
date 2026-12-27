@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-27T10:23:34.209017+00:00",
-  "ciclo": 203,
+  "chave": "2026-12-27T11:25:06.042267+00:00",
+  "ciclo": 204,
   "tese": "paridade_risco",
   "versao": "paridade_risco-v1",
   "carteira": {
@@ -109,7 +109,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10100.34,
+  "valor_total_usd": 10095.99,
   "taxas_acumuladas_usd": 7.7,
   "trades_total": 21,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
