@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-27T05:15:14.263467+00:00",
-  "ciclo": 198,
+  "chave": "2026-12-27T06:16:59.856087+00:00",
+  "ciclo": 199,
   "tese": "rompimento_donchian",
   "versao": "rompimento_donchian-v1",
   "carteira": {
@@ -34,7 +34,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9977.57,
+  "valor_total_usd": 9980.33,
   "taxas_acumuladas_usd": 4.0,
   "trades_total": 5,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

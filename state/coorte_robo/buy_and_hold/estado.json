@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-27T05:15:14.263467+00:00",
-  "ciclo": 198,
+  "chave": "2026-12-27T06:16:59.856087+00:00",
+  "ciclo": 199,
   "tese": "buy_and_hold",
   "versao": "buy_and_hold-v1",
   "carteira": {
@@ -89,7 +89,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10027.35,
+  "valor_total_usd": 10048.64,
   "taxas_acumuladas_usd": 8.0,
   "trades_total": 20,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
