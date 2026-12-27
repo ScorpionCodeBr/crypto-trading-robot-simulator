@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 3147.56,
+  "caixa_usd": 3517.58,
   "posicoes": {
     "tron": {
       "qtd": 1455.009107,
@@ -12,10 +12,6 @@
     "avalanche-2": {
       "qtd": 66.700067,
       "preco_medio": 5.988
-    },
-    "polkadot": {
-      "qtd": 686.254296,
-      "preco_medio": 0.582
     },
     "arbitrum": {
       "qtd": 3760.828625,
@@ -70,10 +66,10 @@
       "preco_medio": 0.7759
     }
   },
-  "ciclos": 322,
-  "trades": 25,
+  "ciclos": 323,
+  "trades": 26,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-26T23:04:35.659852+00:00",
-  "ultimo_ciclo_em": "2026-12-26T23:04:28.844390+00:00"
+  "atualizado_em": "2026-12-27T00:06:29.543977+00:00",
+  "ultimo_ciclo_em": "2026-12-27T00:06:18.341999+00:00"
 }

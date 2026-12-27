@@ -6439,3 +6439,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-26T23:04:28.844390+00:00,stellar,parado,0.1157,56.4,no strong signal to trade,0.0,0.0,binance
 2026-12-26T23:04:28.844390+00:00,hedera-hashgraph,parado,0.0468,51.9,no strong signal to trade,0.0,0.0,binance
 2026-12-26T23:04:28.844390+00:00,cosmos,parado,0.941,49.3,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,bitcoin,parado,49324.01,55.8,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,ethereum,parado,1578.95,63.1,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,solana,venda,59.94,53.5,score fell to 53.5 (< 55.0),0.59,390.01,binance
+2026-12-27T00:06:18.341999+00:00,cardano,parado,0.1268,50.9,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,chainlink,parado,7.822,56.8,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,binancecoin,parado,467.4,57.6,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,ripple,parado,0.8044,54.7,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,dogecoin,venda,0.0488,51.2,score fell to 51.2 (< 55.0),0.58,383.1,binance
+2026-12-27T00:06:18.341999+00:00,avalanche-2,parado,5.762,50.9,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,polkadot,parado,0.54,43.6,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,tron,parado,0.2861,67.4,buy paused: 7-day momentum 0.9% below the minimum 5.0% — the dip is not losing strength yet,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,litecoin,parado,42.13,60.4,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,near,parado,2.25,35.1,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,sui,parado,0.5691,47.9,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,uniswap,parado,4.54,64.6,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,aptos,parado,0.3446,47.8,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,arbitrum,venda,0.1055,53.1,score fell to 53.1 (< 55.0),0.58,384.58,binance
+2026-12-27T00:06:18.341999+00:00,stellar,parado,0.1155,50.4,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,hedera-hashgraph,parado,0.0465,48.1,no strong signal to trade,0.0,0.0,binance
+2026-12-27T00:06:18.341999+00:00,cosmos,parado,0.938,44.9,no strong signal to trade,0.0,0.0,binance

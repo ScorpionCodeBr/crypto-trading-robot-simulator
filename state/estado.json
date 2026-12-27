@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 6696.74,
+  "caixa_usd": 7854.43,
   "posicoes": {
     "tron": {
       "qtd": 1452.363636,
@@ -8,10 +8,6 @@
     "uniswap": {
       "qtd": 91.52154,
       "preco_medio": 4.364
-    },
-    "arbitrum": {
-      "qtd": 3650.822669,
-      "preco_medio": 0.1094
     },
     "ethereum": {
       "qtd": 0.255284,
@@ -24,20 +20,12 @@
     "litecoin": {
       "qtd": 9.07521,
       "preco_medio": 44.01
-    },
-    "dogecoin": {
-      "qtd": 7862.204724,
-      "preco_medio": 0.0508
-    },
-    "solana": {
-      "qtd": 6.516561,
-      "preco_medio": 61.29
     }
   },
-  "ciclos": 523,
-  "trades": 29,
+  "ciclos": 524,
+  "trades": 32,
   "funding_acumulado_usd": 1.7786,
   "cooldowns": {},
-  "atualizado_em": "2026-12-26T23:04:35.456297+00:00",
-  "ultimo_ciclo_em": "2026-12-26T23:04:28.844390+00:00"
+  "atualizado_em": "2026-12-27T00:06:29.214282+00:00",
+  "ultimo_ciclo_em": "2026-12-27T00:06:18.341999+00:00"
 }

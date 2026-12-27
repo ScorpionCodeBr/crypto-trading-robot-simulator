@@ -1,48 +1,15 @@
 {
-  "chave": "2026-12-26T23:04:28.844390+00:00",
-  "ciclo": 192,
+  "chave": "2026-12-27T00:06:18.341999+00:00",
+  "ciclo": 193,
   "tese": "controle_saida_regime_candidato",
   "versao": "controle_saida_regime_candidato-v1",
   "carteira": {
-    "caixa_usd": 3395.05,
-    "posicoes": {
-      "arbitrum": {
-        "preco_medio": 0.10942731101235023,
-        "qtd": 7303.478379
-      },
-      "chainlink": {
-        "preco_medio": 7.907808319531553,
-        "qtd": 101.064665
-      },
-      "dogecoin": {
-        "preco_medio": 0.0507644518977493,
-        "qtd": 15743.300087
-      },
-      "ethereum": {
-        "preco_medio": 1565.916283440911,
-        "qtd": 0.510372
-      },
-      "litecoin": {
-        "preco_medio": 41.05091633717321,
-        "qtd": 19.468506
-      },
-      "solana": {
-        "preco_medio": 61.32597765196371,
-        "qtd": 13.031998
-      },
-      "tron": {
-        "preco_medio": 0.2810322492626837,
-        "qtd": 2843.801742
-      },
-      "uniswap": {
-        "preco_medio": 4.3673750666891396,
-        "qtd": 182.993214
-      }
-    },
+    "caixa_usd": 9766.76,
+    "posicoes": {},
     "cooldowns": {}
   },
-  "valor_total_usd": 9779.27,
-  "taxas_acumuladas_usd": 12.59,
-  "trades_total": 16,
+  "valor_total_usd": 9766.76,
+  "taxas_acumuladas_usd": 18.97,
+  "trades_total": 24,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

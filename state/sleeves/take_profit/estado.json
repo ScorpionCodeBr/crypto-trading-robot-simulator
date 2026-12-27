@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 5615.17,
+  "caixa_usd": 5984.11,
   "posicoes": {
     "tron": {
       "qtd": 1452.363636,
@@ -29,10 +29,6 @@
       "qtd": 65.197519,
       "preco_medio": 6.126
     },
-    "aptos": {
-      "qtd": 1072.214765,
-      "preco_medio": 0.3725
-    },
     "litecoin": {
       "qtd": 9.07521,
       "preco_medio": 44.01
@@ -46,10 +42,10 @@
       "preco_medio": 61.29
     }
   },
-  "ciclos": 488,
-  "trades": 21,
+  "ciclos": 489,
+  "trades": 22,
   "funding_acumulado_usd": 2.4738,
   "cooldowns": {},
-  "atualizado_em": "2026-12-26T23:04:35.494039+00:00",
-  "ultimo_ciclo_em": "2026-12-26T23:04:28.844390+00:00"
+  "atualizado_em": "2026-12-27T00:06:29.284462+00:00",
+  "ultimo_ciclo_em": "2026-12-27T00:06:18.341999+00:00"
 }
