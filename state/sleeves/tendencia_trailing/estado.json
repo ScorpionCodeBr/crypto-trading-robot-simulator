@@ -41,7 +41,7 @@
       "qtd": 2116.213352,
       "preco_medio": 0.2831,
       "ciclo_entrada": 56,
-      "maior_fechamento": 0.2863
+      "maior_fechamento": 0.2866
     },
     "cardano": {
       "qtd": 4497.747748,
@@ -80,10 +80,10 @@
       "maior_fechamento": 49907.12
     }
   },
-  "ciclos": 241,
+  "ciclos": 242,
   "trades": 17,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-27T23:46:11.511904+00:00",
-  "ultimo_ciclo_em": "2026-12-27T23:46:01.465542+00:00"
+  "atualizado_em": "2026-12-28T00:47:48.925613+00:00",
+  "ultimo_ciclo_em": "2026-12-28T00:47:41.211090+00:00"
 }

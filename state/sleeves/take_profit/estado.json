@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 5984.11,
+  "caixa_usd": 6719.79,
   "posicoes": {
     "tron": {
       "qtd": 1452.363636,
@@ -9,17 +9,9 @@
       "qtd": 91.52154,
       "preco_medio": 4.364
     },
-    "arbitrum": {
-      "qtd": 3650.822669,
-      "preco_medio": 0.1094
-    },
     "ethereum": {
       "qtd": 0.255284,
       "preco_medio": 1564.53
-    },
-    "cardano": {
-      "qtd": 2998.498498,
-      "preco_medio": 0.1332
     },
     "chainlink": {
       "qtd": 50.53777,
@@ -42,10 +34,10 @@
       "preco_medio": 61.29
     }
   },
-  "ciclos": 512,
-  "trades": 22,
+  "ciclos": 513,
+  "trades": 24,
   "funding_acumulado_usd": 2.4738,
   "cooldowns": {},
-  "atualizado_em": "2026-12-27T23:46:11.139865+00:00",
-  "ultimo_ciclo_em": "2026-12-27T23:46:01.465542+00:00"
+  "atualizado_em": "2026-12-28T00:47:48.591896+00:00",
+  "ultimo_ciclo_em": "2026-12-28T00:47:41.211090+00:00"
 }
