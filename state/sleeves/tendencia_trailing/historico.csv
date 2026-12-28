@@ -261,3 +261,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-28T06:58:04.646835+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-28T07:59:58.812198+00:00,aptos,venda,0.3243,0.0,trailing stop: 12% below the highest close since entry (0.3724),0.8,532.67,binance
 2026-12-28T07:59:58.812198+00:00,arbitrum,venda,0.0962,0.0,trailing stop: 12% below the highest close since entry (0.1104),0.79,526.02,binance
+2026-12-28T09:01:51.900366+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
