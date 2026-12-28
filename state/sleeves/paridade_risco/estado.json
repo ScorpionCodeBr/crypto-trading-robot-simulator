@@ -102,10 +102,10 @@
       "ciclo_entrada": 1
     }
   },
-  "ciclos": 251,
+  "ciclos": 252,
   "trades": 20,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-28T10:03:42.390750+00:00",
-  "ultimo_ciclo_em": "2026-12-28T10:03:31.189827+00:00"
+  "atualizado_em": "2026-12-28T11:05:17.021374+00:00",
+  "ultimo_ciclo_em": "2026-12-28T11:05:09.204769+00:00"
 }
