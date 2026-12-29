@@ -18,7 +18,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 LOCK = WORKFLOWS / "requirements-locked.txt"
 
 USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)\s*(?:#\s*(.*))?$")
-PINNED = re.compile(r"^([\w.-]+/[\w.-]+)@([0-9a-f]{40})$")
+PINNED = re.compile(r"^([\w.-]+/[\w.-]+(?:/[\w./-]+)?)@([0-9a-f]{40})$")
 VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 
 
