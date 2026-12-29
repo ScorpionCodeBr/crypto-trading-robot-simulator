@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 2155.25,
+  "caixa_usd": 2681.45,
   "posicoes": {
     "litecoin": {
       "qtd": 14.590843,
@@ -24,11 +24,6 @@
     "ethereum": {
       "qtd": 0.389337,
       "preco_medio": 1538.77,
-      "ciclo_entrada": 125
-    },
-    "arbitrum": {
-      "qtd": 5547.222222,
-      "preco_medio": 0.108,
       "ciclo_entrada": 125
     },
     "avalanche-2": {
@@ -67,10 +62,12 @@
       "ciclo_entrada": 265
     }
   },
-  "ciclos": 282,
-  "trades": 15,
+  "ciclos": 283,
+  "trades": 16,
   "funding_acumulado_usd": 0.0,
-  "cooldowns": {},
-  "atualizado_em": "2026-12-29T17:58:18.132893+00:00",
-  "ultimo_ciclo_em": "2026-12-29T17:58:06.404343+00:00"
+  "cooldowns": {
+    "arbitrum": 283
+  },
+  "atualizado_em": "2026-12-29T19:00:07.199602+00:00",
+  "ultimo_ciclo_em": "2026-12-29T18:59:59.412795+00:00"
 }
