@@ -264,3 +264,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-28T22:24:32.809071+00:00,6000.0,9881.13,-1.19,binancecoin;chainlink;ethereum;ripple;tron,5,6.0,0.0
 2026-12-28T23:26:25.172054+00:00,6000.0,9900.89,-0.99,binancecoin;chainlink;ethereum;ripple;tron,5,6.0,0.0
 2026-12-29T00:27:57.021158+00:00,5957.95,9900.18,-1.0,binancecoin;ethereum;ripple;tron;uniswap,7,8.34,0.0
+2026-12-29T01:29:51.916149+00:00,5957.95,9916.55,-0.83,binancecoin;ethereum;ripple;tron;uniswap,7,8.34,0.0
