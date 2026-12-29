@@ -269,3 +269,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-29T00:27:57.021158+00:00,uniswap,compra,4.594,0.0,Donchian breakout: close 4.637 above the 20-day closing high 4.558,1.2,800.0,binance
 2026-12-29T01:29:51.916149+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-29T02:31:39.329028+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2026-12-29T03:33:25.303393+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
