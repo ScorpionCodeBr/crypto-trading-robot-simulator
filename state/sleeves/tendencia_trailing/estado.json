@@ -11,7 +11,7 @@
       "qtd": 137.28231,
       "preco_medio": 4.364,
       "ciclo_entrada": 32,
-      "maior_fechamento": 4.558
+      "maior_fechamento": 4.637
     },
     "avalanche-2": {
       "qtd": 98.666008,
@@ -68,10 +68,10 @@
       "maior_fechamento": 49907.12
     }
   },
-  "ciclos": 264,
+  "ciclos": 265,
   "trades": 19,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-28T23:26:31.983768+00:00",
-  "ultimo_ciclo_em": "2026-12-28T23:26:25.172054+00:00"
+  "atualizado_em": "2026-12-29T00:28:05.279446+00:00",
+  "ultimo_ciclo_em": "2026-12-29T00:27:57.021158+00:00"
 }

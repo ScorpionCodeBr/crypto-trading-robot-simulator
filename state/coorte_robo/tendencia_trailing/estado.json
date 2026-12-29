@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-28T23:26:25.172054+00:00",
-  "ciclo": 239,
+  "chave": "2026-12-29T00:27:57.021158+00:00",
+  "ciclo": 240,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
@@ -70,7 +70,7 @@
         "preco_medio": 4.367333225581476,
         "qtd": 137.246225,
         "ciclo_entrada": 7,
-        "maior_fechamento": 4.558
+        "maior_fechamento": 4.637
       }
     },
     "cooldowns": {
@@ -79,7 +79,7 @@
       "polkadot": 91
     }
   },
-  "valor_total_usd": 9569.05,
+  "valor_total_usd": 9580.33,
   "taxas_acumuladas_usd": 11.15,
   "trades_total": 19,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

@@ -1,22 +1,14 @@
 {
-  "chave": "2026-12-28T23:26:25.172054+00:00",
-  "ciclo": 239,
+  "chave": "2026-12-29T00:27:57.021158+00:00",
+  "ciclo": 240,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
-    "caixa_usd": 7839.95,
+    "caixa_usd": 8605.5,
     "posicoes": {
-      "chainlink": {
-        "preco_medio": 7.907688032427161,
-        "qtd": 50.533101
-      },
       "ethereum": {
         "preco_medio": 1565.8899227907068,
         "qtd": 0.25519
-      },
-      "litecoin": {
-        "preco_medio": 41.05019018022433,
-        "qtd": 9.734425
       },
       "tron": {
         "preco_medio": 0.2810301042288263,
@@ -29,8 +21,8 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9826.65,
-  "taxas_acumuladas_usd": 7.44,
-  "trades_total": 19,
+  "valor_total_usd": 9831.97,
+  "taxas_acumuladas_usd": 8.21,
+  "trades_total": 21,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
