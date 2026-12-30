@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-30T14:34:35.364738+00:00",
-  "ciclo": 277,
+  "chave": "2026-12-30T15:36:16.503589+00:00",
+  "ciclo": 278,
   "tese": "reversao",
   "versao": "reversao-v1",
   "carteira": {
@@ -13,7 +13,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10024.01,
+  "valor_total_usd": 10016.81,
   "taxas_acumuladas_usd": 0.4,
   "trades_total": 1,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
