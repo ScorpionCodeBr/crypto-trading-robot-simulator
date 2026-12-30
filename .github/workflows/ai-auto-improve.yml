@@ -1,0 +1,20 @@
+name: AI Auto-Improve
+
+on:
+  schedule:
+    - cron: '0 3 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  improve:
+    uses: ScorpionCodeBr/ai-auto-improve-hub/.github/workflows/reusable-ai-improve.yml@cd2e2e9e93c629b4eb1af20cbec86b2337687f47 # v1.0.0
+    with:
+      setup_cmd: 'python -m pip install --require-hashes -r .github/workflows/requirements-locked.txt && python -m pip install -e . --no-deps --no-build-isolation'
+      test_cmd: 'PYTHONPATH=src python -m pytest tests/ -q && PYTHONPATH=src python -m simulador.main --demo'
+      auto_merge: false
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
