@@ -2,7 +2,7 @@ name: AI Auto-Improve
 
 on:
   schedule:
-    - cron: '0 3 * * 3'
+    - cron: '0 9 * * 3,6'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,6 @@ jobs:
     with:
       setup_cmd: 'python -m pip install --require-hashes -r .github/workflows/requirements-locked.txt && python -m pip install -e . --no-deps --no-build-isolation'
       test_cmd: 'PYTHONPATH=src python -m pytest tests/ -q && PYTHONPATH=src python -m simulador.main --demo'
-      auto_merge: false
+      auto_merge: true
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
