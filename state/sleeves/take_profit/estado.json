@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 6719.79,
+  "caixa_usd": 7814.9,
   "posicoes": {
     "tron": {
       "qtd": 1452.363636,
@@ -13,31 +13,19 @@
       "qtd": 0.255284,
       "preco_medio": 1564.53
     },
-    "chainlink": {
-      "qtd": 50.53777,
-      "preco_medio": 7.903
-    },
-    "avalanche-2": {
-      "qtd": 65.197519,
-      "preco_medio": 6.126
-    },
     "litecoin": {
       "qtd": 9.07521,
       "preco_medio": 44.01
-    },
-    "dogecoin": {
-      "qtd": 7862.204724,
-      "preco_medio": 0.0508
     },
     "solana": {
       "qtd": 6.516561,
       "preco_medio": 61.29
     }
   },
-  "ciclos": 558,
-  "trades": 24,
+  "ciclos": 559,
+  "trades": 27,
   "funding_acumulado_usd": 2.4738,
   "cooldowns": {},
-  "atualizado_em": "2026-12-29T23:07:27.393898+00:00",
-  "ultimo_ciclo_em": "2026-12-29T23:07:20.768382+00:00"
+  "atualizado_em": "2026-12-30T00:09:03.144323+00:00",
+  "ultimo_ciclo_em": "2026-12-30T00:08:53.912539+00:00"
 }

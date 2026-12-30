@@ -1,23 +1,11 @@
 {
-  "caixa_usd": 3141.56,
+  "caixa_usd": 4799.52,
   "posicoes": {
-    "litecoin": {
-      "qtd": 14.516598,
-      "preco_medio": 41.27,
-      "ciclo_entrada": 1,
-      "maior_fechamento": 43.86
-    },
     "uniswap": {
       "qtd": 137.28231,
       "preco_medio": 4.364,
       "ciclo_entrada": 32,
       "maior_fechamento": 4.637
-    },
-    "avalanche-2": {
-      "qtd": 98.666008,
-      "preco_medio": 6.072,
-      "ciclo_entrada": 32,
-      "maior_fechamento": 6.145
     },
     "ethereum": {
       "qtd": 0.382927,
@@ -43,12 +31,6 @@
       "ciclo_entrada": 56,
       "maior_fechamento": 7.954
     },
-    "dogecoin": {
-      "qtd": 11793.307087,
-      "preco_medio": 0.0508,
-      "ciclo_entrada": 125,
-      "maior_fechamento": 0.0512
-    },
     "solana": {
       "qtd": 9.968386,
       "preco_medio": 60.1,
@@ -68,10 +50,10 @@
       "maior_fechamento": 49907.12
     }
   },
-  "ciclos": 287,
-  "trades": 19,
+  "ciclos": 288,
+  "trades": 22,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-29T23:07:27.652182+00:00",
-  "ultimo_ciclo_em": "2026-12-29T23:07:20.768382+00:00"
+  "atualizado_em": "2026-12-30T00:09:03.440401+00:00",
+  "ultimo_ciclo_em": "2026-12-30T00:08:53.912539+00:00"
 }
