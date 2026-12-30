@@ -1,22 +1,12 @@
-# Zero-Capital Real-Exchange Testing via Binance Spot Testnet
+# Zero-Capital Exchange Validation Path (Gate P2 — Binance Spot Testnet)
 
-You can validate live HMAC-SHA256 signing, order serialization, and exchange round-trip latency **without risking a single cent of real capital** using Binance's official **Spot Testnet** (`https://testnet.binance.vision`).
+Before any real capital is ever involved, this project enforces **Gate P2** (`PORTAO.md`): at least 14 days on an exchange **testnet** behind the fail-closed offline safety guard already built in `src/simulador/testnet.py`.
 
-## Safety Guarantee
-`src/simulador/binance_testnet.py` is **fail-closed**:
-- It **hard-refuses** any host other than `https://testnet.binance.vision` (passing `https://api.binance.com` raises `MainnetRefusedError`).
-- `submit_test_order()` defaults to `/api/v3/order/test` (Binance's server-side validation endpoint).
-- Real-money mainnet trading remains strictly out of scope unless explicitly opted in by the owner in a separate deployment.
+## Built-in Safety Architecture (`src/simulador/testnet.py`)
+- **Offline allowlist by construction:** `src/simulador/testnet.py` makes zero network calls, handles zero API keys/secrets, and rejects every non-testnet endpoint by allowlist (mainnet hosts are impossible to accept).
+- **Hard execution guardrails:** enforces per-coin caps, stablecoin reserve floors, daily loss limits, and a kill switch that blocks opening orders while always permitting reduce-only closing orders.
 
-## How to Run Locally (Free, \$0 Risk)
-1. Sign in with GitHub at https://testnet.binance.vision/ and generate a free Spot Testnet API key/secret.
-2. Export locally (never commit to git):
-   ```bash
-   export BINANCE_TESTNET_API_KEY="..."
-   export BINANCE_TESTNET_API_SECRET="..."
-   python3 -c "import os; from simulador.binance_testnet import BinanceSpotTestnetClient; c = BinanceSpotTestnetClient(os.environ['BINANCE_TESTNET_API_KEY'], os.environ['BINANCE_TESTNET_API_SECRET']); print(c.submit_test_order('BTCUSDT', 'BUY', '0.001'))"
-   ```
-3. Run offline unit tests anytime:
-   ```bash
-   PYTHONPATH=src python3 -m pytest tests/test_binance_testnet.py -v
-   ```
+## How to Run Gate P2 With \$0 Real Risk (When Ready)
+1. Complete Gate P1 real-time cohort observation (running automatically via GitHub Actions).
+2. Generate free fake-money Spot Testnet credentials at https://testnet.binance.vision/ (never commit keys to git).
+3. Keep all order intents routed through `simulador.testnet` validation before calling any external testnet transport in an isolated deployment outside `src/simulador/`.
