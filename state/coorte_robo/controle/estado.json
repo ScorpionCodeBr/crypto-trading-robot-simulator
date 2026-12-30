@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-30T22:49:28.114136+00:00",
-  "ciclo": 285,
+  "chave": "2026-12-30T23:51:03.152606+00:00",
+  "ciclo": 286,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
@@ -15,13 +15,13 @@
         "qtd": 1421.911724
       },
       "uniswap": {
-        "qtd": 81.197676,
-        "preco_medio": 4.921323130890159
+        "preco_medio": 4.921323130890159,
+        "qtd": 81.197676
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9862.93,
+  "valor_total_usd": 9865.48,
   "taxas_acumuladas_usd": 9.06,
   "trades_total": 23,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
