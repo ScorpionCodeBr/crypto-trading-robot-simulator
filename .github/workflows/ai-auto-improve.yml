@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   improve:
-    uses: ScorpionCodeBr/ai-auto-improve-hub/.github/workflows/reusable-ai-improve.yml@a4f2b32918d014bfadcc6b1329de0428d729985f # v1.0.2
+    uses: ScorpionCodeBr/ai-auto-improve-hub/.github/workflows/reusable-ai-improve.yml@870c24e47fafee129bf1e724ec94adb9ded671a9 # v1.0.3
     with:
       setup_cmd: 'python -m pip install --require-hashes -r .github/workflows/requirements-locked.txt && python -m pip install -e . --no-deps --no-build-isolation'
       test_cmd: 'PYTHONPATH=src python -m pytest tests/ -q && PYTHONPATH=src python -m simulador.main --demo'
