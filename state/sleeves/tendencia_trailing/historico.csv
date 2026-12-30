@@ -302,3 +302,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-30T00:08:53.912539+00:00,dogecoin,venda,0.0463,0.0,trend broken: close 0.0463 below the 21-day average 0.0479,0.82,545.21,binance
 2026-12-30T00:08:53.912539+00:00,avalanche-2,venda,5.498,0.0,trend broken: close 5.5 below the 21-day average 5.776,0.81,541.66,binance
 2026-12-30T00:08:53.912539+00:00,litecoin,venda,39.4,0.0,trend broken: close 39.42 below the 21-day average 40.75,0.86,571.09,binance
+2026-12-30T01:10:45.798269+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
