@@ -6539,3 +6539,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-30T03:14:20.080733+00:00,stellar,parado,0.1094,45.4,no strong signal to trade,0.0,0.0,binance
 2026-12-30T03:14:20.080733+00:00,hedera-hashgraph,parado,0.0447,46.5,no strong signal to trade,0.0,0.0,binance
 2026-12-30T03:14:20.080733+00:00,cosmos,parado,0.902,41.8,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,bitcoin,parado,47868.99,52.6,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,ethereum,parado,1539.21,59.8,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,solana,parado,59.04,53.9,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,cardano,parado,0.122,48.5,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,chainlink,parado,7.354,49.8,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,binancecoin,parado,454.3,55.3,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,ripple,parado,0.7468,45.7,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,dogecoin,parado,0.0458,43.0,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,avalanche-2,parado,5.487,48.0,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,polkadot,parado,0.517,42.8,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,tron,parado,0.2859,68.4,buy paused by the market-regime gate: median 7-day momentum -4.9% below the minimum 0.0% — the broad market is falling,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,litecoin,parado,39.31,50.9,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,near,parado,2.23,41.2,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,sui,parado,0.5469,46.8,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,uniswap,parado,4.525,67.0,buy paused by the market-regime gate: median 7-day momentum -4.9% below the minimum 0.0% — the broad market is falling,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,aptos,parado,0.3255,44.1,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,arbitrum,parado,0.0942,37.1,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,stellar,parado,0.1087,45.4,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,hedera-hashgraph,parado,0.0444,46.5,no strong signal to trade,0.0,0.0,binance
+2026-12-30T04:15:53.474266+00:00,cosmos,parado,0.9,41.8,no strong signal to trade,0.0,0.0,binance
