@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-30T21:47:45.730558+00:00",
-  "ciclo": 284,
+  "chave": "2026-12-30T22:49:28.114136+00:00",
+  "ciclo": 285,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
-    "caixa_usd": 9050.98,
+    "caixa_usd": 8650.98,
     "posicoes": {
       "ethereum": {
         "preco_medio": 1565.8899227907068,
@@ -13,12 +13,16 @@
       "tron": {
         "preco_medio": 0.2810301042288263,
         "qtd": 1421.911724
+      },
+      "uniswap": {
+        "qtd": 81.197676,
+        "preco_medio": 4.921323130890159
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9860.57,
-  "taxas_acumuladas_usd": 8.66,
-  "trades_total": 22,
+  "valor_total_usd": 9862.93,
+  "taxas_acumuladas_usd": 9.06,
+  "trades_total": 23,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
