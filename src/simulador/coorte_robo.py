@@ -558,6 +558,33 @@ def rodar_coorte(
         return {"estado": "recusado",
                 "motivo": "invalid cohort directory name; expected one coorte_* name"}
     pasta = state_dir / coorte_nome
+    if coorte_nome == "coorte_dual_momentum":
+        preset = {
+            "teses": TESES_DUAL_MOMENTUM,
+            "reguas": REGUAS_COORTE,
+            "criterios": CRITERIOS_DUAL_MOMENTUM,
+            "pre_registro": (
+                "DUAL_MOMENTUM_EXPERIMENT.md "
+                "(2026-12-31, frozen before first cycle)"),
+            "universo_comparacoes": 13,
+        }
+        supplied = {
+            "teses": teses, "reguas": reguas, "criterios": criterios,
+            "pre_registro": pre_registro,
+            "universo_comparacoes": universo_comparacoes,
+        }
+        for campo, solicitado in supplied.items():
+            if solicitado is not None and solicitado != preset[campo]:
+                return {
+                    "estado": "recusado",
+                    "motivo": (
+                        f"requested {campo} differs from the frozen "
+                        "dual-momentum experiment pre-registration"),
+                }
+        teses, reguas = preset["teses"], preset["reguas"]
+        criterios = preset["criterios"]
+        pre_registro = preset["pre_registro"]
+        universo_comparacoes = preset["universo_comparacoes"]
     if not series:
         return {"estado": "sem_series", "motivo": "nenhum preco no ciclo"}
     if any(s.fonte == "sintetico" for s in series):
