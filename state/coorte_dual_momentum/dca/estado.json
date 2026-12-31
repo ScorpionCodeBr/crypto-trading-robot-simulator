@@ -1,0 +1,96 @@
+{
+  "chave": "2026-12-31T08:05:29.735059+00:00",
+  "ciclo": 1,
+  "tese": "dca",
+  "versao": "dca-v1",
+  "carteira": {
+    "caixa_usd": 9200.04,
+    "posicoes": {
+      "bitcoin": {
+        "qtd": 0.00078,
+        "preco_medio": 51180.77652983051
+      },
+      "ethereum": {
+        "qtd": 0.024308,
+        "preco_medio": 1643.9045076399227
+      },
+      "solana": {
+        "qtd": 0.655802,
+        "preco_medio": 60.93303235931458
+      },
+      "cardano": {
+        "qtd": 308.2755,
+        "preco_medio": 0.12962431311667222
+      },
+      "chainlink": {
+        "qtd": 5.155193,
+        "preco_medio": 7.751407666663127
+      },
+      "binancecoin": {
+        "qtd": 0.084003,
+        "preco_medio": 475.6985607864889
+      },
+      "ripple": {
+        "qtd": 52.232132,
+        "preco_medio": 0.7650463183468974
+      },
+      "dogecoin": {
+        "qtd": 830.403771,
+        "preco_medio": 0.048121168732066504
+      },
+      "avalanche-2": {
+        "qtd": 6.965342,
+        "preco_medio": 5.736975939007032
+      },
+      "polkadot": {
+        "qtd": 73.03639,
+        "preco_medio": 0.5471245229304129
+      },
+      "tron": {
+        "qtd": 139.707458,
+        "preco_medio": 0.2860262475122752
+      },
+      "litecoin": {
+        "qtd": 0.961527,
+        "preco_medio": 41.558879668501206
+      },
+      "near": {
+        "qtd": 15.265318,
+        "preco_medio": 2.617698458339192
+      },
+      "sui": {
+        "qtd": 70.091546,
+        "preco_medio": 0.5701115548968578
+      },
+      "uniswap": {
+        "qtd": 8.105106,
+        "preco_medio": 4.9302254995241865
+      },
+      "aptos": {
+        "qtd": 119.684528,
+        "preco_medio": 0.33387774107819074
+      },
+      "arbitrum": {
+        "qtd": 399.917664,
+        "preco_medio": 0.09992056763377946
+      },
+      "stellar": {
+        "qtd": 366.527112,
+        "preco_medio": 0.10902331290585497
+      },
+      "hedera-hashgraph": {
+        "qtd": 872.44857,
+        "preco_medio": 0.04580212678997462
+      },
+      "cosmos": {
+        "qtd": 39.992297,
+        "preco_medio": 0.999192413757217
+      }
+    },
+    "cooldowns": {}
+  },
+  "valor_total_usd": 9998.89,
+  "taxas_acumuladas_usd": 0.8,
+  "trades_total": 20,
+  "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
+}

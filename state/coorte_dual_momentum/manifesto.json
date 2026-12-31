@@ -1,0 +1,62 @@
+{
+  "nascimento": "2026-12-31T08:05:29.735059+00:00",
+  "rotulo": "dinheiro ficticio; execucao simulada; nenhum fill e real; nenhuma tese provada",
+  "teses": [
+    "dual_momentum_risco"
+  ],
+  "reguas": [
+    "buy_and_hold",
+    "dca"
+  ],
+  "versoes": {
+    "dual_momentum_risco": "dual_momentum_risco-v1",
+    "buy_and_hold": "buy_and_hold-v1",
+    "dca": "dca-v1"
+  },
+  "criterios": {
+    "dual_momentum_risco": {
+      "dias_minimos": 90,
+      "fechados_minimos": 30,
+      "drawdown_maximo_pct": 20.0,
+      "exigir_retorno_positivo": true
+    }
+  },
+  "universo_comparacoes": 13,
+  "capital_por_carteira_usd": 10000.0,
+  "tese_condicional_short": {
+    "id": "take_profit",
+    "regra": "so apos funding verificado E decisao datada do autor, com nascimento e janela proprios"
+  },
+  "execucao": {
+    "parametros": {
+      "coeficiente_impacto": 0.5,
+      "impacto_maximo_pct": 0.05,
+      "fator_deriva_adversa": 1.0,
+      "validade_sinal_s": 600.0,
+      "desvio_maximo_pct": 0.1,
+      "spread_maximo_pct": 0.1
+    },
+    "filtros": {
+      "tick_size": 0.0,
+      "step_size": 0.0,
+      "quantidade_minima": 0.0,
+      "notional_minimo_usd": 10.0
+    },
+    "profundidade_usd": null,
+    "volume_24h_usd": 100000000.0,
+    "spread_suposto_pct": 0.0004,
+    "taxa_taker_spot_pct": 0.001,
+    "reserva_minima_pct": 0.2,
+    "funding_verificado": false,
+    "regras": [
+      "shorts recusados na coorte v1, mesmo se o vivo mudar",
+      "profundidade None: praticamente sem fill parcial",
+      "impacto com volume 24h suposto declarado",
+      "fallback sem livro: spread suposto rotulado por fill",
+      "fechamento por quantidade exata; abertura nunca debita acima do comprometido",
+      "timeout simulado desligado: sem venue para consultar, seria teatro",
+      "versao de tese derivada para aquela tese, nomeada"
+    ]
+  },
+  "pre_registro": "DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"
+}
