@@ -13,11 +13,12 @@
 An open-source **paper-trading simulator** for testing crypto
 portfolio strategies with fictitious money — no real trades, no wallet,
 no keys. A 24/7 agent runs it in the cloud every hour, scoring coins
-from real market prices and trading only on paper. Twenty parallel
+from real market prices and trading only on paper. Twenty regular
 models ("sleeves") run side by side — score theses, two rulers
-(buy-and-hold and DCA) and, since 2026-12-17, nine structurally
-different tournament theses (`THESES.md`) — so the numbers, not
-opinions, decide which idea survives.
+(buy-and-hold and DCA) and nine structurally different tournament
+theses (`THESES.md`). A separate dual-momentum experiment has its own
+three-wallet sidecar, birth clock and report (`DUAL_MOMENTUM_EXPERIMENT.md`);
+it is not added to the regular sleeves or the frozen 12-thesis cohort.
 
 > ⚠️ **This is NOT a real trading robot, NOT financial advice, and does
 > NOT promise profit.** It is a laboratory: you test an idea with
@@ -33,6 +34,10 @@ opinions, decide which idea survives.
 | A score (0–100) for each coin, with documented weights | A predictor of future prices — it ranks the past |
 | A backtest + walk-forward that exposes overfitting | Proof that a strategy works — see the honest numbers below |
 | Twenty live models compared in parallel, in the open | Financial advice, or a promise of returns |
+
+## Separate dual-momentum experiment
+
+A new v1 research hypothesis is registered in `DUAL_MOMENTUM_EXPERIMENT.md`. It uses a Bitcoin 30-day risk-on filter, asset-level 30-day trend, and top-five 30-day return divided by 20-day daily volatility. Its thesis, buy-and-hold ruler and DCA ruler have independent wallets in `state/coorte_dual_momentum/`; the existing P1 wallet and original cohort are not changed. The sidecar is born only on its first eligible Binance-price + recorded-book cycle. It is paper-only and has not demonstrated an edge by being registered.
 
 ## The honest numbers so far
 
@@ -459,10 +464,11 @@ writes back each hour.
 - `SPEED.md` — response speed measured on real and hostile inputs, declared ceilings
 - `EXECUCAO_FIEL.md`, `VALIDATION_AND_SHADOW_RISK.md` — faithful shadow
   execution, data breakers, honest validation, shadow risk
-- `ROBOT_COHORT.md` — the simulated robot cohort: 12 theses + rulers
-  through intents, pre-trade limits and faithful simulated execution,
-  pre-registered before its first cycle
-  (`python -m simulador.relatorio_coorte`)
+- `ROBOT_COHORT.md` — the original simulated robot cohort: 12 theses
+  + rulers, frozen beside P1 (`python -m simulador.relatorio_coorte`)
+- `DUAL_MOMENTUM_EXPERIMENT.md` — the isolated dual-momentum v1
+  sidecar and its frozen rules
+  (`python -m simulador.relatorio_coorte --coorte coorte_dual_momentum`)
 - `RUNBOOK_TESTNET.md` — gated testnet preparation (not started; no key,
   no network transport) and the emergency-stop runbook
 
