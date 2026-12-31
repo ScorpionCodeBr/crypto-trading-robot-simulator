@@ -79,6 +79,7 @@ def test_dual_momentum_experimental_is_registered_but_not_a_normal_sleeve():
     assert criterio == {
         "dias_minimos": 90, "fechados_minimos": 30,
         "drawdown_maximo_pct": 20.0,
+        "exigir_retorno_positivo": True,
     }
 
 
@@ -92,8 +93,8 @@ def test_dual_momentum_rank_is_risk_adjusted_and_caps_five_positions():
     carteira, decisoes = _rodar(series, "dual_momentum_risco", ciclo=1)
     assert len(carteira.posicoes) == 5
     assert "noisy" not in carteira.posicoes
-    assert all(c["valor_usd"] == 1_200.0 for c in _acoes(decisoes, "compra"))
-    assert carteira.caixa_usd >= 4_000.0 - 0.01
+    assert all(c["valor_usd"] == 1_600.0 for c in _acoes(decisoes, "compra"))
+    assert carteira.caixa_usd >= 2_000.0 - 0.01
 
 
 def test_dual_momentum_exits_immediately_when_btc_regime_breaks():
