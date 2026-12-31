@@ -996,10 +996,37 @@ def _cmd_ciclo(args) -> None:
     try:
         import os as _os
         if _os.environ.get("SIMULADOR_COORTE_ROBO") != "0" and not args.demo:
-            from simulador.coorte_robo import rodar_coorte
+            from simulador.coorte_robo import (
+                CRITERIOS_DUAL_MOMENTUM,
+                REGUAS_COORTE,
+                TESES_DUAL_MOMENTUM,
+                rodar_coorte,
+            )
             print("Simulated robot cohort: " + str(rodar_coorte(
                 series, config, agora, funding_rates, funding_fontes,
                 _Path("state"))))
+            # New hypothesis, independent birth and tape. The dated
+            # 12-thesis ROBOT_COHORT manifest is left untouched; this
+            # one-candidate sidecar uses the same book, guards, simulated
+            # execution and same-window rulers, but its own directory,
+            # capital, version and pre-registration. It is diagnostic,
+            # never part of P1 and never changes a live strategy.
+            try:
+                print("Dual-momentum experiment: " + str(rodar_coorte(
+                    series, config, agora, funding_rates, funding_fontes,
+                    _Path("state"),
+                    coorte_nome="coorte_dual_momentum",
+                    teses=TESES_DUAL_MOMENTUM,
+                    reguas=REGUAS_COORTE,
+                    criterios=CRITERIOS_DUAL_MOMENTUM,
+                    pre_registro="DUAL_MOMENTUM_EXPERIMENT.md "
+                                 "(2026-12-31, frozen before first cycle)",
+                    universo_comparacoes=13,
+                )))
+            except Exception as _e:  # noqa: BLE001 -- sidecar is fail-open
+                print("ALERT: dual-momentum experiment failed "
+                      f"({type(_e).__name__}: {_e}); main cohort and live "
+                      "P1 cycle already persisted, no state was rolled back")
     except Exception as _e:  # noqa: BLE001 -- cohort must not end the sample
         print(f"ALERT: simulated robot cohort failed ({type(_e).__name__}: "
               f"{_e}); live cycle already persisted, nothing was touched")
