@@ -84,6 +84,8 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
 
 Em 31/12/2026 foi pré-registrada uma nova hipótese v1, descrita em `DUAL_MOMENTUM_EXPERIMENT.md`: filtro de regime do Bitcoin por SMA30, tendência própria por ativo e seleção das cinco maiores relações entre retorno de 30 dias e volatilidade diária de 20 dias. Ela tem uma coorte lateral de três carteiras — tese, buy-and-hold e DCA — em `state/coorte_dual_momentum/`. Não foi adicionada às mangas comuns nem às 12 teses da coorte original; não altera a P1. A amostra só nasce no primeiro ciclo elegível com preços Binance e livro registrado. O registro da hipótese, por si só, não é evidência de rentabilidade.
 
+A bateria histórica dos cinco snapshots de 121 dias pode ser repetida em leitura (execução atrasada, custos 1×/2×/5×) com `python scripts/run_dual_momentum_research.py` ou pelo workflow manual [Dual momentum historical research](.github/workflows/dual-momentum-research.yml). O relatório é rotulado como exploratório: essas janelas já foram consultadas durante o desenvolvimento e não são amostras intocadas de validação.
+
 **Números honestos:** **em 2026-12-18, nenhum modelo provou nada
 ainda** — a amostra viva P1 continua em curso, nenhuma tese atingiu
 o piso pré-registrado, e nada abaixo é promessa de ganho. Desde
