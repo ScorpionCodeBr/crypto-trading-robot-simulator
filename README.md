@@ -112,6 +112,8 @@ python3 -m simulador.main --demo
 # Score coins, backtest, and report (all demo mode)
 python3 -m simulador.main score --demo
 python3 -m simulador.main backtest --demo --walk-forward
+# Forward outcomes after historical signals (descriptive, not a forecast)
+python3 -m simulador.main sinais-futuros --demo --days 365
 python3 -m simulador.main relatorio --demo --walk-forward
 
 # Read the live record (read-only, no network): one panel with every
@@ -131,7 +133,7 @@ python3 -m simulador.reconciliacao_estado
 python3 -m simulador.relatorio_coorte
 ```
 
-`python3 -m simulador.main --help` lists all 11 subcommands;
+`python3 -m simulador.main --help` lists all 12 subcommands;
 `score --json` gives machine-readable scores (the default is a
 table). Every demo output, HTML included, carries a synthetic-data
 banner, and `ciclo --demo` is refused before any write: synthetic
@@ -142,6 +144,8 @@ With real prices (no key, no login):
 
 ```bash
 python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+# Measure realised outcomes after signals, net of round-trip spot costs
+python3 -m simulador.main sinais-futuros --coins bitcoin,ethereum,solana --days 365
 ```
 
 `--days` counts the daily closes fetched, and the first 31 are the
@@ -313,6 +317,30 @@ To watch it: open the repository on GitHub, click the **Actions** tab,
 open the most recent run of **Scheduled simulator**. If a run turns red,
 the log shows the error — that is how errors are observed and fixed.
 The HTML report is also kept as an artifact for 30 days.
+
+
+### Forward signal study — does momentum predict anything after costs?
+
+The read-only command `sinais-futuros` measures realised returns after
+historical signals for 1/3/7/14-day horizons. It calculates the signal
+using closed closes through day *t*, uses the next daily close as a
+deliberately delayed entry proxy, and charges spot fees plus slippage
+on entry and exit:
+
+```bash
+python3 -m simulador.main sinais-futuros --days 365
+python3 -m simulador.main sinais-futuros --snapshot data/recorded/your-snapshot.json --json
+```
+
+This is descriptive research, not a portfolio backtest, forecast or P1
+evidence. Daily snapshots do not contain next-open prices or hourly OHLC,
+so this command does not claim to model intraday stops, book depth, market
+impact or actual fills. Cross-asset observations remain correlated, and
+multiple horizons/buckets create multiple comparisons; a best-looking
+bucket is not evidence by itself. Equal-length histories do not prove
+identical candle timestamps. Do not retune a thesis from these results
+alone; use them to choose what deserves a separate, pre-registered test.
+
 
 ## Structure
 
