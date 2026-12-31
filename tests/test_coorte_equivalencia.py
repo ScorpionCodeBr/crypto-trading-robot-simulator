@@ -98,9 +98,18 @@ def test_cycle_with_and_without_the_cohort_is_identical_outside_it(tmp_path):
     _rodar_ciclo(sem, coorte=False)
     _rodar_ciclo(com, coorte=True)
     arvore_com, arvore_sem = _arvore(com), _arvore(sem)
-    da_coorte = {k for k in arvore_com if k.startswith("state/coorte_robo/")}
-    assert da_coorte                       # the cohort really ran
+    da_coorte = {
+        k for k in arvore_com
+        if k.startswith("state/coorte_robo/")
+        or k.startswith("state/coorte_dual_momentum/")
+    }
+    assert da_coorte                       # both isolated cohorts really ran
     assert "state/coorte_robo/manifesto.json" in da_coorte
+    assert "state/coorte_dual_momentum/manifesto.json" in da_coorte
+    dual = json.loads(
+        (com / "state/coorte_dual_momentum/manifesto.json").read_text())
+    assert dual["teses"] == ["dual_momentum_risco"]
+    assert dual["reguas"] == ["buy_and_hold", "dca"]
     corte = "\n## Simulated robot cohort"
     auto_com = arvore_com.pop("state/autoavaliacao.md")
     auto_sem = arvore_sem.pop("state/autoavaliacao.md")
