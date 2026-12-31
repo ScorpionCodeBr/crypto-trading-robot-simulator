@@ -560,9 +560,12 @@ def coletar_julgamento(state_dir: Path = Path("state"),
     # window share each ruler replay, and the cache dies with the
     # call -- nothing persisted, nothing carried between judgements.
     compartilhadas: dict = {}
-    teses = {nome: julgar_tese(nome, state_dir / "sleeves" / nome, fita,
-                               config, compartilhadas)
-             for nome in VARIANTES_TORNEIO}
+    teses = {
+        nome: julgar_tese(nome, state_dir / "sleeves" / nome, fita,
+                          config, compartilhadas)
+        for nome, params in VARIANTES_TORNEIO.items()
+        if not params.get("experimento_externo")
+    }
     return {
         "fita_de_precos": {
             "ciclos": len(fita),
