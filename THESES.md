@@ -26,6 +26,10 @@ regime switching, dip tranches and a trailing exit. The eleven live
 models were **not** changed, reordered or restarted: changing them
 would break their running sample.
 
+## Separate research sidecar (pre-registered 2026-12-31)
+
+`dual_momentum_risco-v1` is registered in code for an isolated research sample, but deliberately excluded from the ordinary `SLEEVES_TORNEIO` roster and from this document's nine live tournament wallets. It is run only under `state/coorte_dual_momentum/`, with its own single-thesis wallet and same-window buy-and-hold/DCA rulers. Its frozen strategy and criteria are in [DUAL_MOMENTUM_EXPERIMENT.md](DUAL_MOMENTUM_EXPERIMENT.md). It is not part of the original 12-thesis `ROBOT_COHORT.md`, does not count as P1/P2 evidence, and cannot switch the control thesis.
+
 ## The eleven original models
 
 | Model | Rule in one line |
