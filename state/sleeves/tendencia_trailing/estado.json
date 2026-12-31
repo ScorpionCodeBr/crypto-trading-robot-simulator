@@ -1,23 +1,23 @@
 {
-  "caixa_usd": 4799.52,
+  "caixa_usd": 4199.52,
   "posicoes": {
     "uniswap": {
       "qtd": 137.28231,
       "preco_medio": 4.364,
       "ciclo_entrada": 32,
-      "maior_fechamento": 4.637
+      "maior_fechamento": 4.917
     },
     "ethereum": {
       "qtd": 0.382927,
       "preco_medio": 1564.53,
       "ciclo_entrada": 56,
-      "maior_fechamento": 1589.23
+      "maior_fechamento": 1596.18
     },
     "tron": {
       "qtd": 2116.213352,
       "preco_medio": 0.2831,
       "ciclo_entrada": 56,
-      "maior_fechamento": 0.2866
+      "maior_fechamento": 0.2868
     },
     "cardano": {
       "qtd": 4497.747748,
@@ -47,13 +47,19 @@
       "qtd": 0.012154,
       "preco_medio": 49291.4,
       "ciclo_entrada": 172,
-      "maior_fechamento": 49907.12
+      "maior_fechamento": 49999.98
+    },
+    "near": {
+      "qtd": 232.931571,
+      "preco_medio": 2.572,
+      "ciclo_entrada": 312,
+      "maior_fechamento": 2.552
     }
   },
-  "ciclos": 311,
-  "trades": 22,
+  "ciclos": 312,
+  "trades": 23,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-30T23:51:13.349450+00:00",
-  "ultimo_ciclo_em": "2026-12-30T23:51:03.152606+00:00"
+  "atualizado_em": "2026-12-31T00:53:05.124488+00:00",
+  "ultimo_ciclo_em": "2026-12-31T00:52:57.299370+00:00"
 }

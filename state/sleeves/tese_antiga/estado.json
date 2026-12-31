@@ -1,10 +1,15 @@
 {
-  "caixa_usd": 9828.12,
-  "posicoes": {},
-  "ciclos": 416,
-  "trades": 6,
+  "caixa_usd": 9428.12,
+  "posicoes": {
+    "uniswap": {
+      "qtd": 80.104292,
+      "preco_medio": 4.986
+    }
+  },
+  "ciclos": 417,
+  "trades": 7,
   "funding_acumulado_usd": 3.0734,
   "cooldowns": {},
-  "atualizado_em": "2026-12-30T23:51:13.211142+00:00",
-  "ultimo_ciclo_em": "2026-12-30T23:51:03.152606+00:00"
+  "atualizado_em": "2026-12-31T00:53:04.944007+00:00",
+  "ultimo_ciclo_em": "2026-12-31T00:52:57.299370+00:00"
 }

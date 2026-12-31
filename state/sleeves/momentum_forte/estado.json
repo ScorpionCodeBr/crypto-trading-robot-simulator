@@ -1,15 +1,27 @@
 {
-  "caixa_usd": 9443.56,
+  "caixa_usd": 8243.56,
   "posicoes": {
     "ethereum": {
       "qtd": 0.255284,
       "preco_medio": 1564.53
+    },
+    "bitcoin": {
+      "qtd": 0.007855,
+      "preco_medio": 50849.81
+    },
+    "near": {
+      "qtd": 155.287714,
+      "preco_medio": 2.572
+    },
+    "uniswap": {
+      "qtd": 80.104292,
+      "preco_medio": 4.986
     }
   },
-  "ciclos": 416,
-  "trades": 25,
+  "ciclos": 417,
+  "trades": 28,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-30T23:51:13.271538+00:00",
-  "ultimo_ciclo_em": "2026-12-30T23:51:03.152606+00:00"
+  "atualizado_em": "2026-12-31T00:53:05.026291+00:00",
+  "ultimo_ciclo_em": "2026-12-31T00:52:57.299370+00:00"
 }

@@ -415,3 +415,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-30T21:47:45.730558+00:00,4638.25,9698.94,-3.01,avalanche-2;binancecoin;bitcoin;cardano;chainlink;ethereum;hedera-hashgraph;litecoin;ripple;solana;sui;tron;uniswap,31,18.4,0.0
 2026-12-30T22:49:28.114136+00:00,4638.25,9744.58,-2.55,avalanche-2;binancecoin;bitcoin;cardano;chainlink;ethereum;hedera-hashgraph;litecoin;ripple;solana;sui;tron;uniswap,31,18.4,0.0
 2026-12-30T23:51:03.152606+00:00,4638.25,9773.48,-2.27,avalanche-2;binancecoin;bitcoin;cardano;chainlink;ethereum;hedera-hashgraph;litecoin;ripple;solana;sui;tron;uniswap,31,18.4,0.0
+2026-12-31T00:52:57.299370+00:00,4238.25,9845.06,-1.55,avalanche-2;binancecoin;bitcoin;cardano;chainlink;ethereum;hedera-hashgraph;litecoin;near;ripple;solana;sui;tron;uniswap,32,19.0,0.0

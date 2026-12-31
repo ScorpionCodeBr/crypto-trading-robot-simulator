@@ -1,21 +1,11 @@
 {
-  "chave": "2026-12-30T23:51:03.152606+00:00",
-  "ciclo": 286,
+  "chave": "2026-12-31T00:52:57.299370+00:00",
+  "ciclo": 287,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
-    "caixa_usd": 2681.42,
+    "caixa_usd": 3852.31,
     "posicoes": {
-      "aptos": {
-        "preco_medio": 0.3488988358152276,
-        "qtd": 1717.976498,
-        "ciclo_entrada": 100
-      },
-      "avalanche-2": {
-        "preco_medio": 5.785162410710241,
-        "qtd": 103.609883,
-        "ciclo_entrada": 100
-      },
       "binancecoin": {
         "preco_medio": 463.312716596082,
         "qtd": 1.293727,
@@ -71,8 +61,8 @@
       "arbitrum": 258
     }
   },
-  "valor_total_usd": 9873.29,
-  "taxas_acumuladas_usd": 9.49,
-  "trades_total": 16,
+  "valor_total_usd": 9972.1,
+  "taxas_acumuladas_usd": 10.67,
+  "trades_total": 18,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
