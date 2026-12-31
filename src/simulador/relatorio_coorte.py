@@ -707,17 +707,24 @@ def _conta_multipla(n: int) -> str:
             "confirmações. O 1º lugar nunca aparece sozinho.")
 
 
-def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
+def relatorio(
+    state: Path = Path("state"),
+    config=DEFAULT_CONFIG,
+    coorte_nome: str = "coorte_robo",
+) -> dict:
     state = Path(state)
-    pasta = state / "coorte_robo"
+    if (not isinstance(coorte_nome, str) or not coorte_nome.startswith("coorte_")
+            or Path(coorte_nome).name != coorte_nome
+            or "/" in coorte_nome or "\\" in coorte_nome
+            or not nome_de_pasta_seguro(coorte_nome)):
+        raise ValueError("nome de coorte invalido; esperado coorte_* sem separadores")
+    pasta = state / coorte_nome
     manifesto_path = pasta / "manifesto.json"
     if not manifesto_path.exists():
-        return {"nascida": False,
-                "nota": ("ela nasce por código "
-                         "no primeiro ciclo horário da fonte primária com "
-                         "livro gravado depois da publicação, nunca à mão. "
-                         "Nenhum número é inventado antes disso. "
-                         "Pré-registro: ROBOT_COHORT.md.")}
+        return {"nascida": False, "coorte": coorte_nome,
+                "nota": ("ela nasce por código no primeiro ciclo horário "
+                         "da fonte primária com livro gravado, nunca à mão. "
+                         "Nenhum número é inventado antes disso.")}
     manifesto = _ler_manifesto(manifesto_path)
     capital = float(manifesto["capital_por_carteira_usd"])
     nascimento = manifesto["nascimento"]
@@ -739,7 +746,7 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
         criterios_fonte = ("manifesto (critérios congelados no "
                            "nascimento, não os do código de hoje)")
         diferentes = sorted(
-            n for n in set(criterios) | set(CRITERIOS_COORTE)
+            n for n in criterios
             if criterios.get(n) != CRITERIOS_COORTE.get(n))
     else:
         criterios, diferentes = CRITERIOS_COORTE, []
@@ -801,7 +808,8 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
          for e in l.get("eventos", []) if e.get("tipo") == "fill"])
     bh = reguas.get("buy_and_hold")
     return {
-        "nascida": True, "nascimento": nascimento,
+        "nascida": True, "coorte": coorte_nome,
+        "nascimento": nascimento,
         "rotulo": manifesto.get("rotulo", ""),
         "criterios_fonte": criterios_fonte,
         "carteiras": len(nomes), "com_ciclos": len(resumos),
@@ -848,8 +856,10 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
             None if bh is None else
             "nao-caiu" if bh["retorno_liquido_pct"] >= 0 else "caiu"),
         "comparacao_multipla": {
-            "teses": len(teses),
-            "conta": _conta_multipla(len(teses)),
+            "teses": manifesto.get("universo_comparacoes", len(teses)),
+            "teses_na_coorte": len(teses),
+            "conta": _conta_multipla(
+                manifesto.get("universo_comparacoes", len(teses))),
             "pbo": _pbo(teses, fitas, nascimento, capital),
         },
         "saude": {
@@ -1042,6 +1052,8 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(
         description="Relatório da coorte do robô simulado (só leitura)")
     ap.add_argument("--state", default="state")
+    ap.add_argument("--coorte", default="coorte_robo",
+                    help="coorte_robo (main) or an isolated coorte_* experiment")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--version", action="version",
                     version=f"crypto-trading-robot-simulator {__version__}")
@@ -1056,7 +1068,7 @@ def main(argv=None) -> None:
             "existe (caminho errado, ou rodou fora da raiz do "
             "repositório?); nenhum número foi inventado.")
     try:
-        r = relatorio(Path(args.state))
+        r = relatorio(Path(args.state), coorte_nome=args.coorte)
     except ValueError as erro:
         # A corrupt birth record is a named refusal with its own exit
         # code, never a raw traceback for a non-technical reader.
