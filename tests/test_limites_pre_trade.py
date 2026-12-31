@@ -151,7 +151,7 @@ def test_refusal_record_is_serialisable_with_sources():
 
 def test_every_registered_model_derives_with_sources():
     todos = limites_de_todos()
-    assert len(todos) == 23       # 20 live + 3 non-live candidates
+    assert len(todos) == 24       # 20 live + 4 non-live candidates (one isolated experiment)
     for limites in todos.values():
         assert limites.teto_por_moeda_usd > 0
         assert limites.ordem_maxima_usd > 0
