@@ -322,7 +322,11 @@ def custo_total_trade(valor_usd: float, tipo: str = "long",
 
 
 def ganho_esperado_pct(score: dict) -> float:
-    """Expected gain (simple estimate, not a forecast): 7-day momentum."""
+    """Legacy name: returns PAST 7-day momentum, not expected future gain.
+
+    Kept unchanged for the running paper sample. It is an entry filter;
+    predictive value must be measured separately, out of sample.
+    """
     return score.get("momentum_7d_pct", 0.0) / 100.0
 
 
