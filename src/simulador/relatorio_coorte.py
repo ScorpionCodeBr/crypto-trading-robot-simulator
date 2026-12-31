@@ -570,6 +570,10 @@ def _veredito(nome: str, r: dict, reguas: dict, todas: dict,
         return (f"cedo demais ({r['idade_dias']:.1f}/{c['dias_minimos']} "
                 f"dias, {contagem}/{piso_contagem} {rotulo})")
     falhas = []
+    if c.get("exigir_retorno_positivo") and r["retorno_liquido_pct"] <= 0:
+        falhas.append(
+            f"retorno líquido não positivo ({r['retorno_liquido_pct']}%); "
+            "o critério pré-registrado exige ganho líquido acima de zero")
     for regua in REGUAS_COORTE:
         if regua not in reguas or \
                 r["valor_liquido_usd"] <= reguas[regua]["valor_liquido_usd"]:
