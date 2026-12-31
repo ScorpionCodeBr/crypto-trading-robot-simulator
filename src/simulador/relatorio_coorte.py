@@ -677,7 +677,11 @@ def _ler_manifesto(caminho: Path) -> dict:
             or not _numero_finito(manifesto.get("capital_por_carteira_usd")) \
             or manifesto["capital_por_carteira_usd"] <= 0 \
             or ("criterios" in manifesto
-                and not isinstance(manifesto["criterios"], dict)):
+                and not isinstance(manifesto["criterios"], dict)) \
+            or ("universo_comparacoes" in manifesto
+                and (isinstance(manifesto["universo_comparacoes"], bool)
+                     or not isinstance(manifesto["universo_comparacoes"], int)
+                     or manifesto["universo_comparacoes"] < len(manifesto["teses"]))):
         raise ValueError("manifesto da coorte ilegível (teses, réguas, "
                          "capital finito positivo ou critérios fora da "
                          "forma registrada); nenhum número é inventado")
@@ -971,11 +975,15 @@ def _recusas_por_etapa(por_etapa: dict) -> str:
 
 def texto(r: dict) -> str:
     if not r["nascida"]:
-        return ("COORTE DO ROBÔ SIMULADO\n"
+        return ("COORTE DO ROBÔ SIMULADO — " + r.get("coorte", "coorte_robo") + "\n"
                 "Ainda não nasceu: " + r["nota"] + "\n"
                 "Dinheiro fictício apenas. Não é previsão nem promessa "
                 "de lucro.")
-    l = [f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "
+    l = [
+         f"Coorte: {r['coorte']} | hipóteses nesta amostra: "
+         f"{r['comparacao_multipla']['teses_na_coorte']} | universo "
+         f"comparado: {r['comparacao_multipla']['teses']}",
+         f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "
          f"de {_usd(r['capital_total_usd'])} em {r['carteiras']} carteiras "
          f"({r['com_ciclos']} com ciclos)",
          f"Líquido se fechasse tudo agora: {_usd(r['valor_total_liquido_usd'])}"
@@ -986,7 +994,7 @@ def texto(r: dict) -> str:
          f"{r['regime_pela_regua']} | ciclos-carteira com livro real "
          f"{r['ciclos_carteira_livro_real']}, com fill de spread suposto "
          f"{r['ciclos_carteira_spread_suposto']}",
-         "Todas as teses juntas, sempre (ordenar é descrição, não "
+         "Universo de comparação simultânea (ordenar é descrição, não "
          "conclusão). " + r["comparacao_multipla"]["conta"],
          "Diagnóstico de seleção (PBO, exige 4 segmentos de 30 dias): "
          f"{r['comparacao_multipla']['pbo'].get('leitura', r['comparacao_multipla']['pbo'])}",
