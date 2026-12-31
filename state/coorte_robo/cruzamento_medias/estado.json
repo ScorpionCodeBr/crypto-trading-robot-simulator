@@ -1,6 +1,6 @@
 {
-  "chave": "2026-12-31T14:16:26.272159+00:00",
-  "ciclo": 300,
+  "chave": "2026-12-31T15:18:11.360935+00:00",
+  "ciclo": 301,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -61,7 +61,7 @@
       "arbitrum": 258
     }
   },
-  "valor_total_usd": 10026.9,
+  "valor_total_usd": 9943.25,
   "taxas_acumuladas_usd": 10.67,
   "trades_total": 18,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
