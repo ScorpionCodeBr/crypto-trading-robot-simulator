@@ -143,6 +143,14 @@ CRITERIOS_COORTE = {
         "drawdown_maximo_pct": 20.0},
 }
 
+# Independent sidecar experiment: a new birth and isolated wallets.
+# The original 12-thesis cohort and its 2 rulers remain frozen.
+TESES_DUAL_MOMENTUM = ["dual_momentum_risco"]
+CRITERIOS_DUAL_MOMENTUM = {
+    "dual_momentum_risco": dict(CRITERIOS_COORTE["dual_momentum_risco"])
+}
+
+
 _FONTE_PRIMARIA = "binance"      # the cycle's own source label (data.py)
 _SPREAD_SUPOSTO = CondicoesMercado(preco_medio=1.0).spread_pct
 _VOL_PADRAO = CondicoesMercado(preco_medio=1.0).volatilidade_diaria_pct
