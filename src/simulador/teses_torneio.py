@@ -224,7 +224,8 @@ VARIANTES_TORNEIO = {
         "tolerancia_rebalanceio_usd": 250.0,
         "stop_loss_pct": 0.12,
         "criterio": {"dias_minimos": 90, "fechados_minimos": 30,
-                     "drawdown_maximo_pct": 20.0},
+                     "drawdown_maximo_pct": 20.0,
+                     "exigir_retorno_positivo": True},
         "frequencia_esperada": "weekly top-5 rebalance; daily trend exits",
     },
 }
