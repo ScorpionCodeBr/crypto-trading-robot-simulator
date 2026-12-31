@@ -25,7 +25,8 @@ def test_dez_modelos_em_paralelo():
     assert set(SLEEVES) == set(VARIANTES) - {"controle",
                                               "controle_v3_candidato",
                                               "controle_posicao_candidato",
-                                              "controle_regime_candidato"}
+                                              "controle_regime_candidato",
+                                              "dual_momentum_risco"}
     assert "controle_v3_candidato" not in SLEEVES
     assert "controle_posicao_candidato" not in SLEEVES
     assert "controle_regime_candidato" not in SLEEVES
