@@ -568,9 +568,22 @@ def rodar_coorte(
     manifesto_path = pasta / "manifesto.json"
     if manifesto_path.exists():
         manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
-        if teses is not None and list(teses) != manifesto.get("teses"):
-            return {"estado": "recusado",
-                    "motivo": "requested roster differs from frozen cohort manifest"}
+        pedidos = (
+            ("teses", teses, manifesto.get("teses")),
+            ("reguas", reguas, manifesto.get("reguas")),
+            ("criterios", criterios, manifesto.get("criterios")),
+            ("pre_registro", pre_registro, manifesto.get("pre_registro")),
+            ("universo_comparacoes", universo_comparacoes,
+             manifesto.get("universo_comparacoes")),
+        )
+        for campo, solicitado, congelado in pedidos:
+            if solicitado is not None and solicitado != congelado:
+                return {
+                    "estado": "recusado",
+                    "motivo": (
+                        f"requested {campo} differs from frozen cohort manifest; "
+                        "a changed strategy/criterion needs a new cohort and clock"),
+                }
     else:
         if {s.fonte for s in series} != {_FONTE_PRIMARIA} or not livro:
             return {"estado": "ainda_nao_nascida",
