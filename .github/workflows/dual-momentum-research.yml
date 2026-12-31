@@ -2,6 +2,12 @@ name: Dual momentum historical research (read-only)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/run_dual_momentum_research.py"
+      - "src/simulador/teses_torneio.py"
+      - "data/recorded/**"
 
 permissions:
   contents: read
