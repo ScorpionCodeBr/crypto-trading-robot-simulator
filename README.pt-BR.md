@@ -272,6 +272,20 @@ bom. Não ajuste uma tese apenas com esse resultado: use-o para decidir o
 que merece um novo teste pré-registrado e separado.
 
 
+Para uma premissa de execução diária mais rigorosa, acrescente `--execucao-atrasada`:
+
+```bash
+python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 365 --execucao-atrasada --walk-forward
+```
+
+O sinal é calculado apenas com fechamentos disponíveis até o dia anterior,
+e o fechamento diário seguinte é usado como preço-proxy de execução. A
+tese, o buy-and-hold e o DCA usam a mesma premissa de atraso. É um teste de
+sensibilidade, não uma simulação intradiária de livro de ofertas; o modo
+legado de sinal e execução no mesmo fechamento continua como padrão para
+preservar a reprodutibilidade histórica.
+
+
 ## Estrutura
 
 59 módulos em `src/simulador/`, agrupados pelo papel de cada um. Um
