@@ -75,3 +75,46 @@ def test_backtest_variante_desconhecida_falha():
     series = gerar_dados_sinteticos(["bitcoin"], dias=60)
     with pytest.raises(ValueError):
         rodar_backtest(series, variante="nao_existe")
+
+
+def test_backtest_atrasado_usa_fechamento_seguinte_sem_vazamento_no_sinal(monkeypatch):
+    import simulador.backtest as modulo
+    series = gerar_dados_sinteticos(["bitcoin", "ethereum"], dias=90, seed=19)
+    original = modulo.rodar_ciclo
+    vistos = []
+
+    def observar(parcial, *args, **kwargs):
+        vistos.append((
+            len(parcial[0].precos),
+            parcial[0].precos[-1],
+            parcial[0].preco_atual,
+        ))
+        return original(parcial, *args, **kwargs)
+
+    monkeypatch.setattr(modulo, "rodar_ciclo", observar)
+    resultado = modulo.rodar_backtest(series, execucao_atrasada=True)
+    assert vistos[0][0] == 31
+    assert vistos[0][1] == series[0].precos[30]
+    assert vistos[0][2] == series[0].precos[31]
+    assert resultado["execucao_atrasada"] is True
+    assert "next daily close" in resultado["modelo_execucao"]
+
+
+def test_comparacao_e_walk_forward_respeitam_o_mesmo_modelo_de_execucao():
+    from simulador.backtest import rodar_comparacao
+    series = gerar_dados_sinteticos(["bitcoin", "ethereum"], dias=120, seed=23)
+    comp = rodar_comparacao(series, execucao_atrasada=True)
+    assert comp["tese"]["execucao_atrasada"] is True
+    assert comp["buy_and_hold"]["execucao_atrasada"] is True
+    assert comp["dca"]["execucao_atrasada"] is True
+    wf = rodar_walk_forward(series, execucao_atrasada=True)
+    assert wf["execucao_atrasada"] is True
+    assert wf["treino"]["execucao_atrasada"] is True
+    assert wf["teste"]["execucao_atrasada"] is True
+
+
+def test_backtest_recusa_tipo_invalido_para_execucao_atrasada():
+    import pytest
+    series = gerar_dados_sinteticos(["bitcoin"], dias=60)
+    with pytest.raises(ValueError, match="must be bool"):
+        rodar_backtest(series, execucao_atrasada="yes")
