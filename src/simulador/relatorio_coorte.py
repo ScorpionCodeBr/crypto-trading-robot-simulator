@@ -517,7 +517,9 @@ def _criterio_valido(c) -> bool:
         and _numero_finito(c.get("dias_minimos")) \
         and _numero_finito(c.get("drawdown_maximo_pct")) \
         and _numero_finito(c.get("fechados_minimos",
-                                 c.get("eventos_minimos")))
+                                 c.get("eventos_minimos"))) \
+        and ("exigir_retorno_positivo" not in c
+             or isinstance(c["exigir_retorno_positivo"], bool))
 
 
 def _veredito(nome: str, r: dict, reguas: dict, todas: dict,
