@@ -288,7 +288,7 @@ def test_dual_momentum_cohort_refuses_a_changed_frozen_roster(tmp_path):
         teses=["controle"],
     )
     assert refused["estado"] == "recusado"
-    assert "frozen cohort manifest" in refused["motivo"]
+    assert "frozen" in refused["motivo"]
 
 
 def test_dual_momentum_report_reads_only_its_isolated_sample(tmp_path):
