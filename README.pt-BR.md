@@ -80,6 +80,10 @@ simulador provar, com testes e backtest, que a estratégia vale alguma coisa.
    rodam em sombra todo ciclo: registram o que teriam feito, bloqueiam
    nada.
 
+### Experimento separado de momentum duplo
+
+Em 31/12/2026 foi pré-registrada uma nova hipótese v1, descrita em `DUAL_MOMENTUM_EXPERIMENT.md`: filtro de regime do Bitcoin por SMA30, tendência própria por ativo e seleção das cinco maiores relações entre retorno de 30 dias e volatilidade diária de 20 dias. Ela tem uma coorte lateral de três carteiras — tese, buy-and-hold e DCA — em `state/coorte_dual_momentum/`. Não foi adicionada às mangas comuns nem às 12 teses da coorte original; não altera a P1. A amostra só nasce no primeiro ciclo elegível com preços Binance e livro registrado. O registro da hipótese, por si só, não é evidência de rentabilidade.
+
 **Números honestos:** **em 2026-12-18, nenhum modelo provou nada
 ainda** — a amostra viva P1 continua em curso, nenhuma tese atingiu
 o piso pré-registrado, e nada abaixo é promessa de ganho. Desde
@@ -388,10 +392,12 @@ volta a cada hora.
 - `THESES.pt-BR.md` — cada tese viva, régua e critério pré-registrado
 - `REGUAS.md` — denominadores fechados por trás de cada porcentagem
 - `SPEED.md` — rapidez de resposta medida em dados reais e hostis, tetos declarados
-- `ROBOT_COHORT.md` — a coorte do robô simulado (em inglês): 12 teses
-  + réguas por intenções, limites pré-trade e execução fiel simulada,
-  pré-registrada antes do primeiro ciclo; relatório em português com
+- `ROBOT_COHORT.md` — a coorte original do robô simulado: 12 teses
+  + réguas, congelada ao lado da P1; relatório com
   `python -m simulador.relatorio_coorte`
+- `DUAL_MOMENTUM_EXPERIMENT.md` — pré-registro da hipótese lateral
+  de momentum duplo e seus critérios; relatório com
+  `python -m simulador.relatorio_coorte --coorte coorte_dual_momentum`
 - `RUNBOOK_TESTNET.pt-BR.md` — preparação de testnet travada por portão
   (não começou; sem chave, sem transporte de rede)
 
