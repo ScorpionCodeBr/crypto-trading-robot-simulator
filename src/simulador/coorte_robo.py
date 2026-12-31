@@ -140,7 +140,8 @@ CRITERIOS_COORTE = {
                   "drawdown_maximo_pct": 20.0},
     "dual_momentum_risco": {
         "dias_minimos": 90, "fechados_minimos": 30,
-        "drawdown_maximo_pct": 20.0},
+        "drawdown_maximo_pct": 20.0,
+        "exigir_retorno_positivo": True},
 }
 
 # Independent sidecar experiment: a new birth and isolated wallets.
