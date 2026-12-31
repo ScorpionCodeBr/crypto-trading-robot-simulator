@@ -251,7 +251,9 @@ def test_dual_momentum_has_its_own_birth_wallets_rulers_and_manifest(tmp_path):
     assert manifesto_novo["teses"] == ["dual_momentum_risco"]
     assert manifesto_novo["reguas"] == ["buy_and_hold", "dca"]
     assert manifesto_novo["universo_comparacoes"] == 13
-    assert manifesto_novo["pre_registro"] == "DUAL_MOMENTUM_EXPERIMENT.md"
+    assert manifesto_novo["pre_registro"] == (
+        "DUAL_MOMENTUM_EXPERIMENT.md "
+        "(2026-12-31, frozen before first cycle)")
     assert manifesto_novo["nascimento"] == A2
     assert json.loads(
         (tmp_path / "coorte_robo" / "manifesto.json").read_text()
