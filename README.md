@@ -341,6 +341,15 @@ bucket is not evidence by itself. Equal-length histories do not prove
 identical candle timestamps. Do not retune a thesis from these results
 alone; use them to choose what deserves a separate, pre-registered test.
 
+For a stricter daily-data execution assumption, add `--execucao-atrasada`:
+
+```bash
+python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 365 --execucao-atrasada --walk-forward
+```
+
+This computes the signal from closes available through the previous day and uses the next daily close as the execution-price proxy. The thesis, buy-and-hold and DCA comparators share the same delayed-fill assumption. It is a sensitivity check, not an intraday order-book simulation; the legacy same-close mode remains the default for historical reproducibility.
+
+
 
 ## Structure
 
