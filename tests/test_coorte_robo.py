@@ -241,7 +241,7 @@ def test_dual_momentum_has_its_own_birth_wallets_rulers_and_manifest(tmp_path):
         teses=TESES_DUAL_MOMENTUM,
         reguas=REGUAS_COORTE,
         criterios=CRITERIOS_DUAL_MOMENTUM,
-        pre_registro="DUAL_MOMENTUM_EXPERIMENT.md",
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
         universo_comparacoes=13,
     )
     assert resultado["coorte"] == "coorte_dual_momentum"
@@ -277,7 +277,7 @@ def test_dual_momentum_cohort_refuses_a_changed_frozen_roster(tmp_path):
         teses=TESES_DUAL_MOMENTUM,
         reguas=REGUAS_COORTE,
         criterios=CRITERIOS_DUAL_MOMENTUM,
-        pre_registro="DUAL_MOMENTUM_EXPERIMENT.md",
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
         universo_comparacoes=13,
     )
     refused = rodar_coorte(
@@ -299,7 +299,7 @@ def test_dual_momentum_report_reads_only_its_isolated_sample(tmp_path):
         teses=TESES_DUAL_MOMENTUM,
         reguas=REGUAS_COORTE,
         criterios=CRITERIOS_DUAL_MOMENTUM,
-        pre_registro="DUAL_MOMENTUM_EXPERIMENT.md",
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
         universo_comparacoes=13,
     )
     r = relatorio(tmp_path, coorte_nome="coorte_dual_momentum")
