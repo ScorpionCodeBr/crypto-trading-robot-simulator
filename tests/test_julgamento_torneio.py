@@ -183,7 +183,8 @@ def test_nao_nascida_e_nascimento_fora_da_fita(tmp_path):
     assert resultado["teses"]["cruzamento_medias"]["veredito"] == "nao_nascida"
     tese = resultado["teses"]["rsi_reversao"]
     assert tese["veredito"] == "indisponivel" and tese["bloqueios"]
-    assert resultado["teses_julgadas"] == 9
+    assert resultado["teses_julgadas"] == 10
+    assert resultado["teses"]["dual_momentum_risco"]["veredito"] == "nao_nascida"
     assert "acaso" in resultado["aviso_comparacoes_multiplas"]
 
 
