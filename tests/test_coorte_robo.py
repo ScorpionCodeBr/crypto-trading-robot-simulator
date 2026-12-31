@@ -12,8 +12,10 @@ from _coorte_fixture import A1, A2, A3, gravar_livro, series
 
 from simulador import coorte_robo
 from simulador.config import Config
-from simulador.coorte_robo import (REGUAS_COORTE, TESE_CONDICIONAL_SHORT,
-                                   TESES_COORTE, rodar_coorte, validar_elenco)
+from simulador.coorte_robo import (
+    CRITERIOS_DUAL_MOMENTUM, REGUAS_COORTE, TESE_CONDICIONAL_SHORT,
+    TESES_COORTE, TESES_DUAL_MOMENTUM, rodar_coorte, validar_elenco,
+)
 
 CONFIG = Config()
 
@@ -223,3 +225,90 @@ def test_inputs_are_never_mutated(tmp_path):
     copia = copy.deepcopy(ss)
     rodar_coorte(ss, CONFIG, A1, None, None, tmp_path)
     assert ss == copia and CONFIG == Config()
+
+
+def test_dual_momentum_has_its_own_birth_wallets_rulers_and_manifest(tmp_path):
+    # The original 12+2 cohort is already born. The new hypothesis
+    # starts a genuinely separate clock and never edits that manifest.
+    _nascer(tmp_path)
+    manifesto_antigo = json.loads(
+        (tmp_path / "coorte_robo" / "manifesto.json").read_text())
+    ss = series()
+    gravar_livro(tmp_path, ss, A2)
+    resultado = rodar_coorte(
+        ss, CONFIG, A2, None, None, tmp_path,
+        coorte_nome="coorte_dual_momentum",
+        teses=TESES_DUAL_MOMENTUM,
+        reguas=REGUAS_COORTE,
+        criterios=CRITERIOS_DUAL_MOMENTUM,
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
+        universo_comparacoes=13,
+    )
+    assert resultado["coorte"] == "coorte_dual_momentum"
+    assert resultado["gravadas"] == 3
+    manifesto_novo = json.loads(
+        (tmp_path / "coorte_dual_momentum" / "manifesto.json").read_text())
+    assert manifesto_novo["teses"] == ["dual_momentum_risco"]
+    assert manifesto_novo["reguas"] == ["buy_and_hold", "dca"]
+    assert manifesto_novo["universo_comparacoes"] == 13
+    assert manifesto_novo["pre_registro"] == (
+        "DUAL_MOMENTUM_EXPERIMENT.md "
+        "(2026-12-31, frozen before first cycle)")
+    assert manifesto_novo["nascimento"] == A2
+    assert json.loads(
+        (tmp_path / "coorte_robo" / "manifesto.json").read_text()
+    ) == manifesto_antigo
+    for nome in ("dual_momentum_risco", "buy_and_hold", "dca"):
+        arquivo = (tmp_path / "coorte_dual_momentum" / nome / "ciclos.jsonl")
+        (linha,) = [json.loads(x) for x in arquivo.read_text().splitlines()]
+        assert linha["simulado"] is True
+        assert linha["versao"] == agente_versao(nome)
+
+
+def agente_versao(nome):
+    from simulador.agente import VARIANTES
+    return VARIANTES[nome]["versao"]
+
+
+def test_dual_momentum_cohort_refuses_a_changed_frozen_roster(tmp_path):
+    ss = series()
+    gravar_livro(tmp_path, ss, A1)
+    rodar_coorte(
+        ss, CONFIG, A1, None, None, tmp_path,
+        coorte_nome="coorte_dual_momentum",
+        teses=TESES_DUAL_MOMENTUM,
+        reguas=REGUAS_COORTE,
+        criterios=CRITERIOS_DUAL_MOMENTUM,
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
+        universo_comparacoes=13,
+    )
+    refused = rodar_coorte(
+        ss, CONFIG, A2, None, None, tmp_path,
+        coorte_nome="coorte_dual_momentum",
+        teses=["controle"],
+    )
+    assert refused["estado"] == "recusado"
+    assert "frozen" in refused["motivo"]
+
+
+def test_dual_momentum_report_reads_only_its_isolated_sample(tmp_path):
+    from simulador.relatorio_coorte import relatorio
+    ss = series()
+    gravar_livro(tmp_path, ss, A1)
+    rodar_coorte(
+        ss, CONFIG, A1, None, None, tmp_path,
+        coorte_nome="coorte_dual_momentum",
+        teses=TESES_DUAL_MOMENTUM,
+        reguas=REGUAS_COORTE,
+        criterios=CRITERIOS_DUAL_MOMENTUM,
+        pre_registro=("DUAL_MOMENTUM_EXPERIMENT.md (2026-12-31, frozen before first cycle)"),
+        universo_comparacoes=13,
+    )
+    r = relatorio(tmp_path, coorte_nome="coorte_dual_momentum")
+    assert r["nascida"] is True
+    assert r["coorte"] == "coorte_dual_momentum"
+    assert r["comparacao_multipla"]["teses"] == 13
+    assert r["comparacao_multipla"]["teses_na_coorte"] == 1
+    assert set(r["teses"]) == {"dual_momentum_risco", "buy_and_hold", "dca"}
+    with pytest.raises(ValueError, match="nome de coorte invalido"):
+        relatorio(tmp_path, coorte_nome="../coorte_robo")

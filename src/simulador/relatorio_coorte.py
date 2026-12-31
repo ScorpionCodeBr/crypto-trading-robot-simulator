@@ -517,7 +517,9 @@ def _criterio_valido(c) -> bool:
         and _numero_finito(c.get("dias_minimos")) \
         and _numero_finito(c.get("drawdown_maximo_pct")) \
         and _numero_finito(c.get("fechados_minimos",
-                                 c.get("eventos_minimos")))
+                                 c.get("eventos_minimos"))) \
+        and ("exigir_retorno_positivo" not in c
+             or isinstance(c["exigir_retorno_positivo"], bool))
 
 
 def _veredito(nome: str, r: dict, reguas: dict, todas: dict,
@@ -570,6 +572,10 @@ def _veredito(nome: str, r: dict, reguas: dict, todas: dict,
         return (f"cedo demais ({r['idade_dias']:.1f}/{c['dias_minimos']} "
                 f"dias, {contagem}/{piso_contagem} {rotulo})")
     falhas = []
+    if c.get("exigir_retorno_positivo") and r["retorno_liquido_pct"] <= 0:
+        falhas.append(
+            f"retorno líquido não positivo ({r['retorno_liquido_pct']}%); "
+            "o critério pré-registrado exige ganho líquido acima de zero")
     for regua in REGUAS_COORTE:
         if regua not in reguas or \
                 r["valor_liquido_usd"] <= reguas[regua]["valor_liquido_usd"]:
@@ -677,7 +683,11 @@ def _ler_manifesto(caminho: Path) -> dict:
             or not _numero_finito(manifesto.get("capital_por_carteira_usd")) \
             or manifesto["capital_por_carteira_usd"] <= 0 \
             or ("criterios" in manifesto
-                and not isinstance(manifesto["criterios"], dict)):
+                and not isinstance(manifesto["criterios"], dict)) \
+            or ("universo_comparacoes" in manifesto
+                and (isinstance(manifesto["universo_comparacoes"], bool)
+                     or not isinstance(manifesto["universo_comparacoes"], int)
+                     or manifesto["universo_comparacoes"] < len(manifesto["teses"]))):
         raise ValueError("manifesto da coorte ilegível (teses, réguas, "
                          "capital finito positivo ou critérios fora da "
                          "forma registrada); nenhum número é inventado")
@@ -707,17 +717,24 @@ def _conta_multipla(n: int) -> str:
             "confirmações. O 1º lugar nunca aparece sozinho.")
 
 
-def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
+def relatorio(
+    state: Path = Path("state"),
+    config=DEFAULT_CONFIG,
+    coorte_nome: str = "coorte_robo",
+) -> dict:
     state = Path(state)
-    pasta = state / "coorte_robo"
+    if (not isinstance(coorte_nome, str) or not coorte_nome.startswith("coorte_")
+            or Path(coorte_nome).name != coorte_nome
+            or "/" in coorte_nome or "\\" in coorte_nome
+            or not nome_de_pasta_seguro(coorte_nome)):
+        raise ValueError("nome de coorte invalido; esperado coorte_* sem separadores")
+    pasta = state / coorte_nome
     manifesto_path = pasta / "manifesto.json"
     if not manifesto_path.exists():
-        return {"nascida": False,
-                "nota": ("ela nasce por código "
-                         "no primeiro ciclo horário da fonte primária com "
-                         "livro gravado depois da publicação, nunca à mão. "
-                         "Nenhum número é inventado antes disso. "
-                         "Pré-registro: ROBOT_COHORT.md.")}
+        return {"nascida": False, "coorte": coorte_nome,
+                "nota": ("ela nasce por código no primeiro ciclo horário "
+                         "da fonte primária com livro gravado, nunca à mão. "
+                         "Nenhum número é inventado antes disso.")}
     manifesto = _ler_manifesto(manifesto_path)
     capital = float(manifesto["capital_por_carteira_usd"])
     nascimento = manifesto["nascimento"]
@@ -739,7 +756,7 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
         criterios_fonte = ("manifesto (critérios congelados no "
                            "nascimento, não os do código de hoje)")
         diferentes = sorted(
-            n for n in set(criterios) | set(CRITERIOS_COORTE)
+            n for n in criterios
             if criterios.get(n) != CRITERIOS_COORTE.get(n))
     else:
         criterios, diferentes = CRITERIOS_COORTE, []
@@ -801,7 +818,8 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
          for e in l.get("eventos", []) if e.get("tipo") == "fill"])
     bh = reguas.get("buy_and_hold")
     return {
-        "nascida": True, "nascimento": nascimento,
+        "nascida": True, "coorte": coorte_nome,
+        "nascimento": nascimento,
         "rotulo": manifesto.get("rotulo", ""),
         "criterios_fonte": criterios_fonte,
         "carteiras": len(nomes), "com_ciclos": len(resumos),
@@ -848,8 +866,10 @@ def relatorio(state: Path = Path("state"), config=DEFAULT_CONFIG) -> dict:
             None if bh is None else
             "nao-caiu" if bh["retorno_liquido_pct"] >= 0 else "caiu"),
         "comparacao_multipla": {
-            "teses": len(teses),
-            "conta": _conta_multipla(len(teses)),
+            "teses": manifesto.get("universo_comparacoes", len(teses)),
+            "teses_na_coorte": len(teses),
+            "conta": _conta_multipla(
+                manifesto.get("universo_comparacoes", len(teses))),
             "pbo": _pbo(teses, fitas, nascimento, capital),
         },
         "saude": {
@@ -961,11 +981,12 @@ def _recusas_por_etapa(por_etapa: dict) -> str:
 
 def texto(r: dict) -> str:
     if not r["nascida"]:
-        return ("COORTE DO ROBÔ SIMULADO\n"
+        return ("COORTE DO ROBÔ SIMULADO — " + r.get("coorte", "coorte_robo") + "\n"
                 "Ainda não nasceu: " + r["nota"] + "\n"
                 "Dinheiro fictício apenas. Não é previsão nem promessa "
                 "de lucro.")
-    l = [f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "
+    l = [
+         f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "
          f"de {_usd(r['capital_total_usd'])} em {r['carteiras']} carteiras "
          f"({r['com_ciclos']} com ciclos)",
          f"Líquido se fechasse tudo agora: {_usd(r['valor_total_liquido_usd'])}"
@@ -976,7 +997,7 @@ def texto(r: dict) -> str:
          f"{r['regime_pela_regua']} | ciclos-carteira com livro real "
          f"{r['ciclos_carteira_livro_real']}, com fill de spread suposto "
          f"{r['ciclos_carteira_spread_suposto']}",
-         "Todas as teses juntas, sempre (ordenar é descrição, não "
+         "Universo de comparação simultânea (ordenar é descrição, não "
          "conclusão). " + r["comparacao_multipla"]["conta"],
          "Diagnóstico de seleção (PBO, exige 4 segmentos de 30 dias): "
          f"{r['comparacao_multipla']['pbo'].get('leitura', r['comparacao_multipla']['pbo'])}",
@@ -984,6 +1005,11 @@ def texto(r: dict) -> str:
          "menos, se negativo) que a provisão fixa do simulador, nos "
          "mesmos trades.",
          ""]
+    l.insert(
+        1,
+        f"Coorte: {r['coorte']} | hipóteses nesta amostra: "
+        f"{r['comparacao_multipla']['teses_na_coorte']} | universo "
+        f"comparado: {r['comparacao_multipla']['teses']}")
     if r["conta_execucao"]["fills"]:
         # Beside the total it explains, not buried per wallet: this
         # is the account a reader checks against the value above.
@@ -1042,6 +1068,8 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(
         description="Relatório da coorte do robô simulado (só leitura)")
     ap.add_argument("--state", default="state")
+    ap.add_argument("--coorte", default="coorte_robo",
+                    help="coorte_robo (main) or an isolated coorte_* experiment")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--version", action="version",
                     version=f"crypto-trading-robot-simulator {__version__}")
@@ -1056,7 +1084,7 @@ def main(argv=None) -> None:
             "existe (caminho errado, ou rodou fora da raiz do "
             "repositório?); nenhum número foi inventado.")
     try:
-        r = relatorio(Path(args.state))
+        r = relatorio(Path(args.state), coorte_nome=args.coorte)
     except ValueError as erro:
         # A corrupt birth record is a named refusal with its own exit
         # code, never a raw traceback for a non-technical reader.

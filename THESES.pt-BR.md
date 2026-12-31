@@ -27,6 +27,10 @@ alocação, troca de regime, tranches na queda e saída por trailing. Os
 onze modelos vivos **não** foram mudados, reordenados nem reiniciados:
 mexer neles quebraria a amostra em curso.
 
+## Experimento lateral separado (pré-registrado em 2026-12-31)
+
+`dual_momentum_risco-v1` foi registrado no código para uma amostra de pesquisa isolada, mas fica deliberadamente fora da lista comum `SLEEVES_TORNEIO` e das nove carteiras de torneio descritas aqui. Ele roda somente em `state/coorte_dual_momentum/`, com uma carteira própria para a tese e réguas buy-and-hold/DCA nas mesmas datas. Regras e critérios congelados estão em [DUAL_MOMENTUM_EXPERIMENT.md](DUAL_MOMENTUM_EXPERIMENT.md). Não faz parte da coorte original de 12 teses (`ROBOT_COHORT.md`), não conta como evidência P1/P2 e não pode trocar a tese controle.
+
 ## Os onze modelos originais
 
 | Modelo | Regra em uma linha |

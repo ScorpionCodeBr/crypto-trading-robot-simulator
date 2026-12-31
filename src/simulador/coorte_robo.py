@@ -138,7 +138,19 @@ CRITERIOS_COORTE = {
                           "drawdown_maximo_pct": 15.0},
     "dca_queda": {"dias_minimos": 90, "fechados_minimos": 6,
                   "drawdown_maximo_pct": 20.0},
+    "dual_momentum_risco": {
+        "dias_minimos": 90, "fechados_minimos": 30,
+        "drawdown_maximo_pct": 20.0,
+        "exigir_retorno_positivo": True},
 }
+
+# Independent sidecar experiment: a new birth and isolated wallets.
+# The original 12-thesis cohort and its 2 rulers remain frozen.
+TESES_DUAL_MOMENTUM = ["dual_momentum_risco"]
+CRITERIOS_DUAL_MOMENTUM = {
+    "dual_momentum_risco": dict(CRITERIOS_COORTE["dual_momentum_risco"])
+}
+
 
 _FONTE_PRIMARIA = "binance"      # the cycle's own source label (data.py)
 _SPREAD_SUPOSTO = CondicoesMercado(preco_medio=1.0).spread_pct
@@ -239,15 +251,29 @@ def _condicoes(serie, livro: dict) -> tuple[CondicoesMercado, str, str]:
             fonte, fonte_vol)
 
 
-def _manifesto(agora: str, config: Config) -> dict:
-    elenco = TESES_COORTE + REGUAS_COORTE
+def _manifesto(
+    agora: str,
+    config: Config,
+    teses=None,
+    reguas=None,
+    criterios=None,
+    pre_registro=None,
+    universo_comparacoes=None,
+) -> dict:
+    teses = list(TESES_COORTE if teses is None else teses)
+    reguas = list(REGUAS_COORTE if reguas is None else reguas)
+    criterios = dict(CRITERIOS_COORTE if criterios is None else criterios)
+    elenco = teses + reguas
     return {
         "nascimento": agora,
         "rotulo": ("dinheiro ficticio; execucao simulada; nenhum fill "
                    "e real; nenhuma tese provada"),
-        "teses": list(TESES_COORTE), "reguas": list(REGUAS_COORTE),
+        "teses": teses, "reguas": reguas,
         "versoes": {n: agente.VARIANTES[n]["versao"] for n in elenco},
-        "criterios": CRITERIOS_COORTE,
+        "criterios": criterios,
+        "universo_comparacoes": (
+            len(teses) if universo_comparacoes is None
+            else universo_comparacoes),
         "capital_por_carteira_usd": config.capital_inicial,
         "tese_condicional_short": {
             "id": TESE_CONDICIONAL_SHORT,
@@ -275,7 +301,9 @@ def _manifesto(agora: str, config: Config) -> dict:
                 "versao de tese derivada para aquela tese, nomeada",
             ],
         },
-        "pre_registro": "ROBOT_COHORT.md (2026-12-18, antes do 1o ciclo)",
+        "pre_registro": (
+            pre_registro or
+            "ROBOT_COHORT.md (2026-12-18, antes do 1o ciclo)"),
     }
 
 
@@ -507,13 +535,57 @@ def _rodar_tese(nome, series, config, agora, funding_rates,
             "valor_total_usd": linha["valor_total_usd"]}
 
 
-def rodar_coorte(series, config: Config, agora: str,
-                 funding_rates=None, funding_fontes=None,
-                 state_dir: Path = Path("state")) -> dict:
-    """One cohort cycle. Fail-safe per thesis; the caller wraps the
-    whole block too, so the cohort can never end the live sample."""
+def rodar_coorte(
+    series,
+    config: Config,
+    agora: str,
+    funding_rates=None,
+    funding_fontes=None,
+    state_dir: Path = Path("state"),
+    coorte_nome: str = "coorte_robo",
+    teses=None,
+    reguas=None,
+    criterios=None,
+    pre_registro=None,
+    universo_comparacoes=None,
+) -> dict:
+    """One isolated cohort cycle. Each named cohort has its own immutable
+    manifest, wallets and clock. The default path remains ROBOT_COHORT v1.
+    """
     state_dir = Path(state_dir)
-    pasta = state_dir / "coorte_robo"
+    if (not isinstance(coorte_nome, str) or not coorte_nome.startswith("coorte_")
+            or Path(coorte_nome).name != coorte_nome
+            or "/" in coorte_nome or "\\" in coorte_nome):
+        return {"estado": "recusado",
+                "motivo": "invalid cohort directory name; expected one coorte_* name"}
+    pasta = state_dir / coorte_nome
+    if coorte_nome == "coorte_dual_momentum":
+        preset = {
+            "teses": TESES_DUAL_MOMENTUM,
+            "reguas": REGUAS_COORTE,
+            "criterios": CRITERIOS_DUAL_MOMENTUM,
+            "pre_registro": (
+                "DUAL_MOMENTUM_EXPERIMENT.md "
+                "(2026-12-31, frozen before first cycle)"),
+            "universo_comparacoes": 13,
+        }
+        supplied = {
+            "teses": teses, "reguas": reguas, "criterios": criterios,
+            "pre_registro": pre_registro,
+            "universo_comparacoes": universo_comparacoes,
+        }
+        for campo, solicitado in supplied.items():
+            if solicitado is not None and solicitado != preset[campo]:
+                return {
+                    "estado": "recusado",
+                    "motivo": (
+                        f"requested {campo} differs from the frozen "
+                        "cohort manifest / dual-momentum pre-registration"),
+                }
+        teses, reguas = preset["teses"], preset["reguas"]
+        criterios = preset["criterios"]
+        pre_registro = preset["pre_registro"]
+        universo_comparacoes = preset["universo_comparacoes"]
     if not series:
         return {"estado": "sem_series", "motivo": "nenhum preco no ciclo"}
     if any(s.fonte == "sintetico" for s in series):
@@ -524,14 +596,35 @@ def rodar_coorte(series, config: Config, agora: str,
     manifesto_path = pasta / "manifesto.json"
     if manifesto_path.exists():
         manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
+        pedidos = (
+            ("teses", teses, manifesto.get("teses")),
+            ("reguas", reguas, manifesto.get("reguas")),
+            ("criterios", criterios, manifesto.get("criterios")),
+            ("pre_registro", pre_registro, manifesto.get("pre_registro")),
+            ("universo_comparacoes", universo_comparacoes,
+             manifesto.get("universo_comparacoes")),
+        )
+        for campo, solicitado, congelado in pedidos:
+            if solicitado is not None and solicitado != congelado:
+                return {
+                    "estado": "recusado",
+                    "motivo": (
+                        f"requested {campo} differs from frozen cohort manifest; "
+                        "a changed strategy/criterion needs a new cohort and clock"),
+                }
     else:
         if {s.fonte for s in series} != {_FONTE_PRIMARIA} or not livro:
             return {"estado": "ainda_nao_nascida",
                     "motivo": ("o nascimento exige um ciclo da fonte "
                                "primaria com livro gravado; este ciclo "
                                "nao e um deles e nada foi inventado")}
-        validar_elenco(TESES_COORTE + REGUAS_COORTE)
-        manifesto = _manifesto(agora, config)
+        _teses = list(TESES_COORTE if teses is None else teses)
+        _reguas = list(REGUAS_COORTE if reguas is None else reguas)
+        validar_elenco(_teses + _reguas)
+        manifesto = _manifesto(
+            agora, config, teses=_teses, reguas=_reguas,
+            criterios=criterios, pre_registro=pre_registro,
+            universo_comparacoes=universo_comparacoes)
         pasta.mkdir(parents=True, exist_ok=True)
         escrever_json_atomico(manifesto_path, manifesto, backups=0)
     kill = KillSwitch(path=pasta / "KILL")
@@ -551,7 +644,8 @@ def rodar_coorte(series, config: Config, agora: str,
                 "tese": nome, "estado": "falhou",
                 "motivo": f"{type(erro).__name__}: {erro}"})
     return {
-        "estado": "rodado", "nascimento": manifesto["nascimento"],
+        "estado": "rodado", "coorte": coorte_nome,
+        "nascimento": manifesto["nascimento"],
         "gravadas": sum(r["estado"] == "gravado" for r in resultados),
         "fills": sum(r.get("fills", 0) for r in resultados),
         "recusas": sum(r.get("recusas", 0) for r in resultados),

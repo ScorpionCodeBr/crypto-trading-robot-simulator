@@ -184,6 +184,7 @@ def test_nao_nascida_e_nascimento_fora_da_fita(tmp_path):
     tese = resultado["teses"]["rsi_reversao"]
     assert tese["veredito"] == "indisponivel" and tese["bloqueios"]
     assert resultado["teses_julgadas"] == 9
+    assert "dual_momentum_risco" not in resultado["teses"]
     assert "acaso" in resultado["aviso_comparacoes_multiplas"]
 
 

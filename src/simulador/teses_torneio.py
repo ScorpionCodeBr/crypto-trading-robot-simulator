@@ -211,8 +211,28 @@ VARIANTES_TORNEIO = {
                      "drawdown_maximo_pct": 20.0},
         "frequencia_esperada": "3-10 entries/month across 20 coins",
     },
+    # Experimental sidecar only: NOT in the legacy SLEEVES_TORNEIO list.
+    # A new, isolated intent-first cohort has its own birth, wallets and
+    # two same-window rulers. Frozen 2026-12-31 in DUAL_MOMENTUM_EXPERIMENT.md.
+    "dual_momentum_risco": {
+        "versao": "dual_momentum_risco-v1", "motor": "torneio",
+        "permitir_short": False, "experimento_externo": True,
+        "moeda_regime": "bitcoin", "media_regime_dias": 30,
+        "media_ativo_dias": 30, "retorno_dias": 30,
+        "volatilidade_dias": 20, "top_k": 5,
+        "fatia_por_moeda_pct": 0.16,
+        "tolerancia_rebalanceio_usd": 250.0,
+        "stop_loss_pct": 0.12,
+        "criterio": {"dias_minimos": 90, "fechados_minimos": 30,
+                     "drawdown_maximo_pct": 20.0,
+                     "exigir_retorno_positivo": True},
+        "frequencia_esperada": "weekly top-5 rebalance; daily trend exits",
+    },
 }
-SLEEVES_TORNEIO = list(VARIANTES_TORNEIO)
+SLEEVES_TORNEIO = [
+    nome for nome, params in VARIANTES_TORNEIO.items()
+    if not params.get("experimento_externo")
+]
 
 
 # --- Pure indicators (closed closes only; unit-tested) ----------------
@@ -789,6 +809,100 @@ def _trailing(ctx: _Contexto, p: dict) -> None:
     ctx.comprar_candidatos(candidatos, p)
 
 
+def _dual_momentum_risco(ctx: _Contexto, p: dict) -> None:
+    """Dual momentum: broad BTC trend gate + asset trend + risk-adjusted ranking.
+
+    Signals use closed daily closes only. The live execution price is
+    never part of the ranking or regime test. A broken asset trend exits
+    on any cycle; a broken BTC regime liquidates the whole available
+    basket; new entries and target changes happen weekly.
+    """
+    moeda_regime = p["moeda_regime"]
+    regime = ctx.dados.get(moeda_regime)
+    if regime is None:
+        # No benchmark regime, no new risk. Manage existing positions
+        # only when their own closed trend has objectively failed.
+        for moeda in list(ctx.carteira.posicoes):
+            dados = ctx.dados.get(moeda)
+            if dados is None:
+                continue
+            f, _ = dados
+            m = media(f, p["media_ativo_dias"])
+            r = retorno(f, p["retorno_dias"])
+            if m is not None and r is not None and (f[-1] <= m or r <= 0):
+                ctx.vender(moeda, "asset trend failed while BTC regime is unmeasurable")
+        ctx.decisoes.append(_parado(
+            ctx.agora, moeda_regime, 0.0,
+            "BTC regime unavailable; no new dual-momentum entries"))
+        return
+
+    f_btc, _ = regime
+    media_btc = media(f_btc, p["media_regime_dias"])
+    retorno_btc = retorno(f_btc, p["retorno_dias"])
+    risco_on = (media_btc is not None and retorno_btc is not None
+                and f_btc[-1] > media_btc and retorno_btc > 0)
+    if not risco_on:
+        for moeda in list(ctx.carteira.posicoes):
+            if moeda in ctx.dados:
+                ctx.vender(
+                    moeda,
+                    f"broad risk-off: {moeda_regime} close is not above "
+                    f"its {p['media_regime_dias']}-day average with positive "
+                    f"{p['retorno_dias']}-day return")
+        ctx.decisoes.append(_parado(
+            ctx.agora, moeda_regime, ctx.dados[moeda_regime][1],
+            "broad BTC regime is risk-off; all available long positions exited"))
+        return
+
+    ranking = []
+    for moeda, (f, _) in ctx.dados.items():
+        if moeda == moeda_regime:
+            continue
+        m = media(f, p["media_ativo_dias"])
+        r = retorno(f, p["retorno_dias"])
+        vol = volatilidade_diaria(f, p["volatilidade_dias"])
+        if m is None or r is None or vol is None:
+            continue
+        if f[-1] <= m or r <= 0:
+            continue
+        # Dimensionless 30-day return per unit of 20-day daily volatility.
+        # No parameter fitting or look-ahead: the windows were frozen above.
+        score = r / vol
+        if numero_finito(score):
+            ranking.append((-score, moeda, score))
+
+    escolhidas = [m for _, m, _ in sorted(ranking)[:p["top_k"]]]
+    elegiveis = set(escolhidas)
+    # Asset-level trend failure exits immediately, not only on rebalance day.
+    for moeda in list(ctx.carteira.posicoes):
+        if moeda in ctx.dados:
+            f, _ = ctx.dados[moeda]
+            m = media(f, p["media_ativo_dias"])
+            r = retorno(f, p["retorno_dias"])
+            if m is not None and r is not None and (f[-1] <= m or r <= 0):
+                ctx.vender(
+                    moeda, f"asset risk-off: close below {p['media_ativo_dias']}-day "
+                    f"average or non-positive {p['retorno_dias']}-day return")
+
+    if not _semanal(ctx.ciclo):
+        ctx.decisoes.append(_parado(
+            ctx.agora, "", 0.0,
+            "dual momentum: daily exits active; weekly rebalance not due"))
+        return
+
+    for moeda in list(ctx.carteira.posicoes):
+        if moeda in ctx.dados and moeda not in elegiveis:
+            ctx.vender(moeda, f"left the top {p['top_k']} risk-adjusted "
+                              f"{p['retorno_dias']}-day momentum ranking")
+    for _, moeda, score in sorted(ranking)[:p["top_k"]]:
+        ctx.ajustar_para_alvo(
+            moeda, ctx.fatia(p), p["tolerancia_rebalanceio_usd"],
+            f"dual momentum: positive {p['retorno_dias']}-day return, "
+            f"close above SMA{p['media_ativo_dias']}, risk-adjusted "
+            f"momentum {score:.3f}, broad BTC regime risk-on")
+
+
+
 _MOTORES = {
     "rompimento_donchian": _donchian,
     "cruzamento_medias": _medias,
@@ -799,6 +913,7 @@ _MOTORES = {
     "caixa_inteligente": _caixa,
     "dca_queda": _dca_queda,
     "tendencia_trailing": _trailing,
+    "dual_momentum_risco": _dual_momentum_risco,
 }
 
 

@@ -59,6 +59,90 @@ def _posicao(carteira, moeda="bitcoin", qtd=1.0, preco_medio=100.0, **meta):
 
 # --- Registry and the untouched eleven ---------------------------------
 
+
+
+def _dual_series(moeda, crescimento=1.005, ruido=0.0005, n=31):
+    precos = []
+    for i in range(n):
+        perturbacao = 1 + ruido * ((i % 3) - 1)
+        precos.append(100.0 * (crescimento ** i) * perturbacao)
+    return _s(moeda, precos)
+
+
+def test_dual_momentum_experimental_is_registered_but_not_a_normal_sleeve():
+    assert "dual_momentum_risco" in VARIANTES
+    assert VARIANTES["dual_momentum_risco"]["versao"] == "dual_momentum_risco-v1"
+    assert VARIANTES["dual_momentum_risco"]["experimento_externo"] is True
+    assert "dual_momentum_risco" not in SLEEVES_TORNEIO
+    assert "dual_momentum_risco" not in SLEEVES
+    criterio = VARIANTES_TORNEIO["dual_momentum_risco"]["criterio"]
+    assert criterio == {
+        "dias_minimos": 90, "fechados_minimos": 30,
+        "drawdown_maximo_pct": 20.0,
+        "exigir_retorno_positivo": True,
+    }
+
+
+def test_dual_momentum_rank_is_risk_adjusted_and_caps_five_positions():
+    series = [_dual_series("bitcoin", crescimento=1.006, ruido=0.0005)]
+    series += [
+        _dual_series(f"stable{i}", crescimento=1.005, ruido=0.0005 + i*0.0001)
+        for i in range(5)
+    ]
+    series += [_dual_series("noisy", crescimento=1.005, ruido=0.02)]
+    carteira, decisoes = _rodar(series, "dual_momentum_risco", ciclo=1)
+    assert len(carteira.posicoes) == 5
+    assert "noisy" not in carteira.posicoes
+    assert all(c["valor_usd"] == 1_600.0 for c in _acoes(decisoes, "compra"))
+    assert carteira.caixa_usd >= 2_000.0 - 0.01
+
+
+def test_dual_momentum_exits_immediately_when_btc_regime_breaks():
+    carteira = Carteira(Config())
+    for moeda in ("stable0", "stable1", "stable2"):
+        _posicao(carteira, moeda, qtd=12.0, preco_medio=100.0)
+    series = [_s("bitcoin", _caindo(31, passo=0.99))]
+    series += [_dual_series(m, crescimento=1.005)
+               for m in ("stable0", "stable1", "stable2")]
+    _, decisoes = _rodar(series, "dual_momentum_risco", carteira, ciclo=2)
+    assert not carteira.posicoes
+    assert len(_acoes(decisoes, "venda")) == 3
+    assert all("broad risk-off" in x["motivo"]
+               for x in _acoes(decisoes, "venda"))
+
+
+def test_dual_momentum_exits_asset_when_its_own_trend_breaks():
+    carteira = _posicao(Carteira(Config()), "queda", qtd=10.0, preco_medio=100.0)
+    series = [_dual_series("bitcoin", crescimento=1.006)]
+    series += [_s("queda", _caindo(31, passo=0.998))]
+    _, decisoes = _rodar(series, "dual_momentum_risco", carteira, ciclo=2)
+    assert "queda" not in carteira.posicoes
+    assert "asset risk-off" in _acoes(decisoes, "venda")[0]["motivo"]
+
+
+def test_dual_momentum_missing_btc_regime_never_opens_new_positions():
+    carteira, decisoes = _rodar(
+        [_dual_series("candidate", crescimento=1.01)],
+        "dual_momentum_risco", ciclo=1)
+    assert not carteira.posicoes
+    assert not _acoes(decisoes, "compra")
+    assert any("regime unavailable" in x["motivo"] for x in decisoes)
+
+
+def test_dual_momentum_only_rebalances_weekly_but_keeps_daily_exits():
+    series = [_dual_series("bitcoin", crescimento=1.006)]
+    series += [_dual_series(f"asset{i}", crescimento=1.005, ruido=0.0005+i*0.0002)
+               for i in range(6)]
+    carteira, _ = _rodar(series, "dual_momentum_risco", ciclo=1)
+    before = dict(carteira.posicoes)
+    changed = [_dual_series(f"new{i}", crescimento=1.02, ruido=0.0005)
+               for i in range(6)]
+    changed.insert(0, _dual_series("bitcoin", crescimento=1.006))
+    _, decisoes = _rodar(changed, "dual_momentum_risco", carteira, ciclo=2)
+    assert carteira.posicoes == before
+    assert not _acoes(decisoes, "compra")
+    assert not _acoes(decisoes, "venda")
+
 def test_nove_teses_novas_apos_as_onze_vivas():
     assert len(SLEEVES_TORNEIO) == 9
     assert SLEEVES[:10] == ["take_profit", "reversao", "entrada_antecipada",

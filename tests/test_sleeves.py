@@ -36,7 +36,10 @@ def test_variantes_definidas():
                               "rsi_reversao", "momentum_top5",
                               "volatilidade_alvo", "paridade_risco",
                               "caixa_inteligente", "dca_queda",
-                              "tendencia_trailing"}
+                              "tendencia_trailing", "dual_momentum_risco"}
+    # Experimental sidecar only: registered for backtest/sidecar limits,
+    # never included in the ordinary live sleeve roster.
+    assert VARIANTES["dual_momentum_risco"]["experimento_externo"] is True
     # Candidate only (never a live sleeve): wider exit hysteresis and
     # no take-profit vs controle-v2, everything else identical.
     cand = VARIANTES["controle_v3_candidato"]
