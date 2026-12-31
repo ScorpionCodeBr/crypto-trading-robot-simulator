@@ -20,7 +20,7 @@ def test_dez_modelos_em_paralelo():
     # owner's delegated decision; the current thesis is unchanged.
     # 2026-12-17: nine tournament theses appended (teses_torneio.py,
     # THESES.md) — 20 live models, the eleven above untouched.
-    assert len(VARIANTES) == 23
+    assert len(VARIANTES) == 24  # includes one separately registered experiment
     assert len(SLEEVES) == 19
     assert set(SLEEVES) == set(VARIANTES) - {"controle",
                                               "controle_v3_candidato",
