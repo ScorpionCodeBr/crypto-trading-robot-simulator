@@ -39,6 +39,8 @@ it is not added to the regular sleeves or the frozen 12-thesis cohort.
 
 A new v1 research hypothesis is registered in `DUAL_MOMENTUM_EXPERIMENT.md`. It uses a Bitcoin 30-day risk-on filter, asset-level 30-day trend, and top-five 30-day return divided by 20-day daily volatility. Its thesis, buy-and-hold ruler and DCA ruler have independent wallets in `state/coorte_dual_momentum/`; the existing P1 wallet and original cohort are not changed. The sidecar is born only on its first eligible Binance-price + recorded-book cycle. It is paper-only and has not demonstrated an edge by being registered.
 
+The five existing 121-day development snapshots can be re-run (read-only, delayed execution, 1x/2x/5x costs) with `python scripts/run_dual_momentum_research.py`, or by manually dispatching [Dual momentum historical research](.github/workflows/dual-momentum-research.yml). The output is deliberately labelled exploratory: these windows were already inspected during development, so they are not untouched holdouts.
+
 ## The honest numbers so far
 
 **As of 2026-12-18, no model has proved anything yet:** the live P1
