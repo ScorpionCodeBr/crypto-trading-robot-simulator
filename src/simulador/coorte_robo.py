@@ -580,7 +580,7 @@ def rodar_coorte(
                     "estado": "recusado",
                     "motivo": (
                         f"requested {campo} differs from the frozen "
-                        "dual-momentum experiment pre-registration"),
+                        "cohort manifest / dual-momentum pre-registration"),
                 }
         teses, reguas = preset["teses"], preset["reguas"]
         criterios = preset["criterios"]
