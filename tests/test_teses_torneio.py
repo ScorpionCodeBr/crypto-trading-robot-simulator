@@ -113,7 +113,7 @@ def test_dual_momentum_exits_immediately_when_btc_regime_breaks():
 def test_dual_momentum_exits_asset_when_its_own_trend_breaks():
     carteira = _posicao(Carteira(Config()), "queda", qtd=10.0, preco_medio=100.0)
     series = [_dual_series("bitcoin", crescimento=1.006)]
-    series += [_s("queda", _caindo(31, passo=0.99))]
+    series += [_s("queda", _caindo(31, passo=0.998))]
     _, decisoes = _rodar(series, "dual_momentum_risco", carteira, ciclo=2)
     assert "queda" not in carteira.posicoes
     assert "asset risk-off" in _acoes(decisoes, "venda")[0]["motivo"]
