@@ -378,7 +378,7 @@ def _cmd_sinais_futuros(args) -> None:
           f"assets: {len(resultado['ativos'])} | source: {resultado['fonte_precos']}")
     for h, bloco in resultado["horizontes"].items():
         base, regra = bloco["todos_os_sinais"], bloco["regra_controle"]
-        print(f"\\nHorizon: {h} day(s)")
+        print(f"\nHorizon: {h} day(s)")
         print(f"  All signals: n={base['observacoes']} | "
               f"net mean={fmt(base['retorno_liquido_medio_pct'])} | "
               f"net win rate={fmt(base['acerto_liquido_pct'], 2)}")
@@ -393,7 +393,7 @@ def _cmd_sinais_futuros(args) -> None:
             print(f"    {faixa['faixa_momentum_7d']}: "
                   f"{fmt(faixa['retorno_liquido_medio_pct'])} / "
                   f"{faixa['observacoes']}")
-    print("\\nMethod: signal at close t; proxy entry at close t+1; "
+    print("\nMethod: signal at close t; proxy entry at close t+1; "
           "exit at close t+1+h; spot fee + slippage on both sides.")
     print("Limits: no intraday OHLC, stops, depth or portfolio simulation; "
           "cross-asset observations are correlated; multiple comparisons "
