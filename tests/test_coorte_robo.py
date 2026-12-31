@@ -257,7 +257,8 @@ def test_dual_momentum_has_its_own_birth_wallets_rulers_and_manifest(tmp_path):
         (tmp_path / "coorte_robo" / "manifesto.json").read_text()
     ) == manifesto_antigo
     for nome in ("dual_momentum_risco", "buy_and_hold", "dca"):
-        (linha,) = _linhas(tmp_path / "coorte_dual_momentum", nome)
+        arquivo = (tmp_path / "coorte_dual_momentum" / nome / "ciclos.jsonl")
+        (linha,) = [json.loads(x) for x in arquivo.read_text().splitlines()]
         assert linha["simulado"] is True
         assert linha["versao"] == agente_versao(nome)
 
