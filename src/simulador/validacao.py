@@ -57,6 +57,7 @@ from datetime import datetime, timezone
 from .backtest import rodar_backtest
 from .config import Config
 from .data import SeriePrecos
+from .scoring import pontuar
 
 ROTULO_AUXILIAR = (
     "AUXILIARY DIAGNOSTIC (past data): not P1 evidence, cannot approve "
@@ -672,3 +673,193 @@ def retornos_fechados_das_decisoes(decisoes: list[dict]) -> list[dict]:
                              "quando_saida": d.get("quando", ""),
                              "short": pos["sinal"] < 0})
     return fechados
+
+
+# ---------------------------------------------------------------- predictive signal study (descriptive, never a gate)
+
+def _resumo_sinais_futuros(amostras: list[dict], taxa_lado: float) -> dict:
+    """Summarise forward outcomes after a signal, net of round-trip costs."""
+    if not amostras:
+        return {
+            "observacoes": 0, "ativos": 0,
+            "retorno_bruto_medio_pct": None,
+            "retorno_bruto_mediano_pct": None,
+            "retorno_liquido_medio_pct": None,
+            "retorno_liquido_mediano_pct": None,
+            "acerto_liquido_pct": None, "p05_liquido_pct": None,
+            "p95_liquido_pct": None,
+        }
+    brutos = [float(x["retorno_bruto"]) for x in amostras]
+    liquidos = [(1.0 - taxa_lado) * (1.0 + r) * (1.0 - taxa_lado) - 1.0
+                for r in brutos]
+    _exigir_finitos(brutos, "forward gross returns")
+    _exigir_finitos(liquidos, "forward net returns")
+    ordenados = sorted(liquidos)
+    return {
+        "observacoes": len(amostras),
+        "ativos": len({x["moeda"] for x in amostras}),
+        "retorno_bruto_medio_pct": round(statistics.mean(brutos) * 100, 3),
+        "retorno_bruto_mediano_pct": round(statistics.median(brutos) * 100, 3),
+        "retorno_liquido_medio_pct": round(statistics.mean(liquidos) * 100, 3),
+        "retorno_liquido_mediano_pct": round(statistics.median(liquidos) * 100, 3),
+        "acerto_liquido_pct": round(
+            sum(1 for r in liquidos if r > 0) / len(liquidos) * 100, 2),
+        "p05_liquido_pct": round(ordenados[round((len(ordenados)-1)*0.05)] * 100, 3),
+        "p95_liquido_pct": round(ordenados[round((len(ordenados)-1)*0.95)] * 100, 3),
+    }
+
+
+def avaliar_sinais_futuros(
+    series: list[SeriePrecos],
+    config: Config | None = None,
+    horizontes: tuple[int, ...] = (1, 3, 7, 14),
+    min_observacoes: int = 30,
+) -> dict:
+    """Measure realised returns AFTER signals; descriptive only, never a gate.
+
+    Signal features use closed closes through day t. The entry proxy is the
+    next daily close (t+1), and the exit is t+1+h. This avoids pretending
+    we could trade at close t after learning that close. Each asset is
+    sampled every h days to reduce serial overlap; assets remain correlated.
+
+    This is not a portfolio backtest: cash constraints, stops, intraday
+    OHLC, book depth, market impact and actual fills are not modelled.
+    Configured proportional spot fee + slippage is charged on both sides.
+    Fixed gas is refused because it is not a common proportional cost.
+    """
+    series = somente_candles_fechados(series)
+    config = config or Config()
+    if not isinstance(series, (list, tuple)) or not series:
+        raise ValueError("forward signal study requires at least one price series")
+    if not isinstance(horizontes, (list, tuple)) or not horizontes:
+        raise ValueError("horizons must be a non-empty tuple/list of positive integers")
+    if (isinstance(min_observacoes, bool) or not isinstance(min_observacoes, int)
+            or min_observacoes < 1):
+        raise ValueError("min_observations must be a positive integer")
+    hs = []
+    for h in horizontes:
+        if isinstance(h, bool) or not isinstance(h, int) or h < 1:
+            raise ValueError(f"invalid forward horizon {h!r}; expected a positive integer")
+        hs.append(h)
+    if len(set(hs)) != len(hs):
+        raise ValueError(f"duplicate forward horizons: {hs}")
+    moedas = [getattr(s, "moeda", None) for s in series]
+    if any(not isinstance(m, str) or not m.strip() for m in moedas):
+        raise ValueError("every price series must have a non-empty coin name")
+    if len(set(moedas)) != len(moedas):
+        raise ValueError(f"duplicate coin series in forward study: {moedas}")
+    tamanhos = {s.moeda: len(s.precos) for s in series}
+    if len(set(tamanhos.values())) != 1:
+        raise ValueError(
+            f"series with different lengths {tamanhos}; unequal histories cannot "
+            "be aligned honestly from daily arrays")
+    dias = next(iter(tamanhos.values()))
+    if dias < 32 + max(hs):
+        raise ValueError(
+            f"{dias} daily closes are insufficient: need at least "
+            f"{32 + max(hs)} for scoring warm-up, delayed entry and forward horizon")
+    fontes = {getattr(s, "fonte", "desconhecida") for s in series}
+    if len(fontes) > 1:
+        raise ValueError(f"mixed price sources {sorted(map(str, fontes))}; use one source")
+    if config.gas_usd != 0:
+        raise ValueError("fixed gas is not modelled by this percentage diagnostic")
+    taxa_lado = config.taxa_pct("long")
+    if not math.isfinite(taxa_lado) or taxa_lado < 0 or taxa_lado >= 1:
+        raise ValueError("spot fee + slippage must be finite and in [0, 100%)")
+    for s in series:
+        if not isinstance(s.precos, (list, tuple)):
+            raise ValueError(f"{s.moeda}: daily closes must be a list/tuple")
+        _exigir_finitos(s.precos, f"daily closes of {s.moeda}")
+        if any(p <= 0 for p in s.precos):
+            raise ValueError(f"{s.moeda}: every daily close must be positive")
+
+    from .agente import VARIANTES
+    score_minimo = float(VARIANTES["controle"]["score_compra"])
+    momentum_minimo_pct = float(config.ganho_minimo_pct * 100.0)
+    resultados = {}
+    for h in hs:
+        todos, controle = [], []
+        faixas = {
+            "<= -10%": [], "(-10%, -2%]": [], "(-2%, 2%]": [],
+            "(2%, 5%]": [], "(5%, 10%]": [], "> 10%": [],
+        }
+        por_ativo = {}
+        for s in series:
+            dados_ativo = []
+            # Index 30 contains 31 closed closes; entry is t+1, exit is t+1+h.
+            for indice in range(30, dias - h - 1, h):
+                historico = SeriePrecos(
+                    s.moeda, list(s.precos[:indice + 1]),
+                    fonte=s.fonte, preco_atual=None)
+                sinal = pontuar(historico)
+                if "momentum_7d_pct" not in sinal:
+                    continue
+                momentum = float(sinal["momentum_7d_pct"])
+                entrada = float(s.precos[indice + 1])
+                saida = float(s.precos[indice + 1 + h])
+                bruto = saida / entrada - 1.0
+                if not math.isfinite(bruto):
+                    raise ValueError(f"{s.moeda}: non-finite forward return at index {indice}")
+                linha = {
+                    "moeda": s.moeda, "indice_sinal": indice,
+                    "score": float(sinal["score"]),
+                    "momentum_7d_pct": momentum, "retorno_bruto": bruto,
+                }
+                todos.append(linha)
+                dados_ativo.append(linha)
+                if linha["score"] >= score_minimo and momentum >= momentum_minimo_pct:
+                    controle.append(linha)
+                if momentum <= -10.0:
+                    faixas["<= -10%"].append(linha)
+                elif momentum <= -2.0:
+                    faixas["(-10%, -2%]"].append(linha)
+                elif momentum <= 2.0:
+                    faixas["(-2%, 2%]"].append(linha)
+                elif momentum <= 5.0:
+                    faixas["(2%, 5%]"].append(linha)
+                elif momentum <= 10.0:
+                    faixas["(5%, 10%]"].append(linha)
+                else:
+                    faixas["> 10%"].append(linha)
+            por_ativo[s.moeda] = {
+                "observacoes": len(dados_ativo),
+                "sinais_controle": sum(
+                    1 for x in dados_ativo
+                    if x["score"] >= score_minimo
+                    and x["momentum_7d_pct"] >= momentum_minimo_pct),
+            }
+        resumo_todos = _resumo_sinais_futuros(todos, taxa_lado)
+        resumo_controle = _resumo_sinais_futuros(controle, taxa_lado)
+        resultados[str(h)] = {
+            "horizonte_dias": h,
+            "todos_os_sinais": resumo_todos,
+            "regra_controle": {
+                "criterio": (
+                    f"score >= {score_minimo:g} and 7-day momentum >= "
+                    f"{momentum_minimo_pct:g}%"),
+                **resumo_controle,
+                "amostra_descritiva_suficiente": (
+                    resumo_controle["observacoes"] >= min_observacoes),
+            },
+            "faixas_momentum": [{
+                "faixa_momentum_7d": nome,
+                **_resumo_sinais_futuros(linhas, taxa_lado),
+            } for nome, linhas in faixas.items()],
+            "por_ativo": por_ativo,
+        }
+    return _rotular({
+        "metodo": (
+            "signal from closed closes through t; proxy entry at close t+1; "
+            "exit at close t+1+h; non-overlapping samples per asset/horizon; "
+            "spot proportional fee + slippage on both sides"),
+        "periodo_fechamentos_diarios": dias,
+        "ativos": list(moedas),
+        "fonte_precos": next(iter(fontes)),
+        "horizontes": resultados,
+        "limites": (
+            "descriptive, not a portfolio backtest or forecast; cross-asset "
+            "observations remain correlated; multiple horizons and momentum "
+            "buckets create multiple comparisons; daily OHLC, stop path, depth "
+            "and market impact are unavailable; equal-length arrays do not "
+            "prove identical timestamps; survivorship and universe bias may remain"),
+    })
