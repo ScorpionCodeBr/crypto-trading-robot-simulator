@@ -220,7 +220,7 @@ VARIANTES_TORNEIO = {
         "moeda_regime": "bitcoin", "media_regime_dias": 30,
         "media_ativo_dias": 30, "retorno_dias": 30,
         "volatilidade_dias": 20, "top_k": 5,
-        "fatia_por_moeda_pct": 0.12,
+        "fatia_por_moeda_pct": 0.16,
         "tolerancia_rebalanceio_usd": 250.0,
         "stop_loss_pct": 0.12,
         "criterio": {"dias_minimos": 90, "fechados_minimos": 30,
