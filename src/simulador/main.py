@@ -307,7 +307,9 @@ def _cmd_backtest(args) -> None:
     # Gate P0.1/P0.4: one engine (agente.rodar_ciclo), three numbers —
     # thesis vs buy-and-hold vs DCA, same period, same fees.
     try:
-        comp = rodar_comparacao(series, Config(), variante=args.variante)
+        comp = rodar_comparacao(
+            series, Config(), variante=args.variante,
+            execucao_atrasada=args.execucao_atrasada)
     except ValueError as e:   # e.g. a mistyped --variante, named
         raise SystemExit(f"Backtest refused: {e}") from None
     resultado = comp["tese"]
@@ -321,6 +323,7 @@ def _cmd_backtest(args) -> None:
              else ", ".join(f"{m}: {f}" for m, f in sorted(_fontes.items()))
              or "not recorded"))
     _mostrar_backtest(resultado)
+    print(f"Execution model: {resultado['modelo_execucao']}")
     print("\n=== Three numbers, same period (gate P0.4) ===")
     for nome, r in (("Thesis", comp["tese"]),
                     ("Buy-and-hold", comp["buy_and_hold"]),
@@ -332,7 +335,9 @@ def _cmd_backtest(args) -> None:
         if _tem_pnl_short(r):
             print(f"⚠️ {nome}: {MARCA_PNL_SHORT_PROVISORIO}")
     if args.walk_forward:
-        wf = rodar_walk_forward(series, Config(), variante=args.variante)
+        wf = rodar_walk_forward(
+            series, Config(), variante=args.variante,
+            execucao_atrasada=args.execucao_atrasada)
         print("\n=== Walk-forward (70% train / 30% test) ===")
         print(f"Train: {wf['treino']['retorno_pct']}% | Test: {wf['teste']['retorno_pct']}%")
         if _tem_pnl_short(wf["treino"]) or _tem_pnl_short(wf["teste"]):
@@ -1147,6 +1152,8 @@ def main() -> None:
     p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
+    p.add_argument("--execucao-atrasada", action="store_true",
+                   help="score through yesterday's close and fill at today's close (daily proxy)")
     p.add_argument("--variante", default="controle",
                    help="thesis variant (agente.VARIANTES), default controle")
     p.add_argument("--snapshot", default="",
