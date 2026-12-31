@@ -16,8 +16,8 @@ class Config:
     # P0.5). This field only gates the generic Carteira.comprar
     # helper, which the live agent does not call.
     score_minimo: float = 60.0
-    # Minimum expected gain (7d momentum) for a long buy: 2%, so the
-    # trade can cover the round-trip fees with room to spare.
+    # Minimum OBSERVED 7-day momentum for a long entry: a filter, not
+    # an estimate of future return. Predictive value is measured separately.
     ganho_minimo_pct: float = 0.02
     # Sells if it falls this % from the purchase (simulation stop)
     stop_loss_pct: float = 0.15  # 15%

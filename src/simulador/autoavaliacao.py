@@ -20,10 +20,11 @@ from pathlib import Path
 from .portao import MARCA_PNL_SHORT_PROVISORIO
 
 TESE = (
-    "Coins in an uptrend, with positive momentum, relevant volume "
-    "and controlled volatility tend to keep rising in the short term, "
-    "enough to pay the Binance-model fees (long: 0.1% taker + 0.05% slippage; "
-    "short: 0.05% taker + 0.05% slippage)."
+    "HYPOTHESIS UNDER TEST (not a verified relationship): coins "
+    "with positive momentum, relevant volume and controlled volatility "
+    "may outperform after costs. Past momentum is an entry filter, not "
+    "a forecast; forward outcomes must be measured independently. "
+    "The fee assumptions are the Binance-model fees documented in Config."
 )
 
 
@@ -609,7 +610,7 @@ def gerar_autoavaliacao(
                      "none is invented -- this cycle teaches nothing "
                      "about the thesis until the record is corrected.")
     elif retorno < 0:
-        erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself yet; the real 90-day backtest also lost 48.35%.")
+        erros.append(f"Negative return so far: {retorno}%. The thesis is not paying for itself in this recorded sample. Consult a current, version-matched backtest; this report does not repeat a stale historical result.")
     else:
         acertos.append(f"Return so far: {retorno}%.")
     if taxas is not None and taxas > 0 and not vendas:

@@ -35,7 +35,7 @@ def test_compra_pausada_por_ganho_nao_registra_taxa():
         decisoes = rodar_ciclo([_serie()], carteira, Config(),
                                agora="2026-12-15T00:00:00Z")
     assert decisoes[0]["acao"] == "parado"
-    assert "expected gain" in decisoes[0]["motivo"]
+    assert "observed 7-day momentum" in decisoes[0]["motivo"]
     assert decisoes[0]["taxas_usd"] == 0.0
     assert carteira.caixa_usd == 10_000.0
 

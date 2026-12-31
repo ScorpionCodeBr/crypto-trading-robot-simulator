@@ -16,8 +16,11 @@ the same funding rule (no verified funding => no new shorts, P0.3).
 
 Cadence, stated honestly: the live agent cycles hourly, scoring closed
 daily closes only and executing at the open day's live price
-(P0.2); the backtest cycles once per daily close, at a fixed hour,
-scoring up to that day's (finished) close and executing at it.
+(P0.2); the default backtest cycles once per daily close, scoring up
+to that day's finished close and executing at it. The optional
+execucao_atrasada=True replay instead scores only through yesterday's
+close and uses today's close as a delayed execution proxy. It is a
+stricter daily-data sensitivity check, not an intraday fill model.
 The cycle NUMBER still advances 24 per day, so time-based rules keep
 their live meaning: the 3-cycle post-stop cooldown expires within the
 day (as it does live), and the DCA ruler buys every 168 cycles =
@@ -103,9 +106,17 @@ def _retorno_30d_pct(retorno_pct: float, dias: int) -> float:
 
 
 def _executar(series: list[SeriePrecos], config: Config, inicio: int,
-              fim: int, variante: str = "controle") -> dict:
-    """Runs `variante` from day `inicio` to day `fim` (exclusive),
-    one live-engine cycle per daily close."""
+              fim: int, variante: str = "controle",
+              execucao_atrasada: bool = False) -> dict:
+    """Runs one live-engine cycle per day.
+
+    Default mode scores and executes on the same daily close (legacy,
+    preserved for reproducibility). Delayed mode scores through the
+    previous close and supplies the current day's close only as the
+    execution price. Scoring cannot see that execution close.
+    """
+    if not isinstance(execucao_atrasada, bool):
+        raise ValueError("execucao_atrasada must be bool")
     if variante not in VARIANTES:
         raise ValueError(
             f"unknown variant {variante!r}; known: {sorted(VARIANTES)}")
@@ -117,8 +128,16 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
     retornos_fechados: list[float] = []
 
     for dia in range(inicio, fim):
-        parcial = [SeriePrecos(s.moeda, s.precos[: dia + 1], fonte=s.fonte)
-                   for s in series]
+        if execucao_atrasada:
+            # Decision inputs stop at t-1. The close at t is passed only
+            # through preco_atual, which rodar_ciclo uses for execution;
+            # pontuar reads SeriePrecos.precos and cannot see it.
+            parcial = [SeriePrecos(
+                s.moeda, s.precos[:dia], fonte=s.fonte,
+                preco_atual=s.precos[dia]) for s in series]
+        else:
+            parcial = [SeriePrecos(
+                s.moeda, s.precos[: dia + 1], fonte=s.fonte) for s in series]
         precos = {s.moeda: s.precos[dia] for s in series}
         agora_dt = _EPOCA + timedelta(days=dia)
         # Governor judged exactly as live: value history before the
@@ -163,6 +182,10 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
         "variante": variante,
         "versao": VARIANTES[variante].get("versao", variante),
         "motor": "agente.rodar_ciclo (same as live)",
+        "execucao_atrasada": execucao_atrasada,
+        "modelo_execucao": ("signal at previous close; fill at next daily close (proxy)"
+                            if execucao_atrasada else
+                            "signal and fill at same daily close (legacy model)"),
         # Gate P0.2: which source each coin's prices came from, so a
         # headline number names its provenance ("desconhecida" when
         # the recorded data does not say).
@@ -193,15 +216,18 @@ def _executar(series: list[SeriePrecos], config: Config, inicio: int,
 
 
 def rodar_backtest(series: list[SeriePrecos], config: Config | None = None,
-                   variante: str = "controle") -> dict:
-    """Full backtest of one thesis variant on the history, live engine."""
+                   variante: str = "controle",
+                   execucao_atrasada: bool = False) -> dict:
+    """Full backtest; optionally score yesterday and fill at today's close."""
     config = config or Config()
     dias = _validar_series(series)
-    return _executar(series, config, inicio=31, fim=dias, variante=variante)
+    return _executar(series, config, inicio=31, fim=dias,
+                     variante=variante, execucao_atrasada=execucao_atrasada)
 
 
 def rodar_comparacao(series: list[SeriePrecos], config: Config | None = None,
-                     variante: str = "controle") -> dict:
+                     variante: str = "controle",
+                     execucao_atrasada: bool = False) -> dict:
     """The three-number report (gate P0.4): thesis vs buy-and-hold vs
     DCA, same period, same engine, same fees, one command.
 
@@ -215,9 +241,12 @@ def rodar_comparacao(series: list[SeriePrecos], config: Config | None = None,
     dias = _validar_series(series)
     return {
         "periodo_dias": dias - 31,
-        "tese": _executar(series, config, 31, dias, variante),
-        "buy_and_hold": _executar(series, config, 31, dias, "buy_and_hold"),
-        "dca": _executar(series, config, 31, dias, "dca"),
+        "tese": _executar(series, config, 31, dias, variante,
+                           execucao_atrasada=execucao_atrasada),
+        "buy_and_hold": _executar(series, config, 31, dias, "buy_and_hold",
+                                  execucao_atrasada=execucao_atrasada),
+        "dca": _executar(series, config, 31, dias, "dca",
+                         execucao_atrasada=execucao_atrasada),
     }
 
 
@@ -226,6 +255,7 @@ def rodar_walk_forward(
     config: Config | None = None,
     treino_pct: float = 0.7,
     variante: str = "controle",
+    execucao_atrasada: bool = False,
 ) -> dict:
     """Chronological train/test on the live engine. The test starts
     where the train ends, using only data up to that day to score
@@ -243,8 +273,10 @@ def rodar_walk_forward(
         raise ValueError(
             f"split of {dias} days at treino_pct={treino_pct} leaves no "
             f"test day; use a longer history or a smaller treino_pct")
-    treino = _executar(series, config, inicio=31, fim=corte, variante=variante)
-    teste = _executar(series, config, inicio=corte, fim=dias, variante=variante)
+    treino = _executar(series, config, inicio=31, fim=corte,
+                        variante=variante, execucao_atrasada=execucao_atrasada)
+    teste = _executar(series, config, inicio=corte, fim=dias,
+                       variante=variante, execucao_atrasada=execucao_atrasada)
     diferenca = round(teste["retorno_pct"] - treino["retorno_pct"], 2)
     # The windows have different lengths, so total returns do not
     # compare: measured 2026-12-18, a coin rising a constant 1%/day
@@ -256,6 +288,7 @@ def rodar_walk_forward(
     teste_30d = _retorno_30d_pct(teste["retorno_pct"], dias - corte)
     return {
         "variante": variante,
+        "execucao_atrasada": execucao_atrasada,
         "treino_pct": treino_pct,
         "corte_dia": corte,
         "treino": treino,

@@ -5,7 +5,7 @@ via GitHub Actions, free). In each cycle it:
 
 1. Fetches real prices (Binance, no key; CoinGecko as fallback).
 2. Scores each coin (score 0-100).
-3. Only buys if the score is high AND the expected gain beats the fees.
+3. Applies the frozen score threshold and observed 7-day momentum entry filter; momentum is past return, not a forecast.
 4. Sells if the score plummets or the stop triggers. A stop also
    starts a 3-cycle cooldown for that coin: no re-entry right after
    the stop, in either direction (long or short).
@@ -19,9 +19,7 @@ predicts the robot's:
 - Short (USDT futures): taker 0.05% (standard Binance futures fee).
 - Slippage: 0.05% conservative provision per trade.
 - Gas: US$ 0 — on Binance there is no gas per trade (it only existed on the DEX).
-In other words, each buy costs ~0.15% and each short ~0.10%. If the
-expected gain does not cover that (and the 2% minimum), the agent does
-NOT trade — it stays idle, and that is also recorded in the history.
+In other words, each buy costs ~0.15% and each short ~0.10%. The 2% threshold is an observed 7-day-momentum filter, not an estimate of future return; the forward-outcome study measures whether it has predictive value after costs.
 
 Funding (gate P0.3, portao.py): the short's funding rate is paid
 every 8h and has never been measured (the futures endpoint is
@@ -105,7 +103,7 @@ from .texto_recusa import (
 #   no regime exit; an unmeasured median never forces a sale).
 VARIANTES = {
     # Trend follower, long only: buys with score >= 60 (and 7d momentum
-    # >= +2%, the agent's minimum expected gain), sells below 55, takes
+    # >= +2%, a historical-momentum entry filter), sells below 55, takes
     # the gain at +10%, never shorts. Best candidate in the backtest
     # (full -0.67%, train +0.60%, test -1.28%, 24 trades).
     "controle": {"versao": "controle-v2", "score_compra": 60.0, "score_venda": 55.0, "inverter": False,
@@ -255,7 +253,7 @@ SLEEVES = SLEEVES + SLEEVES_TORNEIO
 # gate P0.5): agente used to duplicate them as module constants, so
 # changing the config would have changed the cash deducted by
 # portfolio.py but not the fees recorded here — recorded fees must
-# equal deducted fees. The minimum expected gain is likewise
+# equal deducted fees. The minimum observed-momentum filter is likewise
 # config.ganho_minimo_pct.
 
 
@@ -322,7 +320,11 @@ def custo_total_trade(valor_usd: float, tipo: str = "long",
 
 
 def ganho_esperado_pct(score: dict) -> float:
-    """Expected gain (simple estimate, not a forecast): 7-day momentum."""
+    """Legacy name: returns PAST 7-day momentum, not expected future gain.
+
+    Kept unchanged for the running paper sample. It is an entry filter;
+    predictive value must be measured separately, out of sample.
+    """
     return score.get("momentum_7d_pct", 0.0) / 100.0
 
 
@@ -989,7 +991,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 # (12 such rows in the live histories by 2026-12-15).
                 decisoes.append({"quando": agora, "moeda": moeda, "acao": "parado",
                                  "preco": preco, "score": score["score"],
-                                 "motivo": f"high score, but expected gain {ganho_esp:.1%} < minimum {config.ganho_minimo_pct:.0%}",
+                                 "motivo": f"high score, but observed 7-day momentum {ganho_esp:.1%} < minimum {config.ganho_minimo_pct:.0%}",
                                  "taxas_usd": 0.0, "valor_usd": 0.0})
                 continue
             if len(carteira.posicoes) >= config.max_moedas:
@@ -1010,7 +1012,7 @@ def rodar_ciclo(series: list[SeriePrecos], carteira: Carteira, config: Config,
                 continue
             carteira.caixa_usd -= valor
             carteira.posicoes[moeda] = {"qtd": round(qtd, 6), "preco_medio": preco}
-            motivo_compra = (f"score {score['score']} >= {sc_compra}, expected gain {ganho_esp:.1%} covers fees of US$ {custo}"
+            motivo_compra = (f"score {score['score']} >= {sc_compra}, observed 7-day momentum {ganho_esp:.1%} passes the entry filter; estimated fee US$ {custo}"
                              if not inverter else f"reversal: score {score['score']} <= {sc_compra} (oversold)")
             decisoes.append({"quando": agora, "moeda": moeda, "acao": "compra",
                              "preco": preco, "score": score["score"],

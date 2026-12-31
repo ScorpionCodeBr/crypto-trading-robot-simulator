@@ -15,6 +15,8 @@ jobs:
     with:
       setup_cmd: 'python -m pip install --require-hashes -r .github/workflows/requirements-locked.txt && python -m pip install -e . --no-deps --no-build-isolation'
       test_cmd: 'PYTHONPATH=src python -m pytest tests/ -q && PYTHONPATH=src python -m simulador.main --demo'
-      auto_merge: true
+      # Green tests prove code behaviour, not trading profitability.
+      # Keep every AI-generated change in a PR for human review.
+      auto_merge: false
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

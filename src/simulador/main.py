@@ -39,6 +39,7 @@ from simulador.data import (buscar_precos_binance, buscar_precos_coingecko,
 from simulador.dex import buscar_pares_por_busca, buscar_pares_por_token
 from simulador.relatorio import FRASE_DEMO, MARCA_DEMO, gerar_relatorio
 from simulador.scoring import pontuar
+from simulador.validacao import avaliar_sinais_futuros
 from simulador import __version__
 
 # One line per subcommand, the single source for the top-level
@@ -49,6 +50,7 @@ from simulador import __version__
 SUBCOMANDOS = {
     "score": "show the coins' scores (--detalhe for components, --json for machines)",
     "backtest": "backtest one thesis against buy-and-hold and DCA",
+    "sinais-futuros": "measure realised returns after historical signals, net of round-trip spot costs",
     "dex": "search DEX pairs and run the anti-scam filter",
     "relatorio": "generate the HTML report (results/relatorio.html)",
     "ciclo": "one cycle of the 24/7 agent (paper trading, fictitious money)",
@@ -305,7 +307,9 @@ def _cmd_backtest(args) -> None:
     # Gate P0.1/P0.4: one engine (agente.rodar_ciclo), three numbers —
     # thesis vs buy-and-hold vs DCA, same period, same fees.
     try:
-        comp = rodar_comparacao(series, Config(), variante=args.variante)
+        comp = rodar_comparacao(
+            series, Config(), variante=args.variante,
+            execucao_atrasada=args.execucao_atrasada)
     except ValueError as e:   # e.g. a mistyped --variante, named
         raise SystemExit(f"Backtest refused: {e}") from None
     resultado = comp["tese"]
@@ -319,6 +323,7 @@ def _cmd_backtest(args) -> None:
              else ", ".join(f"{m}: {f}" for m, f in sorted(_fontes.items()))
              or "not recorded"))
     _mostrar_backtest(resultado)
+    print(f"Execution model: {resultado['modelo_execucao']}")
     print("\n=== Three numbers, same period (gate P0.4) ===")
     for nome, r in (("Thesis", comp["tese"]),
                     ("Buy-and-hold", comp["buy_and_hold"]),
@@ -330,12 +335,75 @@ def _cmd_backtest(args) -> None:
         if _tem_pnl_short(r):
             print(f"⚠️ {nome}: {MARCA_PNL_SHORT_PROVISORIO}")
     if args.walk_forward:
-        wf = rodar_walk_forward(series, Config(), variante=args.variante)
+        wf = rodar_walk_forward(
+            series, Config(), variante=args.variante,
+            execucao_atrasada=args.execucao_atrasada)
         print("\n=== Walk-forward (70% train / 30% test) ===")
         print(f"Train: {wf['treino']['retorno_pct']}% | Test: {wf['teste']['retorno_pct']}%")
         if _tem_pnl_short(wf["treino"]) or _tem_pnl_short(wf["teste"]):
             print(f"⚠️ {MARCA_PNL_SHORT_PROVISORIO}")
         print(f"Overfitting warning: {'YES' if wf['aviso_overfitting'] else 'not detected'}")
+
+
+
+def _cmd_sinais_futuros(args) -> None:
+    """Read-only forward-outcome study; never writes the paper state."""
+    if args.snapshot and args.demo:
+        raise SystemExit("Refused: --snapshot and --demo are mutually exclusive.")
+    if args.snapshot:
+        try:
+            series = carregar_snapshot(args.snapshot)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"Snapshot refused: {e}") from None
+    else:
+        series, _ = _carregar_series(
+            args.coins, args.days, args.demo,
+            silencioso=args.json, validar_moedas=True)
+    try:
+        horizontes = tuple(
+            int(x.strip()) for x in args.horizontes.split(",") if x.strip())
+        resultado = avaliar_sinais_futuros(
+            series, Config(), horizontes=horizontes)
+    except (TypeError, ValueError) as e:
+        raise SystemExit(f"Forward signal study refused: {e}") from None
+    if args.json:
+        import json as _json
+        print(_json.dumps({
+            "synthetic_data": bool(args.demo),
+            "price_sources": {s.moeda: s.fonte for s in series},
+            "study": resultado,
+        }, indent=2, ensure_ascii=False))
+        return
+
+    def fmt(value, decimals=3):
+        return "not available" if value is None else f"{value:.{decimals}f}%"
+
+    print("Forward signal study — descriptive only, not a forecast or P1 evidence")
+    print(f"Daily closes: {resultado['periodo_fechamentos_diarios']} | "
+          f"assets: {len(resultado['ativos'])} | source: {resultado['fonte_precos']}")
+    for h, bloco in resultado["horizontes"].items():
+        base, regra = bloco["todos_os_sinais"], bloco["regra_controle"]
+        print(f"\nHorizon: {h} day(s)")
+        print(f"  All signals: n={base['observacoes']} | "
+              f"net mean={fmt(base['retorno_liquido_medio_pct'])} | "
+              f"net win rate={fmt(base['acerto_liquido_pct'], 2)}")
+        print(f"  Current controle entry: n={regra['observacoes']} | "
+              f"net mean={fmt(regra['retorno_liquido_medio_pct'])} | "
+              f"net median={fmt(regra['retorno_liquido_mediano_pct'])} | "
+              f"net win rate={fmt(regra['acerto_liquido_pct'], 2)}")
+        if not regra["amostra_descritiva_suficiente"]:
+            print("  INSUFFICIENT DESCRIPTIVE SAMPLE for the current entry rule.")
+        print("  Momentum buckets (net mean / n):")
+        for faixa in bloco["faixas_momentum"]:
+            print(f"    {faixa['faixa_momentum_7d']}: "
+                  f"{fmt(faixa['retorno_liquido_medio_pct'])} / "
+                  f"{faixa['observacoes']}")
+    print("\nMethod: signal at close t; proxy entry at close t+1; "
+          "exit at close t+1+h; spot fee + slippage on both sides.")
+    print("Limits: no intraday OHLC, stops, depth or portfolio simulation; "
+          "cross-asset observations are correlated; multiple comparisons "
+          "are descriptive only.")
+
 
 
 def _cmd_dex(args) -> None:
@@ -1084,6 +1152,8 @@ def main() -> None:
     p.add_argument("--days", type=_dias_positivos, default=90)
     p.add_argument("--demo", action="store_true")
     p.add_argument("--walk-forward", action="store_true", help="splits into train/test")
+    p.add_argument("--execucao-atrasada", action="store_true",
+                   help="score through yesterday's close and fill at today's close (daily proxy)")
     p.add_argument("--variante", default="controle",
                    help="thesis variant (agente.VARIANTES), default controle")
     p.add_argument("--snapshot", default="",
@@ -1094,6 +1164,18 @@ def main() -> None:
                    help="historical window: last closed UTC day "
                         "(YYYY-MM-DD) of a disjoint regime (gate P1.2)")
     p.set_defaults(func=_cmd_backtest)
+
+    p = sub.add_parser("sinais-futuros", help=SUBCOMANDOS["sinais-futuros"], parents=[comum])
+    p.add_argument("--coins", default=MOEDAS_PADRAO)
+    p.add_argument("--days", type=_dias_positivos, default=365)
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--snapshot", default="",
+                   help="study a recorded daily-close snapshot (read-only)")
+    p.add_argument("--horizontes", default="1,3,7,14",
+                   help="comma-separated forward horizons in days")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable output")
+    p.set_defaults(func=_cmd_sinais_futuros)
 
     p = sub.add_parser("dex", help=SUBCOMANDOS["dex"], parents=[comum])
     p.add_argument("--busca", default="")

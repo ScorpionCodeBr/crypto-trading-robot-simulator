@@ -162,6 +162,8 @@ python3 -m simulador.main --demo
 # Pontuar moedas, backtest e relatório (tudo em modo demo)
 python3 -m simulador.main score --demo
 python3 -m simulador.main backtest --demo --walk-forward
+# Resultados observados depois dos sinais (diagnóstico, não previsão)
+python3 -m simulador.main sinais-futuros --demo --days 365
 python3 -m simulador.main relatorio --demo --walk-forward
 
 # Ler o registro vivo (só leitura, sem rede): painel único com todos
@@ -178,7 +180,7 @@ python3 -m simulador.reconciliacao_estado
 python3 -m simulador.relatorio_coorte
 ```
 
-`python3 -m simulador.main --help` lista os 11 subcomandos;
+`python3 -m simulador.main --help` lista os 12 subcomandos;
 `score --json` entrega scores legíveis por máquina (o padrão é
 tabela). Toda saída de demo, HTML incluído, carrega faixa de dados
 sintéticos, e `ciclo --demo` é recusado antes de qualquer escrita:
@@ -192,6 +194,8 @@ trocar pelo seu:
 
 ```bash
 python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 90
+# Resultados posteriores aos sinais, líquidos de custos de ida e volta
+python3 -m simulador.main sinais-futuros --coins bitcoin,ethereum,solana --days 365
 python3 -m simulador.main dex --busca SOL
 # troque o placeholder por um endereço real de token:
 python3 -m simulador.main dex --token <endereco-do-token>
@@ -243,6 +247,44 @@ sintético; nada opera, e a demonstração não precisa de internet.
 
 Saída esperada: carteira final fictícia, score de cada moeda, trades
 executados e o relatório do backtest.
+
+
+### Estudo de resultados posteriores aos sinais
+
+O comando somente leitura `sinais-futuros` mede o que aconteceu depois
+dos sinais históricos para horizontes de 1, 3, 7 e 14 dias. O sinal usa
+somente fechamentos até o dia *t*; a entrada-proxy é o fechamento do dia
+seguinte, deliberadamente atrasada, e o cálculo desconta taxa spot +
+slippage tanto na entrada quanto na saída:
+
+```bash
+python3 -m simulador.main sinais-futuros --days 365
+python3 -m simulador.main sinais-futuros --snapshot data/recorded/seu-snapshot.json --json
+```
+
+É um diagnóstico descritivo, não um backtest de carteira, previsão ou
+evidência P1. Os snapshots diários não guardam o preço de abertura seguinte
+nem candles horários OHLC; portanto, o comando não afirma simular stops
+intradiários, profundidade do livro, impacto de mercado ou fills reais.
+As observações entre moedas continuam correlacionadas, e comparar várias
+faixas/horizontes aumenta a chance de encontrar um resultado casualmente
+bom. Não ajuste uma tese apenas com esse resultado: use-o para decidir o
+que merece um novo teste pré-registrado e separado.
+
+
+Para uma premissa de execução diária mais rigorosa, acrescente `--execucao-atrasada`:
+
+```bash
+python3 -m simulador.main backtest --coins bitcoin,ethereum,solana --days 365 --execucao-atrasada --walk-forward
+```
+
+O sinal é calculado apenas com fechamentos disponíveis até o dia anterior,
+e o fechamento diário seguinte é usado como preço-proxy de execução. A
+tese, o buy-and-hold e o DCA usam a mesma premissa de atraso. É um teste de
+sensibilidade, não uma simulação intradiária de livro de ofertas; o modo
+legado de sinal e execução no mesmo fechamento continua como padrão para
+preservar a reprodutibilidade histórica.
+
 
 ## Estrutura
 

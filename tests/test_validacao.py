@@ -11,6 +11,7 @@ from simulador.validacao import (
     config_shadow_pessimista, decisoes_do_motor, detectar_lookahead,
     folds_purgados, monte_carlo_trades, pbo_simplificado,
     sensibilidade_custos, somente_candles_fechados, walk_forward_rolante,
+    avaliar_sinais_futuros,
 )
 
 MOEDAS = ["bitcoin", "ethereum", "solana"]
@@ -184,3 +185,62 @@ def test_retornos_fechados_reconstruidos_sem_chutar():
     fechados = retornos_fechados_das_decisoes(decisoes)
     assert [f["retorno"] for f in fechados] == [0.10, 0.10]
     assert fechados[1]["short"] is True
+
+
+def test_estudo_forward_mede_resultado_depois_do_sinal_e_desconta_ida_e_volta():
+    prices = [100.0 * (1.01 ** i) for i in range(100)]
+    s = SeriePrecos("bitcoin", prices, fonte="sintetico")
+    r = avaliar_sinais_futuros([s], horizontes=(1, 7))
+    assert r["evidencia_p1"] is False
+    assert r["pode_trocar_tese"] is False
+    one_day = r["horizontes"]["1"]
+    assert one_day["todos_os_sinais"]["observacoes"] > 30
+    assert one_day["regra_controle"]["observacoes"] > 0
+    assert one_day["regra_controle"]["retorno_liquido_medio_pct"] > 0
+    assert one_day["regra_controle"]["acerto_liquido_pct"] == 100.0
+    assert "proxy entry at close t+1" in r["metodo"]
+
+
+def test_estudo_forward_nao_usa_preco_aberto_no_sinal_ou_no_resultado():
+    prices = [100.0 * (1.005 ** i) for i in range(90)]
+    normal = SeriePrecos("bitcoin", prices, fonte="sintetico")
+    with_live = SeriePrecos("bitcoin", prices, fonte="sintetico",
+                            preco_atual=1_000_000_000.0)
+    assert (
+        avaliar_sinais_futuros([normal], horizontes=(1, 3))
+        == avaliar_sinais_futuros([with_live], horizontes=(1, 3))
+    )
+
+
+def test_estudo_forward_separa_faixas_e_expoe_comparacoes_multiplas():
+    prices = [100.0 * (1.003 ** i) for i in range(100)]
+    r = avaliar_sinais_futuros([
+        SeriePrecos("bitcoin", prices, fonte="sintetico"),
+        SeriePrecos("ethereum", [100.0 * (1.002 ** i) for i in range(100)],
+                    fonte="sintetico"),
+    ], horizontes=(1,))
+    bloco = r["horizontes"]["1"]
+    total_faixas = sum(x["observacoes"] for x in bloco["faixas_momentum"])
+    assert total_faixas == bloco["todos_os_sinais"]["observacoes"]
+    assert bloco["regra_controle"]["criterio"].startswith("score >= ")
+    assert "multiple comparisons" in r["limites"]
+
+
+def test_estudo_forward_recusa_fontes_mistas_series_desalinhadas_e_custo_fixo():
+    a = SeriePrecos("bitcoin", [100.0 + i for i in range(80)], fonte="binance")
+    b = SeriePrecos("ethereum", [100.0 + i for i in range(79)], fonte="coingecko")
+    with pytest.raises(ValueError, match="different lengths"):
+        avaliar_sinais_futuros([a, b], horizontes=(1,))
+    b = SeriePrecos("ethereum", [100.0 + i for i in range(80)], fonte="coingecko")
+    with pytest.raises(ValueError, match="mixed price sources"):
+        avaliar_sinais_futuros([a, b], horizontes=(1,))
+    with pytest.raises(ValueError, match="fixed gas"):
+        avaliar_sinais_futuros([a], Config(gas_usd=1.0), horizontes=(1,))
+
+
+def test_estudo_forward_recusa_horizonte_duplicado_e_historico_curto():
+    s = SeriePrecos("bitcoin", [100.0 + i for i in range(40)], fonte="sintetico")
+    with pytest.raises(ValueError, match="duplicate forward horizons"):
+        avaliar_sinais_futuros([s], horizontes=(1, 1))
+    with pytest.raises(ValueError, match="insufficient"):
+        avaliar_sinais_futuros([s], horizontes=(14,))
