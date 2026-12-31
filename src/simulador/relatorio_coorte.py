@@ -986,9 +986,6 @@ def texto(r: dict) -> str:
                 "Dinheiro fictício apenas. Não é previsão nem promessa "
                 "de lucro.")
     l = [
-         f"Coorte: {r['coorte']} | hipóteses nesta amostra: "
-         f"{r['comparacao_multipla']['teses_na_coorte']} | universo "
-         f"comparado: {r['comparacao_multipla']['teses']}",
          f"VALOR TOTAL DA COORTE (fictício): {_usd(r['valor_total_usd'])} "
          f"de {_usd(r['capital_total_usd'])} em {r['carteiras']} carteiras "
          f"({r['com_ciclos']} com ciclos)",
@@ -1008,6 +1005,11 @@ def texto(r: dict) -> str:
          "menos, se negativo) que a provisão fixa do simulador, nos "
          "mesmos trades.",
          ""]
+    l.insert(
+        1,
+        f"Coorte: {r['coorte']} | hipóteses nesta amostra: "
+        f"{r['comparacao_multipla']['teses_na_coorte']} | universo "
+        f"comparado: {r['comparacao_multipla']['teses']}")
     if r["conta_execucao"]["fills"]:
         # Beside the total it explains, not buried per wallet: this
         # is the account a reader checks against the value above.
