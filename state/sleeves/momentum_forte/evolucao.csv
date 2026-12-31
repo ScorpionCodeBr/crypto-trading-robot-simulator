@@ -416,3 +416,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-30T22:49:28.114136+00:00,9443.56,9848.4,-1.52,ethereum,25,14.8,0.0
 2026-12-30T23:51:03.152606+00:00,9443.56,9850.79,-1.49,ethereum,25,14.8,0.0
 2026-12-31T00:52:57.299370+00:00,8243.56,9857.0,-1.43,bitcoin;ethereum;near;uniswap,28,16.6,0.0
+2026-12-31T01:54:43.234236+00:00,8243.56,9870.94,-1.29,bitcoin;ethereum;near;uniswap,28,16.6,0.0

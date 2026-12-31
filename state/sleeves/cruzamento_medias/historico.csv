@@ -460,3 +460,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2026-12-30T23:51:03.152606+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2026-12-31T00:52:57.299370+00:00,avalanche-2,venda,5.758,0.0,crossover exit: SMA7 5.736 below SMA21 5.769 beyond the dead band,0.9,595.92,binance
 2026-12-31T00:52:57.299370+00:00,aptos,venda,0.3349,0.0,crossover exit: SMA7 0.3396 below SMA21 0.3414 beyond the dead band,0.86,574.37,binance
+2026-12-31T01:54:43.234236+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
