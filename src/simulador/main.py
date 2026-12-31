@@ -996,12 +996,7 @@ def _cmd_ciclo(args) -> None:
     try:
         import os as _os
         if _os.environ.get("SIMULADOR_COORTE_ROBO") != "0" and not args.demo:
-            from simulador.coorte_robo import (
-                CRITERIOS_DUAL_MOMENTUM,
-                REGUAS_COORTE,
-                TESES_DUAL_MOMENTUM,
-                rodar_coorte,
-            )
+            from simulador.coorte_robo import rodar_coorte
             print("Simulated robot cohort: " + str(rodar_coorte(
                 series, config, agora, funding_rates, funding_fontes,
                 _Path("state"))))
@@ -1012,6 +1007,11 @@ def _cmd_ciclo(args) -> None:
             # capital, version and pre-registration. It is diagnostic,
             # never part of P1 and never changes a live strategy.
             try:
+                from simulador.coorte_robo import (
+                    CRITERIOS_DUAL_MOMENTUM,
+                    REGUAS_COORTE,
+                    TESES_DUAL_MOMENTUM,
+                )
                 print("Dual-momentum experiment: " + str(rodar_coorte(
                     series, config, agora, funding_rates, funding_fontes,
                     _Path("state"),
