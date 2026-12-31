@@ -23,7 +23,8 @@ TESE = (
     "HYPOTHESIS UNDER TEST (not a verified relationship): coins "
     "with positive momentum, relevant volume and controlled volatility "
     "may outperform after costs. Past momentum is an entry filter, not "
-    "a forecast; forward outcomes must be measured independently."
+    "a forecast; forward outcomes must be measured independently. "
+    "The fee assumptions are the Binance-model fees documented in Config."
 )
 
 
