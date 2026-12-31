@@ -27,7 +27,10 @@ from simulador.config import DEFAULT_CONFIG
 from simulador.teses_torneio import VARIANTES_TORNEIO
 from test_julgamento_torneio import T0, _fita, _manga
 
-NOMES = list(VARIANTES_TORNEIO)
+NOMES = [
+    nome for nome, params in VARIANTES_TORNEIO.items()
+    if not params.get("experimento_externo")
+]
 FIM = T0 + timedelta(hours=399)
 # Four distinct windows over eight born theses, one sleeve unborn:
 # three on the full window, two born later, one ending earlier, two
