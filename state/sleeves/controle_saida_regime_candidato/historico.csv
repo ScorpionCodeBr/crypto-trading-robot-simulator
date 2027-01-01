@@ -7599,3 +7599,23 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2027-01-01T09:50:46.776289+00:00,stellar,parado,0.1073,38.5,no strong signal to trade,0.0,0.0,binance
 2027-01-01T09:50:46.776289+00:00,hedera-hashgraph,parado,0.0437,38.4,no strong signal to trade,0.0,0.0,binance
 2027-01-01T09:50:46.776289+00:00,cosmos,parado,0.954,54.3,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,bitcoin,parado,49527.33,57.8,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,ethereum,parado,1617.6,67.3,buy paused by the market-regime gate: median 7-day momentum -6.0% below the minimum 0.0% — the broad market is falling,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,solana,parado,60.83,56.3,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,cardano,parado,0.128,52.2,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,chainlink,parado,7.549,51.0,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,binancecoin,parado,463.6,59.4,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,ripple,parado,0.7495,42.8,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,dogecoin,parado,0.0466,45.3,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,avalanche-2,parado,5.602,48.2,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,polkadot,parado,0.538,45.5,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,tron,parado,0.2872,67.9,buy paused by the market-regime gate: median 7-day momentum -6.0% below the minimum 0.0% — the broad market is falling,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,litecoin,parado,40.0,54.1,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,near,parado,2.663,58.2,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,sui,parado,0.5587,48.1,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,uniswap,parado,4.857,73.0,buy paused by the market-regime gate: median 7-day momentum -6.0% below the minimum 0.0% — the broad market is falling,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,aptos,parado,0.3284,41.6,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,arbitrum,parado,0.0959,38.2,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,stellar,parado,0.1073,38.5,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,hedera-hashgraph,parado,0.0438,38.4,no strong signal to trade,0.0,0.0,binance
+2027-01-01T10:52:39.920846+00:00,cosmos,parado,0.956,54.3,no strong signal to trade,0.0,0.0,binance
