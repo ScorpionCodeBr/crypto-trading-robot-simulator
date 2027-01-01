@@ -11,7 +11,7 @@
       "qtd": 0.382927,
       "preco_medio": 1564.53,
       "ciclo_entrada": 56,
-      "maior_fechamento": 1596.18
+      "maior_fechamento": 1599.62
     },
     "tron": {
       "qtd": 2116.213352,
@@ -56,10 +56,10 @@
       "maior_fechamento": 2.552
     }
   },
-  "ciclos": 334,
+  "ciclos": 335,
   "trades": 23,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2026-12-31T23:33:09.244526+00:00",
-  "ultimo_ciclo_em": "2026-12-31T23:32:57.633720+00:00"
+  "atualizado_em": "2027-01-01T00:34:54.169874+00:00",
+  "ultimo_ciclo_em": "2027-01-01T00:34:41.805097+00:00"
 }

@@ -1,10 +1,10 @@
 {
-  "chave": "2026-12-31T23:32:57.633720+00:00",
-  "ciclo": 309,
+  "chave": "2027-01-01T00:34:41.805097+00:00",
+  "ciclo": 310,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
-    "caixa_usd": 3852.31,
+    "caixa_usd": 4434.62,
     "posicoes": {
       "binancecoin": {
         "preco_medio": 463.312716596082,
@@ -36,11 +36,6 @@
         "qtd": 0.389692,
         "ciclo_entrada": 100
       },
-      "litecoin": {
-        "preco_medio": 41.05058417999862,
-        "qtd": 14.601497,
-        "ciclo_entrada": 1
-      },
       "solana": {
         "preco_medio": 61.32549149302365,
         "qtd": 9.774076,
@@ -61,8 +56,8 @@
       "arbitrum": 258
     }
   },
-  "valor_total_usd": 9818.44,
-  "taxas_acumuladas_usd": 10.67,
-  "trades_total": 18,
+  "valor_total_usd": 9824.2,
+  "taxas_acumuladas_usd": 11.25,
+  "trades_total": 19,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
