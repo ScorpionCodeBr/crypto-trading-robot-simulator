@@ -42,12 +42,12 @@
       "ciclo_entrada": 265
     }
   },
-  "ciclos": 356,
+  "ciclos": 357,
   "trades": 20,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {
     "dogecoin": 356
   },
-  "atualizado_em": "2027-01-01T22:53:50.468727+00:00",
-  "ultimo_ciclo_em": "2027-01-01T22:53:42.570953+00:00"
+  "atualizado_em": "2027-01-01T23:55:35.951202+00:00",
+  "ultimo_ciclo_em": "2027-01-01T23:55:28.946902+00:00"
 }
