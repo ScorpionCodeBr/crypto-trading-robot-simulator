@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-01T06:45:23.006540+00:00",
-  "ciclo": 23,
+  "chave": "2027-01-01T07:47:18.601423+00:00",
+  "ciclo": 24,
   "tese": "dca",
   "versao": "dca-v1",
   "carteira": {
@@ -89,7 +89,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9975.02,
+  "valor_total_usd": 9974.13,
   "taxas_acumuladas_usd": 0.8,
   "trades_total": 20,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
