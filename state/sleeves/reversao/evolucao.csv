@@ -600,3 +600,4 @@ quando,caixa_usd,valor_total_usd,retorno_pct,posicoes,trades_total,taxas_acumula
 2026-12-31T22:31:05.732481+00:00,3688.51,10047.43,0.47,bitcoin;cardano;chainlink;solana,1,2.54,0.0
 2026-12-31T23:32:57.633720+00:00,3688.51,10009.12,0.09,bitcoin;cardano;chainlink;solana,1,2.54,0.0
 2027-01-01T00:34:41.805097+00:00,3688.51,10016.0,0.16,bitcoin;cardano;chainlink;solana,1,2.54,0.0
+2027-01-01T01:36:33.947369+00:00,3688.51,9981.97,-0.18,bitcoin;cardano;chainlink;solana,1,2.54,0.0
