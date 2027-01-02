@@ -361,3 +361,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2027-01-01T23:55:28.946902+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2027-01-02T00:57:04.705492+00:00,binancecoin,venda,444.9,0.0,Donchian exit: close 449.7 below the 10-day closing low 454.0,1.15,766.42,binance
 2027-01-02T00:57:04.705492+00:00,near,compra,2.578,0.0,Donchian breakout: close 2.589 above the 20-day closing high 2.552,1.2,800.0,binance
+2027-01-02T01:58:57.903097+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

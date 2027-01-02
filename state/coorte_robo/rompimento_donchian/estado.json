@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-02T00:57:04.705492+00:00",
-  "ciclo": 333,
+  "chave": "2027-01-02T01:58:57.903097+00:00",
+  "ciclo": 334,
   "tese": "rompimento_donchian",
   "versao": "rompimento_donchian-v1",
   "carteira": {
@@ -16,6 +16,11 @@
         "qtd": 0.505058,
         "ciclo_entrada": 170
       },
+      "near": {
+        "preco_medio": 2.577843864704436,
+        "qtd": 310.026535,
+        "ciclo_entrada": 333
+      },
       "tron": {
         "preco_medio": 0.2849323206302245,
         "qtd": 2804.876604,
@@ -25,16 +30,11 @@
         "preco_medio": 4.5973175802318345,
         "qtd": 173.840503,
         "ciclo_entrada": 240
-      },
-      "near": {
-        "qtd": 310.026535,
-        "preco_medio": 2.577843864704436,
-        "ciclo_entrada": 333
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9760.56,
+  "valor_total_usd": 9777.57,
   "taxas_acumuladas_usd": 8.67,
   "trades_total": 11,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"

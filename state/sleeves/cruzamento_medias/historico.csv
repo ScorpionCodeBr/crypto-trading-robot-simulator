@@ -507,3 +507,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2027-01-01T23:55:28.946902+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2027-01-02T00:57:04.705492+00:00,cardano,venda,0.1202,0.0,crossover exit: SMA7 0.1244 below SMA21 0.126 beyond the dead band,0.84,556.96,binance
 2027-01-02T00:57:04.705492+00:00,near,compra,2.578,0.0,"crossover entry: SMA7 2.369 above SMA21 2.33, close above the long average",0.9,600.0,binance
+2027-01-02T01:58:57.903097+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie

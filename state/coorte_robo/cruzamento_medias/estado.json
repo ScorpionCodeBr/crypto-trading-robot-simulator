@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-02T00:57:04.705492+00:00",
-  "ciclo": 333,
+  "chave": "2027-01-02T01:58:57.903097+00:00",
+  "ciclo": 334,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -26,6 +26,11 @@
         "qtd": 0.389692,
         "ciclo_entrada": 100
       },
+      "near": {
+        "preco_medio": 2.5778181870429027,
+        "qtd": 232.522217,
+        "ciclo_entrada": 333
+      },
       "solana": {
         "preco_medio": 61.32549149302365,
         "qtd": 9.774076,
@@ -40,11 +45,6 @@
         "preco_medio": 4.3042222144325555,
         "qtd": 139.258609,
         "ciclo_entrada": 77
-      },
-      "near": {
-        "qtd": 232.522217,
-        "preco_medio": 2.5778181870429027,
-        "ciclo_entrada": 333
       }
     },
     "cooldowns": {
@@ -52,7 +52,7 @@
       "dogecoin": 331
     }
   },
-  "valor_total_usd": 9606.64,
+  "valor_total_usd": 9635.49,
   "taxas_acumuladas_usd": 12.94,
   "trades_total": 22,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
