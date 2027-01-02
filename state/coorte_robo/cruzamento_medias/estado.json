@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-02T10:13:12.909972+00:00",
-  "ciclo": 342,
+  "chave": "2027-01-02T11:14:56.305800+00:00",
+  "ciclo": 343,
   "tese": "cruzamento_medias",
   "versao": "cruzamento_medias-v1",
   "carteira": {
@@ -52,7 +52,7 @@
       "dogecoin": 331
     }
   },
-  "valor_total_usd": 9556.69,
+  "valor_total_usd": 9570.62,
   "taxas_acumuladas_usd": 12.94,
   "trades_total": 22,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
