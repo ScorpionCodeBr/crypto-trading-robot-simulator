@@ -423,3 +423,4 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2027-01-02T06:05:48.621147+00:00,bitcoin,parado,46907.34,0.0,regime inside the hysteresis band; keeping the current state,0.0,0.0,binance
 2027-01-02T07:07:40.800589+00:00,bitcoin,parado,46914.57,0.0,regime inside the hysteresis band; keeping the current state,0.0,0.0,binance
 2027-01-02T08:09:39.933073+00:00,bitcoin,parado,46987.5,0.0,regime inside the hysteresis band; keeping the current state,0.0,0.0,binance
+2027-01-02T09:11:24.321697+00:00,bitcoin,parado,47038.97,0.0,regime inside the hysteresis band; keeping the current state,0.0,0.0,binance
