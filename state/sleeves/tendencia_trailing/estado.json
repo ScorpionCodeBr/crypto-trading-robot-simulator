@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 4199.52,
+  "caixa_usd": 4737.7,
   "posicoes": {
     "uniswap": {
       "qtd": 137.28231,
@@ -25,12 +25,6 @@
       "ciclo_entrada": 56,
       "maior_fechamento": 0.1336
     },
-    "chainlink": {
-      "qtd": 75.806656,
-      "preco_medio": 7.903,
-      "ciclo_entrada": 56,
-      "maior_fechamento": 7.954
-    },
     "solana": {
       "qtd": 9.968386,
       "preco_medio": 60.1,
@@ -53,13 +47,13 @@
       "qtd": 232.931571,
       "preco_medio": 2.572,
       "ciclo_entrada": 312,
-      "maior_fechamento": 2.552
+      "maior_fechamento": 2.589
     }
   },
-  "ciclos": 357,
-  "trades": 23,
+  "ciclos": 358,
+  "trades": 24,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2027-01-01T23:55:35.980184+00:00",
-  "ultimo_ciclo_em": "2027-01-01T23:55:28.946902+00:00"
+  "atualizado_em": "2027-01-02T00:57:15.994937+00:00",
+  "ultimo_ciclo_em": "2027-01-02T00:57:04.705492+00:00"
 }

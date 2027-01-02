@@ -1,5 +1,5 @@
 {
-  "caixa_usd": 3688.51,
+  "caixa_usd": 3288.51,
   "posicoes": {
     "bitcoin": {
       "qtd": 0.0342,
@@ -16,12 +16,16 @@
     "chainlink": {
       "qtd": 210.654008,
       "preco_medio": 7.584
+    },
+    "arbitrum": {
+      "qtd": 4528.344671,
+      "preco_medio": 0.0882
     }
   },
-  "ciclos": 628,
-  "trades": 1,
+  "ciclos": 629,
+  "trades": 2,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2027-01-01T23:55:35.711236+00:00",
-  "ultimo_ciclo_em": "2027-01-01T23:55:28.946902+00:00"
+  "atualizado_em": "2027-01-02T00:57:15.682436+00:00",
+  "ultimo_ciclo_em": "2027-01-02T00:57:04.705492+00:00"
 }

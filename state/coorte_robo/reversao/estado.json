@@ -1,20 +1,20 @@
 {
-  "chave": "2027-01-01T23:55:28.946902+00:00",
-  "ciclo": 332,
+  "chave": "2027-01-02T00:57:04.705492+00:00",
+  "ciclo": 333,
   "tese": "reversao",
   "versao": "reversao-v1",
   "carteira": {
-    "caixa_usd": 9600.0,
+    "caixa_usd": 9641.28,
     "posicoes": {
-      "near": {
-        "preco_medio": 2.32967357439345,
-        "qtd": 171.526176
+      "arbitrum": {
+        "qtd": 4529.535184,
+        "preco_medio": 0.08822097274664116
       }
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 10044.08,
-  "taxas_acumuladas_usd": 0.4,
-  "trades_total": 1,
+  "valor_total_usd": 10040.79,
+  "taxas_acumuladas_usd": 1.24,
+  "trades_total": 3,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

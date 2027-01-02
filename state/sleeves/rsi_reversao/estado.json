@@ -1,10 +1,31 @@
 {
-  "caixa_usd": 10249.76,
-  "posicoes": {},
-  "ciclos": 357,
-  "trades": 28,
+  "caixa_usd": 8249.76,
+  "posicoes": {
+    "aptos": {
+      "qtd": 1642.810135,
+      "preco_medio": 0.3039,
+      "ciclo_entrada": 358
+    },
+    "arbitrum": {
+      "qtd": 5660.430839,
+      "preco_medio": 0.0882,
+      "ciclo_entrada": 358
+    },
+    "polkadot": {
+      "qtd": 992.544732,
+      "preco_medio": 0.503,
+      "ciclo_entrada": 358
+    },
+    "avalanche-2": {
+      "qtd": 93.738265,
+      "preco_medio": 5.326,
+      "ciclo_entrada": 358
+    }
+  },
+  "ciclos": 358,
+  "trades": 32,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2027-01-01T23:55:35.955725+00:00",
-  "ultimo_ciclo_em": "2027-01-01T23:55:28.946902+00:00"
+  "atualizado_em": "2027-01-02T00:57:15.960399+00:00",
+  "ultimo_ciclo_em": "2027-01-02T00:57:04.705492+00:00"
 }

@@ -379,3 +379,7 @@ quando,moeda,acao,preco,score,motivo,taxas_usd,valor_usd,fonte_preco
 2027-01-01T21:51:49.791021+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2027-01-01T22:53:42.570953+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
 2027-01-01T23:55:28.946902+00:00,,parado,0.0,0.0,no signal this cycle,0.0,0.0,sem_serie
+2027-01-02T00:57:04.705492+00:00,aptos,compra,0.3039,0.0,"RSI entry: RSI 24.0 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance
+2027-01-02T00:57:04.705492+00:00,arbitrum,compra,0.0882,0.0,"RSI entry: RSI 24.3 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance
+2027-01-02T00:57:04.705492+00:00,polkadot,compra,0.503,0.0,"RSI entry: RSI 27.2 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance
+2027-01-02T00:57:04.705492+00:00,avalanche-2,compra,5.326,0.0,"RSI entry: RSI 29.3 at/below 30, close not in free fall vs the 21-day average",0.75,500.0,binance

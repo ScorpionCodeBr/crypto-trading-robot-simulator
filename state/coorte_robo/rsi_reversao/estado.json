@@ -1,23 +1,43 @@
 {
-  "chave": "2027-01-01T23:55:28.946902+00:00",
-  "ciclo": 332,
+  "chave": "2027-01-02T00:57:04.705492+00:00",
+  "ciclo": 333,
   "tese": "rsi_reversao",
   "versao": "rsi_reversao-v1",
   "carteira": {
-    "caixa_usd": 9584.47,
+    "caixa_usd": 7584.47,
     "posicoes": {
       "cosmos": {
         "preco_medio": 0.9412170582609684,
         "qtd": 530.695864,
         "ciclo_entrada": 1
+      },
+      "aptos": {
+        "qtd": 1644.267723,
+        "preco_medio": 0.3037826463048707,
+        "ciclo_entrada": 333
+      },
+      "arbitrum": {
+        "qtd": 5661.891648,
+        "preco_medio": 0.08822139862308732,
+        "ciclo_entrada": 333
+      },
+      "polkadot": {
+        "qtd": 992.779215,
+        "preco_medio": 0.5031330155511606,
+        "ciclo_entrada": 333
+      },
+      "avalanche-2": {
+        "qtd": 93.784324,
+        "preco_medio": 5.326050002424085,
+        "ciclo_entrada": 333
       }
     },
     "cooldowns": {
       "near": 82
     }
   },
-  "valor_total_usd": 10062.63,
-  "taxas_acumuladas_usd": 4.59,
-  "trades_total": 9,
+  "valor_total_usd": 10050.48,
+  "taxas_acumuladas_usd": 6.59,
+  "trades_total": 13,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }

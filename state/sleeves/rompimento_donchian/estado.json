@@ -1,15 +1,10 @@
 {
-  "caixa_usd": 5892.73,
+  "caixa_usd": 5859.15,
   "posicoes": {
     "tron": {
       "qtd": 2803.790804,
       "preco_medio": 0.2849,
       "ciclo_entrada": 148
-    },
-    "binancecoin": {
-      "qtd": 1.72527,
-      "preco_medio": 463.0,
-      "ciclo_entrada": 172
     },
     "ethereum": {
       "qtd": 0.504535,
@@ -25,12 +20,17 @@
       "qtd": 0.015709,
       "preco_medio": 50849.81,
       "ciclo_entrada": 312
+    },
+    "near": {
+      "qtd": 309.852599,
+      "preco_medio": 2.578,
+      "ciclo_entrada": 358
     }
   },
-  "ciclos": 357,
-  "trades": 9,
+  "ciclos": 358,
+  "trades": 11,
   "funding_acumulado_usd": 0.0,
   "cooldowns": {},
-  "atualizado_em": "2027-01-01T23:55:35.946719+00:00",
-  "ultimo_ciclo_em": "2027-01-01T23:55:28.946902+00:00"
+  "atualizado_em": "2027-01-02T00:57:15.946575+00:00",
+  "ultimo_ciclo_em": "2027-01-02T00:57:04.705492+00:00"
 }

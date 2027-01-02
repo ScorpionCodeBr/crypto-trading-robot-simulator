@@ -1,10 +1,10 @@
 {
-  "chave": "2027-01-01T23:55:28.946902+00:00",
-  "ciclo": 332,
+  "chave": "2027-01-02T00:57:04.705492+00:00",
+  "ciclo": 333,
   "tese": "tendencia_trailing",
   "versao": "tendencia_trailing-v1",
   "carteira": {
-    "caixa_usd": 4204.19,
+    "caixa_usd": 4742.39,
     "posicoes": {
       "binancecoin": {
         "preco_medio": 463.312716596082,
@@ -24,12 +24,6 @@
         "ciclo_entrada": 31,
         "maior_fechamento": 0.1336
       },
-      "chainlink": {
-        "preco_medio": 7.907753298058861,
-        "qtd": 75.799026,
-        "ciclo_entrada": 31,
-        "maior_fechamento": 7.954
-      },
       "ethereum": {
         "preco_medio": 1565.9042256080893,
         "qtd": 0.382782,
@@ -40,7 +34,7 @@
         "preco_medio": 2.5758089911225164,
         "qtd": 232.70359,
         "ciclo_entrada": 287,
-        "maior_fechamento": 2.552
+        "maior_fechamento": 2.589
       },
       "solana": {
         "preco_medio": 60.08513245663691,
@@ -67,8 +61,8 @@
       "polkadot": 91
     }
   },
-  "valor_total_usd": 9482.35,
-  "taxas_acumuladas_usd": 13.42,
-  "trades_total": 23,
+  "valor_total_usd": 9415.73,
+  "taxas_acumuladas_usd": 13.96,
+  "trades_total": 24,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
 }
