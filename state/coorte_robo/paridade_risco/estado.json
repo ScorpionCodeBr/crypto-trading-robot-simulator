@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-02T04:02:27.711752+00:00",
-  "ciclo": 336,
+  "chave": "2027-01-02T05:03:59.386761+00:00",
+  "ciclo": 337,
   "tese": "paridade_risco",
   "versao": "paridade_risco-v1",
   "carteira": {
@@ -97,9 +97,9 @@
         "ciclo_entrada": 1
       },
       "tron": {
+        "ciclo_entrada": 1,
         "preco_medio": 0.28103209768481763,
-        "qtd": 2727.304128,
-        "ciclo_entrada": 1
+        "qtd": 2727.304128
       },
       "uniswap": {
         "preco_medio": 4.1301148434725885,
@@ -109,7 +109,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9616.0,
+  "valor_total_usd": 9586.13,
   "taxas_acumuladas_usd": 7.7,
   "trades_total": 21,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
