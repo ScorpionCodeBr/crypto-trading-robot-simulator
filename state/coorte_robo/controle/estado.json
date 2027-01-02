@@ -1,6 +1,6 @@
 {
-  "chave": "2027-01-02T05:03:59.386761+00:00",
-  "ciclo": 337,
+  "chave": "2027-01-02T06:05:48.621147+00:00",
+  "ciclo": 338,
   "tese": "controle",
   "versao": "controle-v2",
   "carteira": {
@@ -25,7 +25,7 @@
     },
     "cooldowns": {}
   },
-  "valor_total_usd": 9770.09,
+  "valor_total_usd": 9756.92,
   "taxas_acumuladas_usd": 10.23,
   "trades_total": 26,
   "nota": "cache da ultima linha de ciclos.jsonl, que e o registro; dinheiro ficticio, fills simulados"
